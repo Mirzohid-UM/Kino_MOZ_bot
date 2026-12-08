@@ -1,56 +1,104 @@
+
+# db/stats.py
 from __future__ import annotations
 
-import time
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
 from db.core import get_pool
 
 
+TZ = ZoneInfo("Asia/Tashkent")
+
+
 async def get_today_stats():
-    pool = await get_pool()
-    today_start = int(time.time()) - (int(time.time()) % 86400)
+    pool = get_pool()
+
+    now = datetime.now(TZ)
+
+    today_start = int(
+        datetime.combine(
+            now.date(), time.min, tzinfo=TZ
+        ).timestamp()
+    )
+
+    tomorrow_start = int(
+        (
+            datetime.combine(
+                now.date(), time.min, tzinfo=TZ
+            ) + timedelta(days=1)
+        ).timestamp()
+    )
 
     async with pool.acquire() as conn:
-
         new_users = await conn.fetchval(
-            "SELECT COUNT(*) FROM users WHERE created_at >= $1",
-            today_start
+            """
+            SELECT COUNT(*)
+            FROM users
+            WHERE joined_at >= $1 AND joined_at < $2
+            """,
+            today_start, tomorrow_start
         )
 
-        # bloklanganlar
-        blocked = await conn.fetchval(
-            "SELECT COUNT(*) FROM users WHERE is_blocked = TRUE AND updated_at >= $1",
-            today_start
+        bot_blocked = await conn.fetchval(
+            """
+            SELECT COUNT(*)
+            FROM users
+            WHERE is_bot_blocked = 1
+            """
+        )
+
+        banned = await conn.fetchval(
+            """
+            SELECT COUNT(*)
+            FROM users
+            WHERE is_banned = 1
+            """
         )
 
         expired = await conn.fetchval(
             """
-            SELECT COUNT(*) FROM user_access
-            WHERE expires_at < EXTRACT(EPOCH FROM NOW())
-            AND expires_at >= $1
+            SELECT COUNT(*)
+            FROM user_access
+            WHERE expires_at >= $1 AND expires_at < $2
             """,
-            today_start
+            today_start, tomorrow_start
         )
 
         grants = await conn.fetchval(
             """
-            SELECT COUNT(*) FROM audit
-            WHERE action='grant_access' AND created_at >= $1
+            SELECT COUNT(*)
+            FROM audit_log
+            WHERE action = 'grant_access'
+              AND created_at >= $1 AND created_at < $2
             """,
-            today_start
+            today_start, tomorrow_start
         )
 
         total_days = await conn.fetchval(
             """
-            SELECT COALESCE(SUM((meta->>'days')::int),0)
-            FROM audit
-            WHERE action='grant_access' AND created_at >= $1
+            SELECT COALESCE(
+                SUM(
+                    CASE
+                        WHEN meta->>'days' ~ '^[0-9]+$'
+                        THEN (meta->>'days')::int
+                        ELSE 0
+                    END
+                ),
+                0
+            )
+            FROM audit_log
+            WHERE action = 'grant_access'
+              AND created_at >= $1 AND created_at < $2
             """,
-            today_start
+            today_start, tomorrow_start
         )
 
     return {
-        "new_users": new_users,
-        "blocked": blocked,
-        "expired": expired,
-        "grants": grants,
-        "total_days": total_days
+        "new_users": int(new_users or 0),
+        "bot_blocked": int(bot_blocked or 0),
+        "banned": int(banned or 0),
+        "expired": int(expired or 0),
+        "grants": int(grants or 0),
+        "total_days": int(total_days or 0),
     }

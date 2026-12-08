@@ -1,5 +1,5 @@
 # handlers/search.py
-import time, uuid, logging, re
+import time, uuid, logging
 from logging import Logger
 
 from aiogram import Router, F, types
@@ -10,7 +10,7 @@ from utils.search_cache import SEARCH_CACHE
 from utils.copy import safe_copy_with_ttl
 from db.movies import delete_movie_by_message_id
 from db.access import has_access
-from service.search import find_top_movies, extract_episode
+from service.search import find_top_movies
 
 router = Router()
 logger: Logger = logging.getLogger(__name__)
@@ -73,22 +73,10 @@ async def search_movie(message: types.Message):
         await message.answer("🔎 Kino nomini qisqa yozing (masalan: Shazam)")
         return
 
+
     # episode parse
-    m = re.match(r"^(.*?)(?:\s+(\d{1,3}))?$", query)
-    base = (m.group(1) or "").strip() if m else query
-    episode = m.group(2) if m else None
-
-    # ✅ async function
-    items = await find_top_movies(base)
-
-    if items and episode:
-        epn = int(episode)
-
-        def ep_match(it: dict):
-            _, e = extract_episode(it.get("title", ""))
-            return 0 if e == epn else 1
-
-        items.sort(key=ep_match)
+    # Kino nomi to'liq saqlanadi, oxiridagi raqam ham nomning bir qismi.
+    items = await find_top_movies(query)
 
     if not items:
         kb = InlineKeyboardBuilder()

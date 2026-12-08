@@ -1,107 +1,95 @@
-from __future__ import annotations
-
 import time
-from typing import Optional
-
 import asyncpg
-
 from .core import get_pool
 from .users import ensure_user_exists
 
 
-# =========================
-# ADMIN DAYS
-# =========================
 
-
-
-# =========================
-# SAFE ACCESS (ENG MUHIM)
-# =========================
-import datetime
-import json
 
 async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
+    if days not in (1, 7, 10, 20, 30, 90):
+        return False
+
     await ensure_user_exists(user_id)
 
-    pool = await get_pool()
-    now = datetime.datetime.utcnow()  # TIMESTAMP WITH TIME ZONE
+    pool = get_pool()
+    now = int(time.time())
+    expires_at = now + days * 86400
 
     async with pool.acquire() as conn:
         async with conn.transaction():
-
-            # 🔴 oldin tekshiramiz (double approve oldini oladi)
-            exists = await conn.fetchval(
-                "SELECT 1 FROM user_access WHERE user_id=$1 AND expires_at > $2",
-                user_id,
-                int(now.timestamp())
-            )
-
-            if exists:
-                return False
-
-            expires_at = int(now.timestamp()) + days * 86400
-
-            # ✅ ACCESS BERISH
-            await conn.execute(
+            granted = await conn.fetchval(
                 """
                 INSERT INTO user_access (user_id, expires_at)
-                VALUES ($1, $2)
-                ON CONFLICT(user_id) DO UPDATE SET expires_at=$2
+                VALUES ($1, $2) ON CONFLICT (user_id)
+                DO
+                UPDATE SET expires_at = EXCLUDED.expires_at
+                WHERE user_access.expires_at <= $3
+                    RETURNING user_id
                 """,
                 user_id,
-                expires_at
+                expires_at,
+                now
             )
 
-            # ✅ LOG (kim berdi saqlanadi)
+            if granted is None:
+                return False
+
             await conn.execute(
                 """
-                INSERT INTO audit (user_id, admin_id, action, meta, created_at)
-                VALUES ($1, $2, 'grant_access', $3::jsonb, $4)
+                INSERT INTO audit_log
+                    (actor_id, action, target_id, meta, created_at)
+                VALUES
+                    ($1, 'grant_access', $2,
+                     jsonb_build_object('days', $3), $4)
                 """,
-                user_id,
                 admin_id,
-                json.dumps({"days": days}),
+                user_id,
+                days,
                 now
             )
 
             return True
+
+
 # =========================
 # EXTEND ACCESS
 # =========================
+
 async def extend_access(user_id: int, days: int = 30) -> int:
+    if days <= 0:
+        raise ValueError("days must be greater than zero")
+
     await ensure_user_exists(user_id)
 
-    pool = await get_pool()
+    pool = get_pool()
     now = int(time.time())
 
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "SELECT expires_at FROM user_access WHERE user_id=$1",
-            user_id
-        )
-
-        base = int(row["expires_at"]) if row and int(row["expires_at"]) > now else now
-        new_expires = base + days * 86400
-
-        await conn.execute(
+        new_expires = await conn.fetchval(
             """
             INSERT INTO user_access (user_id, expires_at)
-            VALUES ($1, $2)
-            ON CONFLICT(user_id) DO UPDATE SET expires_at=$2
+            VALUES ($1, $2 + $3::BIGINT * 86400)
+            ON CONFLICT (user_id)
+            DO UPDATE SET expires_at =
+                GREATEST(user_access.expires_at, $2)
+                + $3::BIGINT * 86400
+            RETURNING expires_at
             """,
             user_id,
-            new_expires
+            now,
+            days
         )
 
-    return new_expires
+    return int(new_expires)
+
 
 
 # =========================
 # CHECK ACCESS
 # =========================
 async def has_access(user_id: int) -> bool:
-    pool = await get_pool()
+    pool =  get_pool()
     now = int(time.time())
 
     async with pool.acquire() as conn:
@@ -116,7 +104,7 @@ async def has_access(user_id: int) -> bool:
 # COUNT
 # =========================
 async def count_active_subs() -> int:
-    pool = await get_pool()
+    pool =  get_pool()
     now = int(time.time())
 
     async with pool.acquire() as conn:
@@ -131,7 +119,7 @@ async def count_active_subs() -> int:
 # LIST USERS
 # =========================
 async def list_active_users(limit: int = 50) -> list[asyncpg.Record]:
-    pool = await get_pool()
+    pool =  get_pool()
     now = int(time.time())
 
     async with pool.acquire() as conn:
@@ -149,19 +137,29 @@ async def list_active_users(limit: int = 50) -> list[asyncpg.Record]:
 
 
 async def list_active_user_ids() -> list[int]:
-    pool = await get_pool()
+    pool = get_pool()
     now = int(time.time())
 
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "SELECT user_id FROM user_access WHERE expires_at > $1",
-            now
+            """
+            SELECT ua.user_id
+            FROM user_access AS ua
+            INNER JOIN users AS u
+                ON u.user_id = ua.user_id
+            WHERE ua.expires_at > $1
+              AND u.is_banned = 0
+              AND u.is_bot_blocked = 0
+            """,
+            now,
         )
-        return [int(r["user_id"]) for r in rows]
+
+    return [int(row["user_id"]) for row in rows]
+
 
 
 async def list_active_users_with_profiles(limit: int = 200) -> list[asyncpg.Record]:
-    pool = await get_pool()
+    pool =  get_pool()
     now = int(time.time())
 
     async with pool.acquire() as conn:
@@ -183,7 +181,7 @@ async def list_active_users_with_profiles(limit: int = 200) -> list[asyncpg.Reco
 # EXPIRING USERS
 # =========================
 async def get_expiring_between(start_ts: int, end_ts: int, limit: int = 500):
-    pool = await get_pool()
+    pool =  get_pool()
 
     async with pool.acquire() as conn:
         return await conn.fetch(
@@ -205,7 +203,7 @@ async def get_expiring_between(start_ts: int, end_ts: int, limit: int = 500):
 # NOTIFICATIONS
 # =========================
 async def was_notified(user_id: int, kind: str, expires_at: int) -> bool:
-    pool = await get_pool()
+    pool = get_pool()
 
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
@@ -218,7 +216,7 @@ async def was_notified(user_id: int, kind: str, expires_at: int) -> bool:
 
 
 async def mark_notified(user_id: int, kind: str, expires_at: int) -> None:
-    pool = await get_pool()
+    pool =  get_pool()
     sent_at = int(time.time())
 
     async with pool.acquire() as conn:
@@ -239,7 +237,7 @@ async def mark_notified(user_id: int, kind: str, expires_at: int) -> None:
 # ACCESS INFO
 # =========================
 async def get_access_info(user_id: int) -> dict | None:
-    pool = await get_pool()
+    pool =  get_pool()
     now = int(time.time())
 
     async with pool.acquire() as conn:

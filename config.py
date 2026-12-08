@@ -1,22 +1,40 @@
-# config.py
+
 import os
 from dotenv import load_dotenv
-load_dotenv()
-TOKEN = os.getenv("TOKEN", "")
-CHANNEL_ID = int(os.getenv("CHANNEL_ID", "0"))
+
+load_dotenv(override=False)
+
+TOKEN = os.getenv("BOT_TOKEN") or os.getenv("TOKEN", "")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+CHANNEL_ID = int(os.getenv("CHANNEL_ID", "0"))
+
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-ADMIN_IDS = os.getenv("ADMIN_IDS","")
+
+# Barcha admin ID lar bitta joyda boshqariladi
+_admin_ids_raw = (
+    os.getenv("ADMIN_IDS", "").strip()
+    or "7040085454,8443292780"
+)
+
+try:
+    ADMIN_IDS = {
+        int(item.strip())
+        for item in _admin_ids_raw.split(",")
+        if item.strip()
+    }
+except ValueError as exc:
+    raise RuntimeError(
+        "ADMIN_IDS noto'g'ri. ID larni vergul bilan ajrating."
+    ) from exc
+
+if not ADMIN_IDS:
+    raise RuntimeError("ADMIN_IDS bo'sh bo'lmasligi kerak")
+
 if not TOKEN:
-    raise RuntimeError("BOT_TOKEN is missing. Set it in .env or environment variables.")
+    raise RuntimeError("BOT_TOKEN yoki TOKEN .env faylida ko'rsatilmagan")
 
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL .env faylida ko'rsatilmagan")
 
-
-
-
-
-
-
-
-
-
+if CHANNEL_ID == 0:
+    raise RuntimeError("CHANNEL_ID .env faylida noto'g'ri yoki ko'rsatilmagan")

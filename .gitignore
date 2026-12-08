@@ -1,27 +1,15 @@
-cat > .gitignore <<'EOF'
 .env
-*.bak*
-*.log
-__pycache__/
-*.pyc
+.idea/
 .venv/
 venv/
-EOF
-
+__pycache__/
+*.pyc
+*.log
+*.bak*
 *.db
 *.db-wal
 *.db-shm
-.idea/
-
-git rm --cached -r -- "*.db" "*.db-wal" "*.db-shm" "*.bak*" 2>/dev/null || true
-git add .gitignore
-git commit -m "chore: ignore local db/log files"
-
-git pull --rebase origin main
-git push -u origin mainmovies.json
-movies.json
-movies.db*
-*.db
 *.sqlite*
 *.wal
 *.shm
+movies.json

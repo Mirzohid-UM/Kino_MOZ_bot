@@ -1,28 +1,37 @@
+
 import asyncio
 import logging
+
 from aiogram import Router, F, types
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
+from config import ADMIN_IDS
 from db.access import list_active_user_ids
-from db.broadcast import list_all_users, list_unsubscribed_users, set_user_blocked
+from db.broadcast import (
+    list_all_users,
+    list_unsubscribed_users,
+    set_user_blocked,
+)
 
 router = Router()
 log = logging.getLogger(__name__)
 
-ADMIN_IDS = [7040085454,8443292780]
 
-
-# =========================
-# UNIVERSAL BROADCAST
-# =========================
-
-async def run_broadcast(message: types.Message, user_ids: list[int]):
+async def run_broadcast(
+    message: types.Message,
+    user_ids: list[int],
+) -> tuple[int, int]:
     src = message.reply_to_message
+
+    if src is None:
+        return 0, 0
 
     sent = 0
     failed = 0
 
-    status = await message.answer(f"📣 Yuborilyapti... 0/{len(user_ids)}")
+    status = await message.answer(
+        f"📣 Yuborilyapti... 0/{len(user_ids)}"
+    )
 
     for i, uid in enumerate(user_ids, start=1):
         try:
@@ -33,38 +42,48 @@ async def run_broadcast(message: types.Message, user_ids: list[int]):
             )
             sent += 1
 
-        except (TelegramForbiddenError, TelegramBadRequest):
+        except TelegramForbiddenError as e:
             failed += 1
-            await set_user_blocked(uid)   # 🔥 blok qilgan
+            log.warning(
+                "Broadcast forbidden uid=%s error=%s",
+                uid,
+                e,
+            )
+            await set_user_blocked(uid)
 
-        except Exception as e:
+        except TelegramBadRequest as e:
             failed += 1
-            log.exception("broadcast error uid=%s err=%s", uid, e)
+            log.warning(
+                "Broadcast bad request uid=%s error=%s",
+                uid,
+                e,
+            )
 
-        # anti flood
+        except Exception:
+            failed += 1
+            log.exception("Broadcast error uid=%s", uid)
+
         if i % 20 == 0:
             await asyncio.sleep(1)
 
-        # progress update
         if i % 50 == 0 or i == len(user_ids):
             try:
-                await status.edit_text(f"📣 Yuborilyapti... {i}/{len(user_ids)}")
-            except:
+                await status.edit_text(
+                    f"📣 Yuborilyapti... {i}/{len(user_ids)}"
+                )
+            except TelegramBadRequest:
                 pass
 
     await status.edit_text(
-        f"""✅ Broadcast yakunlandi
-
-📨 Yuborildi: {sent}
-❌ Yetmadi: {failed}
-👥 Jami: {len(user_ids)}
-"""
+        f"✅ Broadcast yakunlandi\n\n"
+        f"📨 Yuborildi: {sent}\n"
+        f"❌ Yetmadi: {failed}\n"
+        f"👥 Jami: {len(user_ids)}"
     )
 
+    return sent, failed
 
-# =========================
-# /post → HAMMAGA
-# =========================
+
 @router.message(F.text == "/post")
 async def post_all(message: types.Message):
     if message.from_user.id not in ADMIN_IDS:
@@ -83,9 +102,6 @@ async def post_all(message: types.Message):
     await run_broadcast(message, user_ids)
 
 
-# =========================
-# /postobuna → OBUNACHILAR
-# =========================
 @router.message(F.text == "/postobuna")
 async def post_subs(message: types.Message):
     if message.from_user.id not in ADMIN_IDS:
@@ -104,9 +120,6 @@ async def post_subs(message: types.Message):
     await run_broadcast(message, user_ids)
 
 
-# =========================
-# /postbezobuna → OBUNASIZLAR
-# =========================
 @router.message(F.text == "/postbezobuna")
 async def post_no_subs(message: types.Message):
     if message.from_user.id not in ADMIN_IDS:

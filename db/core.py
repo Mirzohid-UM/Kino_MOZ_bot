@@ -4,7 +4,8 @@ import os
 import logging
 from typing import Optional
 import asyncpg
-
+from dotenv import load_dotenv
+load_dotenv(override=False)
 logger = logging.getLogger(__name__)
 
 _pool: Optional[asyncpg.Pool] = None

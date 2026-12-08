@@ -9,13 +9,13 @@ from typing import Any, Dict, List
 
 from aiogram import Router, F, types
 from aiogram.filters import Command
-
+from config import ADMIN_IDS
 from db.access import get_expiring_between, was_notified, mark_notified,list_active_users_with_profiles,get_access_info
 
 router = Router()
 logger = logging.getLogger(__name__)
 
-ADMIN_IDS = {7040085454,8443292780}  # o'zingizniki
+  # o'zingizniki
 
 TZ = ZoneInfo("Asia/Tashkent")
 TZ_LABEL = "Toshkent"
@@ -137,20 +137,20 @@ async def subs_cmd(message: types.Message):
         await message.answer("\n".join(chunk))
 
 
+
 @router.callback_query(F.data == "sub:info")
 async def sub_info(call: types.CallbackQuery):
     user_id = call.from_user.id
-    now = int(time.time())
 
-    exp = await get_access_info(user_id)
+    info = await get_access_info(user_id)
 
-    if not exp:
+    if not info:
         await call.answer("❌ Sizda hozir obuna yo‘q.", show_alert=True)
         return
 
-    exp = int(exp)
+    exp = int(info["expires_at"])
 
-    if exp <= now:
+    if not info["is_active"]:
         await call.answer(
             "❌ Obunangiz tugagan!\n\n"
             "🚫 Botdan foydalanish cheklangan\n\n"
@@ -171,6 +171,6 @@ async def sub_info(call: types.CallbackQuery):
         "🚀 Oldindan uzaytiring va hech narsa yo‘qotmang!\n"
         "👉 /start orqali davom eting"
     )
-    await call.answer("💎 Obuna ma’lumoti", show_alert=True)
 
+    await call.answer("💎 Obuna ma’lumoti", show_alert=True)
     await call.message.answer(msg, parse_mode="Markdown")

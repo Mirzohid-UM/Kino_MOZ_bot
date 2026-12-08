@@ -1,20 +1,112 @@
-# db/utils.py
+
 import re
-_ws = re.compile(r"\s+")
-_punct = re.compile(r"[^\w\s]", re.UNICODE)
+import unicodedata
 
-def normalize(s: str) -> str:
-    s = (s or "").lower()
 
-    # apostroflarni bir xil qilish
-    s = s.replace("’", "'").replace("`", "'").replace("ʻ", "'")
+_WHITESPACE = re.compile(r"\s+")
+_NON_ALNUM = re.compile(r"[^\w\s]", re.UNICODE)
 
-    # kirill → lotin minimal mapping (kino bot uchun yetarli)
-    s = s.replace("ё", "e").replace("й", "i")
+# O'zbek va rus kirill alifbosini lotinga o'tkazish.
+_CYRILLIC_MAP = {
+    "а": "a",
+    "б": "b",
+    "в": "v",
+    "г": "g",
+    "д": "d",
+    "е": "e",
+    "ё": "e",
+    "ж": "j",
+    "з": "z",
+    "и": "i",
+    "й": "y",
+    "к": "k",
+    "л": "l",
+    "м": "m",
+    "н": "n",
+    "о": "o",
+    "п": "p",
+    "р": "r",
+    "с": "s",
+    "т": "t",
+    "у": "u",
+    "ф": "f",
+    "х": "x",
+    "ц": "ts",
+    "ч": "ch",
+    "ш": "sh",
+    "щ": "shch",
+    "ъ": "",
+    "ы": "y",
+    "ь": "",
+    "э": "e",
+    "ю": "yu",
+    "я": "ya",
 
-    # punktuatsiyani space ga aylantiramiz
-    s = _punct.sub(" ", s)
+    # O'zbek kirill harflari
+    "ў": "o",
+    "ғ": "g",
+    "қ": "q",
+    "ҳ": "h",
+    "ң": "ng",
+}
 
-    # space’larni tekislaymiz
-    s = _ws.sub(" ", s).strip()
-    return s
+_APOSTROPHES = str.maketrans("", "", "'’‘ʻʼ`´")
+
+
+def normalize(value: str) -> str:
+    """
+    Film nomini qidiruv uchun yagona standart ko'rinishga keltiradi.
+
+    - Lotin va kirill harflarini birxillashtiradi.
+    - O'zbek apostroflarini olib tashlaydi.
+    - ё/e va boshqa yozilish variantlarini tenglashtiradi.
+    - & / va / and variantlarini birxillashtiradi.
+    - vs / versus variantlarini birxillashtiradi.
+    - Punktuatsiya va ortiqcha bo'shliqlarni tozalaydi.
+    - Raqamlarni saqlaydi.
+    """
+
+    if value is None:
+        return ""
+
+    text = str(value)
+
+    # Unicode belgilarni standartlashtirish.
+    text = unicodedata.normalize("NFKC", text)
+
+    # Kichik harflarga o'tkazish.
+    text = text.casefold()
+
+    # Apostroflarni olib tashlash.
+    text = text.translate(_APOSTROPHES)
+
+    # Kirill harflarini lotinga o'tkazish.
+    text = "".join(
+        _CYRILLIC_MAP.get(char, char)
+        for char in text
+    )
+
+    # & belgisi "and" ma'nosida ishlatiladi.
+    text = text.replace("&", " and ")
+
+    # Punktuatsiyani bo'sh joyga aylantirish.
+    text = _NON_ALNUM.sub(" ", text)
+
+    # Ortiqcha bo'shliqlarni tozalash.
+    text = _WHITESPACE.sub(" ", text).strip()
+
+    if not text:
+        return ""
+
+    # Bog'lovchilarni faqat alohida so'z bo'lganda birxillashtirish.
+    tokens = []
+
+    for word in text.split():
+        if word == "va":
+            word = "and"
+        elif word == "versus":
+            word = "vs"
+
+        tokens.append(word)
+
+    return " ".join(tokens)

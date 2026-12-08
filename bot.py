@@ -1,13 +1,16 @@
-from dotenv import load_dotenv
-load_dotenv()
+
+from __future__ import annotations
 
 import asyncio
 import logging
+
 from aiogram import Bot, Dispatcher
+from aiogram.types import ErrorEvent
 
 from config import TOKEN, CHANNEL_ID, DATABASE_URL
 from db import init_db
-from db.core import init_pool
+from db.core import init_pool, get_pool
+
 from utils.sub_notifier import run_sub_expiry_notifier
 
 from handlers import admin_broadcast
@@ -18,52 +21,75 @@ from handlers.access import router as access_router
 from handlers.search import router as search_router
 from handlers.channel import router as channel_router
 
-# ---------------- LOGGING ----------------
+
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s",
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     handlers=[
         logging.FileHandler("bot.log", encoding="utf-8"),
-        logging.StreamHandler()
-    ]
+        logging.StreamHandler(),
+    ],
 )
+
 logger = logging.getLogger(__name__)
 
 
 async def main():
-    # DB initlar pollingdan oldin
-    await init_pool(min_size=1, max_size=10)
-    await init_db()
-
-
     bot = Bot(token=TOKEN)
     dp = Dispatcher()
 
-    dp.include_router(admin_router)
-    dp.include_router(admin_subs_router)
-    dp.include_router(admin_broadcast.router)
+    try:
+        # PostgreSQL ulanish havzasini ishga tushirish
+        await init_pool(dsn=DATABASE_URL, min_size=1, max_size=10)
 
-    dp.include_router(start_router)
-    dp.include_router(access_router)
-    dp.include_router(search_router)
-    dp.include_router(channel_router)
+        # Jadvallar va migratsiyalar
+        await init_db()
 
-    @dp.errors()
-    async def global_error_handler(event):
-        exc = getattr(event, "exception", event)
-        upd = getattr(event, "update", None)
-        upd_id = getattr(upd, "update_id", None)
-        logger.exception(f"Unhandled error (update_id={upd_id})", exc_info=exc)
-        return True
+        # Routerlarni ulash
+        dp.include_router(admin_broadcast.router)
+        dp.include_router(admin_subs_router)
+        dp.include_router(admin_router)
+        dp.include_router(start_router)
+        dp.include_router(access_router)
+        dp.include_router(search_router)
+        dp.include_router(channel_router)
 
-    chat = await bot.get_chat(CHANNEL_ID)
-    logger.info(f"Bot started. Kanal: {chat.title} ({chat.id})")
+        @dp.errors()
+        async def global_error_handler(event: ErrorEvent):
+            logger.error(
+                "Unhandled update error",
+                exc_info=event.exception,
+            )
+            return True
 
-    asyncio.create_task(
-        run_sub_expiry_notifier(bot, admin_url="https://t.me/Mozcyberr", interval_sec=600)
-    )
+        # Kanalga kirish huquqini tekshirish
+        chat = await bot.get_chat(CHANNEL_ID)
+        logger.info("Bot started. Kanal: %s (%s)", chat.title, chat.id)
 
-    await dp.start_polling(bot)
+        # Obuna muddati tugashini kuzatish
+        notifier_task = asyncio.create_task(
+            run_sub_expiry_notifier(
+                bot,
+                admin_url="https://t.me/Mozcyberr",
+                interval_sec=600,
+            )
+        )
+
+        try:
+            await dp.start_polling(bot)
+        finally:
+            notifier_task.cancel()
+            await asyncio.gather(notifier_task, return_exceptions=True)
+
+    finally:
+        # PostgreSQL poolni yopish
+        try:
+            pool = get_pool()
+            await pool.close()
+        except RuntimeError:
+            pass
+
+        await bot.session.close()
 
 
 if __name__ == "__main__":

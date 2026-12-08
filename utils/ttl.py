@@ -79,45 +79,87 @@ async def delete_later(
             return True
 
 
-        except Exception as e:
-            if TelegramRetryAfter is not None and isinstance(e, TelegramRetryAfter):
-                wait_for = int(getattr(e, "retry_after", 1)) + 1
-                logger.warning(
-                    "TTL delete floodwait: chat=%s msg=%s retry_after=%ss (attempt=%s/%s)",
-                    chat_id, message_id, wait_for, attempt, max_delete_retries
-                )
-                try:
-                    await asyncio.sleep(wait_for)
-                except asyncio.CancelledError:
-                    logger.warning("TTL cancelled during floodwait: chat=%s msg=%s", chat_id, message_id)
-                    return False
-                continue
-            raise
+
 
         except TelegramBadRequest as e:
-            # bu yerda ko'p “normal” holatlar bor: already deleted, too old, can't delete...
+
             if _is_soft_badrequest(e):
                 logger.info(
+
                     "TTL delete soft-fail: chat=%s msg=%s err=%s",
+
                     chat_id, message_id, str(e)
+
                 )
+
                 return False
 
-            # boshqa BadRequest - retry qilib ko'ramiz (ba'zan vaqtinchalik)
             logger.warning(
+
                 "TTL delete badrequest: chat=%s msg=%s err=%s (attempt=%s/%s)",
+
                 chat_id, message_id, str(e), attempt, max_delete_retries
+
             )
+
             await asyncio.sleep(min(2 * attempt, 10))
+
             continue
 
+
         except TelegramAPIError as e:
-            # network/timeouts va boshqa API xatolari bo'lishi mumkin
+
+            if TelegramRetryAfter is not None and isinstance(e, TelegramRetryAfter):
+                wait_for = int(getattr(e, "retry_after", 1)) + 1
+
+                logger.warning(
+
+                    "TTL delete floodwait: chat=%s msg=%s retry_after=%ss (attempt=%s/%s)",
+
+                    chat_id, message_id, wait_for, attempt, max_delete_retries
+
+                )
+
+                await asyncio.sleep(wait_for)
+
+                continue
+
             logger.warning(
+
                 "TTL delete apierror: chat=%s msg=%s err=%s (attempt=%s/%s)",
+
                 chat_id, message_id, str(e), attempt, max_delete_retries
+
             )
+
             await asyncio.sleep(min(2 * attempt, 10))
+
+            continue
+
+
+        except asyncio.CancelledError:
+
+            logger.warning(
+
+                "TTL delete cancelled: chat=%s msg=%s", chat_id, message_id
+
+            )
+
+            return False
+
+
+        except Exception:
+
+            logger.exception(
+
+                "TTL delete unexpected error: chat=%s msg=%s (attempt=%s/%s)",
+
+                chat_id, message_id, attempt, max_delete_retries
+
+            )
+
+            await asyncio.sleep(min(2 * attempt, 10))
+
             continue
 
         except Exception:

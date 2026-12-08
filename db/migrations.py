@@ -1,64 +1,106 @@
 # db/migrations.py
 from __future__ import annotations
+
 import time
+import logging
+
 from db.core import get_pool
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CHANNEL_ID = -1002297106905
 
-async def _table_exists(conn, name: str, schema: str = "public") -> bool:
-    v = await conn.fetchval(
-        """
-        SELECT 1
-        FROM information_schema.tables
-        WHERE table_schema=$1 AND table_name=$2
-        """,
-        schema, name,
-    )
-    return bool(v)
 
-async def _column_exists(conn, table: str, col: str, schema: str = "public") -> bool:
-    v = await conn.fetchval(
+async def _column_exists(conn, table: str, column: str) -> bool:
+    return bool(await conn.fetchval(
         """
-        SELECT 1
-        FROM information_schema.columns
-        WHERE table_schema=$1 AND table_name=$2 AND column_name=$3
+        SELECT EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = $1
+              AND column_name = $2
+        )
         """,
-        schema, table, col,
-    )
-    return bool(v)
+        table, column,
+    ))
+
+
+async def _require_columns(conn, table: str, columns: list[str]) -> None:
+    missing = []
+    for column in columns:
+        if not await _column_exists(conn, table, column):
+            missing.append(column)
+
+    if missing:
+        raise RuntimeError(
+            f"Table '{table}' is missing required columns: {missing}"
+        )
+
 
 async def migrate_movies_table(conn) -> None:
-    if not await _table_exists(conn, "movies"):
-        await conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS movies (
-                id SERIAL PRIMARY KEY,
-                channel_id BIGINT NOT NULL,
-                title TEXT NOT NULL,
-                title_raw TEXT,
-                title_norm TEXT,
-                message_id BIGINT NOT NULL,
-                created_at BIGINT NOT NULL
-            )
-            """
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS movies (
+            id BIGSERIAL PRIMARY KEY,
+            channel_id BIGINT NOT NULL,
+            title TEXT NOT NULL,
+            title_raw TEXT,
+            title_norm TEXT,
+            message_id BIGINT NOT NULL,
+            created_at BIGINT NOT NULL
         )
-    else:
-        if not await _column_exists(conn, "movies", "title_raw"):
-            await conn.execute("ALTER TABLE movies ADD COLUMN title_raw TEXT;")
-        if not await _column_exists(conn, "movies", "title_norm"):
-            await conn.execute("ALTER TABLE movies ADD COLUMN title_norm TEXT;")
-        if not await _column_exists(conn, "movies", "channel_id"):
-            await conn.execute("ALTER TABLE movies ADD COLUMN channel_id BIGINT;")
-            await conn.execute(
-                "UPDATE movies SET channel_id=$1 WHERE channel_id IS NULL;",
-                int(DEFAULT_CHANNEL_ID),
-            )
-        if not await _column_exists(conn, "movies", "created_at"):
-            await conn.execute("ALTER TABLE movies ADD COLUMN created_at BIGINT;")
-            await conn.execute(
-                "UPDATE movies SET created_at=$1 WHERE created_at IS NULL;",
-                int(time.time()),
-            )
+        """
+    )
+
+    await conn.execute(
+        """
+        ALTER TABLE movies
+        ADD COLUMN IF NOT EXISTS title_raw TEXT,
+        ADD COLUMN IF NOT EXISTS title_norm TEXT
+        """
+    )
+
+    if not await _column_exists(conn, "movies", "channel_id"):
+        await conn.execute(
+            "ALTER TABLE movies ADD COLUMN channel_id BIGINT"
+        )
+        await conn.execute(
+            "UPDATE movies SET channel_id = $1 WHERE channel_id IS NULL",
+            DEFAULT_CHANNEL_ID,
+        )
+
+    if not await _column_exists(conn, "movies", "created_at"):
+        await conn.execute(
+            "ALTER TABLE movies ADD COLUMN created_at BIGINT"
+        )
+        await conn.execute(
+            "UPDATE movies SET created_at = $1 WHERE created_at IS NULL",
+            int(time.time()),
+        )
+
+    await _require_columns(
+        conn,
+        "movies",
+        ["id", "channel_id", "message_id", "title", "created_at"],
+    )
+
+    duplicates = await conn.fetchval(
+        """
+        SELECT EXISTS (
+            SELECT 1
+            FROM movies
+            GROUP BY channel_id, message_id
+            HAVING COUNT(*) > 1
+        )
+        """
+    )
+
+    if duplicates:
+        raise RuntimeError(
+            "movies jadvalida takroriy (channel_id, message_id) mavjud. "
+            "Unique index yaratilmadi. Ma'lumotlarni tekshirish kerak."
+        )
 
     await conn.execute(
         """
@@ -66,31 +108,64 @@ async def migrate_movies_table(conn) -> None:
         ON movies(channel_id, message_id)
         """
     )
+
     await conn.execute(
-        """
-        CREATE INDEX IF NOT EXISTS idx_movies_title_norm
-        ON movies(title_norm)
-        """
+        "CREATE INDEX IF NOT EXISTS idx_movies_title_norm ON movies(title_norm)"
     )
     await conn.execute(
-        """
-        CREATE INDEX IF NOT EXISTS idx_movies_title_raw
-        ON movies(title_raw)
-        """
+        "CREATE INDEX IF NOT EXISTS idx_movies_title_raw ON movies(title_raw)"
     )
 
+
+async def migrate_aliases_table(conn) -> None:
     await conn.execute(
         """
         CREATE TABLE IF NOT EXISTS movie_aliases (
+            id BIGSERIAL PRIMARY KEY,
             channel_id BIGINT NOT NULL,
             message_id BIGINT NOT NULL,
             alias_raw TEXT NOT NULL,
             alias_norm TEXT NOT NULL,
-            created_at BIGINT NOT NULL DEFAULT 0,
-            PRIMARY KEY (channel_id, message_id, alias_norm)
+            created_at BIGINT NOT NULL DEFAULT 0
         )
         """
     )
+
+    if not await _column_exists(conn, "movie_aliases", "created_at"):
+        await conn.execute(
+            "ALTER TABLE movie_aliases ADD COLUMN created_at BIGINT DEFAULT 0"
+        )
+
+    await _require_columns(
+        conn,
+        "movie_aliases",
+        ["id", "channel_id", "message_id", "alias_raw", "alias_norm"],
+    )
+
+    duplicates = await conn.fetchval(
+        """
+        SELECT EXISTS (
+            SELECT 1
+            FROM movie_aliases
+            GROUP BY channel_id, message_id, alias_norm
+            HAVING COUNT(*) > 1
+        )
+        """
+    )
+
+    if duplicates:
+        raise RuntimeError(
+            "movie_aliases jadvalida takroriy aliaslar bor. "
+            "Unique index yaratilmadi."
+        )
+
+    await conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_movie_aliases
+        ON movie_aliases(channel_id, message_id, alias_norm)
+        """
+    )
+
     await conn.execute(
         """
         CREATE INDEX IF NOT EXISTS idx_aliases_norm
@@ -98,63 +173,168 @@ async def migrate_movies_table(conn) -> None:
         """
     )
 
+
+async def migrate_users_table(conn) -> None:
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            user_id BIGINT PRIMARY KEY,
+            username TEXT,
+            full_name TEXT,
+            joined_at BIGINT NOT NULL,
+            last_seen BIGINT NOT NULL,
+            is_admin INTEGER NOT NULL DEFAULT 0,
+            is_banned INTEGER NOT NULL DEFAULT 0,
+            is_bot_blocked INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+
+    await _require_columns(
+        conn,
+        "users",
+        ["user_id", "username", "full_name", "joined_at", "last_seen"],
+    )
+
+    # Eski is_blocked ustunidan ma'lumotni faqat birinchi
+    # marta yangi ustun yaratilganda ko'chiramiz.
+    blocked_column_existed = await _column_exists(
+        conn, "users", "is_bot_blocked"
+    )
+
+    await conn.execute(
+        """
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS is_admin INTEGER NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS is_banned INTEGER NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS is_bot_blocked INTEGER NOT NULL DEFAULT 0
+        """
+    )
+
+    if (
+        not blocked_column_existed
+        and await _column_exists(conn, "users", "is_blocked")
+    ):
+        await conn.execute(
+            """
+            UPDATE users
+            SET is_bot_blocked = CASE
+                WHEN is_blocked IS TRUE THEN 1
+                ELSE 0
+            END
+            """
+        )
+        logger.info("Legacy users.is_blocked data migrated")
+
+
+async def migrate_access_tables(conn) -> None:
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_access (
+            user_id BIGINT PRIMARY KEY,
+            expires_at BIGINT NOT NULL,
+            granted_by BIGINT
+        )
+        """
+    )
+
+    await _require_columns(
+        conn, "user_access", ["user_id", "expires_at"]
+    )
+
+    await conn.execute(
+        """
+        ALTER TABLE user_access
+        ADD COLUMN IF NOT EXISTS granted_by BIGINT
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_user_access_expires
+        ON user_access(expires_at)
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS access_notifs (
+            user_id BIGINT NOT NULL,
+            kind TEXT NOT NULL,
+            expires_at BIGINT NOT NULL,
+            sent_at BIGINT NOT NULL,
+            PRIMARY KEY (user_id, kind, expires_at)
+        )
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_access_notifs_sent
+        ON access_notifs(sent_at)
+        """
+    )
+
+
+async def migrate_audit_table(conn) -> None:
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS audit_log (
+            id SERIAL PRIMARY KEY,
+            actor_id BIGINT NOT NULL,
+            action TEXT NOT NULL,
+            target_id BIGINT,
+            meta JSONB,
+            created_at BIGINT NOT NULL
+        )
+        """
+    )
+
+    await _require_columns(
+        conn,
+        "audit_log",
+        ["id", "actor_id", "action", "target_id", "meta", "created_at"],
+    )
+
+
+async def migrate_search_logs(conn) -> None:
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS search_logs (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL,
+            query TEXT NOT NULL,
+            found INTEGER NOT NULL,
+            created_at BIGINT NOT NULL
+        )
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_search_created
+        ON search_logs(created_at)
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_search_user
+        ON search_logs(user_id)
+        """
+    )
+
+
 async def init_db() -> None:
     pool = get_pool()
+
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute("""
-            CREATE TABLE IF NOT EXISTS audit_log (
-                id SERIAL PRIMARY KEY,
-                actor_id BIGINT NOT NULL,
-                action TEXT NOT NULL,
-                target_id BIGINT,
-                meta JSONB,
-                created_at BIGINT NOT NULL
-            )
-            """)
-
             await migrate_movies_table(conn)
+            await migrate_aliases_table(conn)
+            await migrate_users_table(conn)
+            await migrate_access_tables(conn)
+            await migrate_audit_table(conn)
+            await migrate_search_logs(conn)
 
-            await conn.execute("""
-            CREATE TABLE IF NOT EXISTS users (
-                user_id   BIGINT PRIMARY KEY,
-                username  TEXT,
-                full_name TEXT,
-                joined_at BIGINT NOT NULL,
-                last_seen BIGINT NOT NULL,
-                is_admin  INTEGER NOT NULL DEFAULT 0,
-                is_banned INTEGER NOT NULL DEFAULT 0
-            )
-            """)
-            await conn.execute("CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen)")
-
-            await conn.execute("""
-            CREATE TABLE IF NOT EXISTS user_access (
-                user_id BIGINT PRIMARY KEY,
-                expires_at BIGINT NOT NULL
-            )
-            """)
-            await conn.execute("CREATE INDEX IF NOT EXISTS idx_user_access_expires ON user_access(expires_at)")
-
-            await conn.execute("""
-            CREATE TABLE IF NOT EXISTS access_notifs (
-                user_id    BIGINT NOT NULL,
-                kind       TEXT NOT NULL,
-                expires_at BIGINT NOT NULL,
-                sent_at    BIGINT NOT NULL,
-                PRIMARY KEY (user_id, kind, expires_at)
-            )
-            """)
-            await conn.execute("CREATE INDEX IF NOT EXISTS idx_access_notifs_sent ON access_notifs(sent_at)")
-
-            await conn.execute("""
-            CREATE TABLE IF NOT EXISTS search_logs (
-                id SERIAL PRIMARY KEY,
-                user_id BIGINT NOT NULL,
-                query TEXT NOT NULL,
-                found INTEGER NOT NULL,
-                created_at BIGINT NOT NULL
-            )
-            """)
-            await conn.execute("CREATE INDEX IF NOT EXISTS idx_search_created ON search_logs(created_at)")
-            await conn.execute("CREATE INDEX IF NOT EXISTS idx_search_user ON search_logs(user_id)")
+    logger.info("Database migrations completed successfully")
