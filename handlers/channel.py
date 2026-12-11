@@ -3,6 +3,7 @@
 from aiogram import Router, types
 import logging
 import re
+from config import ALLOWED_CHANNEL_IDS
 from utils.post_parser import parse_movie_post
 from db.movies import add_movie_with_aliases
 from db.audit import auditj
@@ -51,6 +52,13 @@ def extract_title_and_aliases(caption: str) -> tuple[str, list[str]]:
 
 @router.channel_post()
 async def channel_post_handler(message: types.Message):
+    if message.chat.id not in ALLOWED_CHANNEL_IDS:
+        logger.debug(
+            "Ignoring channel post from unapproved channel_id=%s",
+            message.chat.id,
+        )
+        return
+
     if not (message.video or message.document):
         return
     if not message.caption:

@@ -39,10 +39,10 @@ def build_keyboard(token: str, page: int, items: list[dict]) -> types.InlineKeyb
     start = page * PAGE_SIZE
     end = start + PAGE_SIZE
 
-    for it in items[start:end]:
+    for index, it in enumerate(items[start:end], start=start):
         builder.button(
             text=_btn_text(it.get("title", "")),
-            callback_data=f"movie:{token}:{it['message_id']}"
+            callback_data=f"movie:{token}:{index}"
         )
 
     nav = InlineKeyboardBuilder()
@@ -193,8 +193,8 @@ async def movie_callback(call: types.CallbackQuery):
         return
 
     try:
-        _, token, msg_s = call.data.split(":")
-        msg_id = int(msg_s)
+        _, token, index_s = call.data.split(":")
+        index = int(index_s)
     except:
         await call.answer("Xatolik", show_alert=True)
         return
@@ -204,14 +204,12 @@ async def movie_callback(call: types.CallbackQuery):
         await call.answer("Eskirgan", show_alert=True)
         return
 
-    item = next(
-        (it for it in data["items"] if int(it["message_id"]) == msg_id),
-        None
-    )
-
-    if not item:
+    if index < 0 or index >= len(data["items"]):
         await call.answer("Topilmadi", show_alert=True)
         return
+
+    item = data["items"][index]
+    msg_id = int(item["message_id"])
 
     ok = await safe_copy_with_ttl(
         bot=call.message.bot,

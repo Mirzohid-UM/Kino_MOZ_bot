@@ -19,6 +19,11 @@ Telegram bot for searching and watching movies inside Telegram channels.
 
 ## ⚙️ Setup
 
+Set `CHANNEL_ID` to the primary movie channel. To accept posts from additional
+channels, set `ALLOWED_CHANNEL_IDS` to a comma-separated list of their numeric
+Telegram channel IDs. The primary `CHANNEL_ID` is always allowed; if
+`ALLOWED_CHANNEL_IDS` is unset, only that channel is accepted.
+
 ```bash
 git clone https://github.com/Mirzohid-UM/Kino_MOZ_bot.git
 cd Kino_MOZ_bot
