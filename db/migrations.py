@@ -325,6 +325,59 @@ async def migrate_access_tables(conn) -> None:
             ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'sent'
         """
     )
+    # Admin access request decisions
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS access_requests (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'approved', 'rejected')),
+            created_at BIGINT NOT NULL,
+            decided_at BIGINT,
+            decided_by BIGINT,
+            granted_days INTEGER
+        )
+        """
+    )
+
+    # Har bir foydalanuvchida faqat bitta pending so'rov
+    await conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS
+            uq_access_requests_pending_user
+        ON access_requests(user_id)
+        WHERE status = 'pending'
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_access_requests_user
+        ON access_requests(user_id, created_at)
+        """
+    )
+
+    # Har bir admin xabarining Telegram message_id si
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS access_request_messages (
+            request_id BIGINT NOT NULL
+                REFERENCES access_requests(id) ON DELETE CASCADE,
+            admin_id BIGINT NOT NULL,
+            chat_id BIGINT NOT NULL,
+            message_id BIGINT NOT NULL,
+            PRIMARY KEY (request_id, chat_id, message_id)
+        )
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_access_request_messages_request
+        ON access_request_messages(request_id)
+        """
+    )
 
     await conn.execute(
         """

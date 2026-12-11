@@ -54,7 +54,170 @@ async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
 
             return True
 
+# =========================
+# ACCESS REQUESTS
+# =========================
 
+async def create_access_request(user_id: int) -> int | None:
+    now = int(time.time())
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        request_id = await conn.fetchval(
+            """
+            INSERT INTO access_requests (user_id, created_at)
+            VALUES ($1, $2)
+            ON CONFLICT (user_id) WHERE status = 'pending'
+            DO NOTHING
+            RETURNING id
+            """,
+            user_id,
+            now
+        )
+
+        if request_id is not None:
+            return request_id
+
+        return await conn.fetchval(
+            """
+            SELECT id
+            FROM access_requests
+            WHERE user_id = $1 AND status = 'pending'
+            """,
+            user_id
+        )
+
+
+async def save_access_request_message(
+    request_id: int,
+    admin_id: int,
+    chat_id: int,
+    message_id: int
+) -> None:
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO access_request_messages
+                (request_id, admin_id, chat_id, message_id)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT DO NOTHING
+            """,
+            request_id,
+            admin_id,
+            chat_id,
+            message_id
+        )
+
+
+async def get_access_request_messages(request_id: int) -> list[asyncpg.Record]:
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        return await conn.fetch(
+            """
+            SELECT chat_id, message_id
+            FROM access_request_messages
+            WHERE request_id = $1
+            """,
+            request_id
+        )
+
+
+async def approve_access_request(
+    request_id: int,
+    days: int,
+    admin_id: int
+) -> int | None:
+    if days not in (1, 7, 10, 20, 30, 90):
+        return None
+
+    pool = get_pool()
+    now = int(time.time())
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            request = await conn.fetchrow(
+                """
+                UPDATE access_requests
+                SET status = 'approved',
+                    decided_at = $2,
+                    decided_by = $3,
+                    granted_days = $4
+                WHERE id = $1 AND status = 'pending'
+                RETURNING user_id
+                """,
+                request_id,
+                now,
+                admin_id,
+                days
+            )
+
+            if request is None:
+                return None
+
+            user_id = request["user_id"]
+
+
+            await conn.execute(
+                """
+                INSERT INTO user_access (user_id, expires_at, granted_by)
+                VALUES ($1, $2 + $3::BIGINT * 86400, $4)
+                ON CONFLICT (user_id)
+                DO UPDATE SET
+                    expires_at = GREATEST(user_access.expires_at, $2)
+                        + $3::BIGINT * 86400,
+                    granted_by = EXCLUDED.granted_by
+                """,
+                user_id,
+                now,
+                days,
+                admin_id
+            )
+
+            await conn.execute(
+                """
+                INSERT INTO audit_log
+                    (actor_id, action, target_id, meta, created_at)
+                VALUES
+                    ($1, 'grant_access', $2,
+                     jsonb_build_object(
+                         'days', $3,
+                         'request_id', $4
+                     ), $5)
+                """,
+                admin_id,
+                user_id,
+                days,
+                request_id,
+                now
+            )
+
+            return user_id
+
+
+async def reject_access_request(
+    request_id: int,
+    admin_id: int
+) -> int | None:
+    pool = get_pool()
+    now = int(time.time())
+
+    async with pool.acquire() as conn:
+        return await conn.fetchval(
+            """
+            UPDATE access_requests
+            SET status = 'rejected',
+                decided_at = $2,
+                decided_by = $3
+            WHERE id = $1 AND status = 'pending'
+            RETURNING user_id
+            """,
+            request_id,
+            now,
+            admin_id
+        )
 
 # =========================
 # EXTEND ACCESS
