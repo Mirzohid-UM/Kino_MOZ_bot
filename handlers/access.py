@@ -4,7 +4,7 @@
 import logging
 import time
 
-from aiogram import Router, F, types
+from aiogram import Router, F, types, Bot
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import ADMIN_IDS
@@ -58,7 +58,7 @@ def make_admin_approve_kb(
 
 
 async def remove_request_buttons(
-    bot: types.Bot,
+    bot: Bot,
     request_id: int,
 ) -> None:
     messages = await get_access_request_messages(request_id)
