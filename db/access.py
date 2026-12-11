@@ -44,7 +44,7 @@ async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
                     (actor_id, action, target_id, meta, created_at)
                 VALUES
                     ($1, 'grant_access', $2,
-                     jsonb_build_object('days', $3), $4)
+                     jsonb_build_object('days', $3::INTEGER), $4)
                 """,
                 admin_id,
                 user_id,
@@ -182,9 +182,9 @@ async def approve_access_request(
                     (actor_id, action, target_id, meta, created_at)
                 VALUES
                     ($1, 'grant_access', $2,
-                     jsonb_build_object(
-                         'days', $3,
-                         'request_id', $4
+                    jsonb_build_object(
+                         'days', $3::INTEGER,
+                         'request_id', $4::BIGINT
                      ), $5)
                 """,
                 admin_id,
