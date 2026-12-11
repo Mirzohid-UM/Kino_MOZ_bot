@@ -8,6 +8,19 @@ TOKEN = os.getenv("BOT_TOKEN") or os.getenv("TOKEN", "")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 CHANNEL_ID = int(os.getenv("CHANNEL_ID", "0"))
 
+_allowed_channel_ids_raw = os.getenv("ALLOWED_CHANNEL_IDS", "").strip()
+try:
+    ALLOWED_CHANNEL_IDS = {CHANNEL_ID}
+    ALLOWED_CHANNEL_IDS.update(
+        int(item.strip())
+        for item in _allowed_channel_ids_raw.split(",")
+        if item.strip()
+    )
+except ValueError as exc:
+    raise RuntimeError(
+        "ALLOWED_CHANNEL_IDS noto'g'ri. Kanal ID larni vergul bilan ajrating."
+    ) from exc
+
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 
 # Barcha admin ID lar bitta joyda boshqariladi
