@@ -94,12 +94,67 @@ async def run_sub_expiry_notifier(bot, *, admin_url: str, interval_sec: int = 60
                             reply_markup=_kb_extend(admin_url),
                             protect_content=True,
                         )
-                        await mark_notified(user_id=user_id, kind=kind, expires_at=expires_at)  # ✅ await
-                    except (TelegramForbiddenError, TelegramBadRequest):
-                        # user bloklagan / chat yo‘q / h.k.
-                        logger.info("Notify skipped (blocked/badrequest) user_id=%s kind=%s", user_id, kind)
+
+                        await mark_notified(
+                            user_id=user_id,
+                            kind=kind,
+                            expires_at=expires_at,
+                            status="sent"
+                        )
+
+
+
+                    except TelegramForbiddenError:
+
+                        await mark_notified(
+
+                            user_id=user_id,
+
+                            kind=kind,
+
+                            expires_at=expires_at,
+
+                            status="blocked"
+
+                        )
+
+                        logger.info(
+
+                            "Notify blocked user_id=%s kind=%s",
+
+                            user_id,
+
+                            kind
+
+                        )
+
+
+                    except TelegramBadRequest:
+
+                        logger.exception(
+
+                            "Telegram BadRequest user_id=%s kind=%s",
+
+                            user_id,
+
+                            kind
+
+                        )
+
+
                     except Exception:
-                        logger.exception("Failed to notify user_id=%s kind=%s", user_id, kind)
+
+                        logger.exception(
+
+                            "Failed to notify user_id=%s kind=%s",
+
+                            user_id,
+
+                            kind
+
+                        )
+
+
 
         except Exception:
             logger.exception("Notifier loop error")

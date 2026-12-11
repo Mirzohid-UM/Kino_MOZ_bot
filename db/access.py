@@ -6,6 +6,7 @@ from .users import ensure_user_exists
 
 
 
+
 async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
     if days not in (1, 7, 10, 20, 30, 90):
         return False
@@ -14,22 +15,24 @@ async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
 
     pool = get_pool()
     now = int(time.time())
-    expires_at = now + days * 86400
 
     async with pool.acquire() as conn:
         async with conn.transaction():
             granted = await conn.fetchval(
                 """
-                INSERT INTO user_access (user_id, expires_at)
-                VALUES ($1, $2) ON CONFLICT (user_id)
-                DO
-                UPDATE SET expires_at = EXCLUDED.expires_at
-                WHERE user_access.expires_at <= $3
-                    RETURNING user_id
+                INSERT INTO user_access (user_id, expires_at, granted_by)
+                VALUES ($1, $2 + $3::BIGINT * 86400, $4)
+                ON CONFLICT (user_id)
+                DO UPDATE SET
+                    expires_at = GREATEST(user_access.expires_at, $2)
+                        + $3::BIGINT * 86400,
+                    granted_by = EXCLUDED.granted_by
+                RETURNING user_id
                 """,
                 user_id,
-                expires_at,
-                now
+                now,
+                days,
+                admin_id
             )
 
             if granted is None:
@@ -50,6 +53,7 @@ async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
             )
 
             return True
+
 
 
 # =========================
@@ -202,12 +206,20 @@ async def get_expiring_between(start_ts: int, end_ts: int, limit: int = 500):
 # =========================
 # NOTIFICATIONS
 # =========================
+
+
 async def was_notified(user_id: int, kind: str, expires_at: int) -> bool:
     pool = get_pool()
 
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT 1 FROM access_notifs WHERE user_id=$1 AND kind=$2 AND expires_at=$3",
+            """
+            SELECT 1
+            FROM access_notifs
+            WHERE user_id = $1
+              AND kind = $2
+              AND expires_at = $3
+            """,
             user_id,
             kind,
             expires_at
@@ -215,23 +227,49 @@ async def was_notified(user_id: int, kind: str, expires_at: int) -> bool:
         return bool(row)
 
 
-async def mark_notified(user_id: int, kind: str, expires_at: int) -> None:
-    pool =  get_pool()
+async def mark_notified(
+    user_id: int,
+    kind: str,
+    expires_at: int,
+    status: str = "sent"
+) -> None:
+    if status not in ("sent", "blocked"):
+        raise ValueError("Invalid notification status")
+
+    pool = get_pool()
     sent_at = int(time.time())
 
     async with pool.acquire() as conn:
         await conn.execute(
             """
-            INSERT INTO access_notifs (user_id, kind, expires_at, sent_at)
-            VALUES ($1, $2, $3, $4)
-            ON CONFLICT (user_id, kind, expires_at) DO NOTHING
+            INSERT INTO access_notifs
+                (user_id, kind, expires_at, sent_at, status)
+            VALUES ($1, $2, $3, $4, $5)
+            ON CONFLICT (user_id, kind, expires_at)
+            DO UPDATE SET
+                sent_at = EXCLUDED.sent_at,
+                status = EXCLUDED.status
             """,
             user_id,
             kind,
             expires_at,
-            sent_at
+            sent_at,
+            status
         )
 
+
+async def clear_blocked_notifications(user_id: int) -> None:
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            DELETE FROM access_notifs
+            WHERE user_id = $1
+              AND status = 'blocked'
+            """,
+            user_id
+        )
 
 # =========================
 # ACCESS INFO

@@ -5,7 +5,7 @@ from aiogram import Router, types
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.filters import CommandStart
 
-from db.access import has_access
+from db.access import has_access, clear_blocked_notifications
 from db.users import upsert_user
 
 router = Router()
@@ -30,6 +30,12 @@ async def start_cmd(message: types.Message):
         await upsert_user(user_id, username, full_name)
     except Exception:
         logger.exception("upsert_user failed (non-fatal)")
+
+
+    try:
+        await clear_blocked_notifications(user_id)
+    except Exception:
+        logger.exception("clear_blocked_notifications failed")
 
     base_text = (
         "🎬 Kino botga xush kelib xush kelibsiz!\n\n"

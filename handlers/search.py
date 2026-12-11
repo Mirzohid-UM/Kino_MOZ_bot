@@ -110,7 +110,9 @@ async def search_movie(message: types.Message):
         )
 
         if ok:
-            await message.answer(f"⏳ Bu kino {TTL_HOURS} soatdan keyin o‘chiriladi")
+            await message.answer(
+                f"⏳ Bu kino {TTL_HOURS} soatdan keyin o‘chiriladi"
+            )
         else:
             # o‘chgan bo‘lsa DBdan ham o‘chiramiz
             try:
@@ -120,7 +122,11 @@ async def search_movie(message: types.Message):
                 )
             except Exception:
                 logger.exception("delete failed")
+
             await message.answer("❌ Bu kino o‘chirilgan.")
+
+        return
+
     token = uuid.uuid4().hex[:10]
     SEARCH_CACHE[token] = {
         "user_id": message.from_user.id,
@@ -139,6 +145,12 @@ async def search_movie(message: types.Message):
 @router.callback_query(F.data.startswith("nav:"))
 async def nav_callback(call: types.CallbackQuery):
     _cleanup_cache()
+    if not await has_access(call.from_user.id):
+        await call.answer(
+            "⛔ Obunangiz tugagan. Qayta obuna olish uchun /start ni bosing.",
+            show_alert=True
+        )
+        return
 
     try:
         _, token, page_s = call.data.split(":")
@@ -173,6 +185,12 @@ async def nav_callback(call: types.CallbackQuery):
 @router.callback_query(F.data.startswith("movie:"))
 async def movie_callback(call: types.CallbackQuery):
     _cleanup_cache()
+    if not await has_access(call.from_user.id):
+        await call.answer(
+            "⛔ Obunangiz tugagan. Qayta obuna olish uchun /start ni bosing.",
+            show_alert=True
+        )
+        return
 
     try:
         _, token, msg_s = call.data.split(":")

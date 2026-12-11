@@ -38,11 +38,7 @@ def admin_kb():
         [
             InlineKeyboardButton(text="👥 Users", callback_data="admin_users"),
         ],
-        [InlineKeyboardButton(text="🧹 Cache clear", callback_data="admin_clear_cache")],
-
-        [InlineKeyboardButton(text="🧹 Cache clear", callback_data="admin_clear_cache")],
-
-        [InlineKeyboardButton(text="🗄 DB Cleanup", callback_data="admin_db_cleanup")]
+        [InlineKeyboardButton(text="🧹 Cache clear", callback_data="admin_clear_cache")]
     ])
 
 def bc_kb():

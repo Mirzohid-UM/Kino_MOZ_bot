@@ -37,6 +37,50 @@ async def _require_columns(conn, table: str, columns: list[str]) -> None:
             f"Table '{table}' is missing required columns: {missing}"
         )
 
+async def _unique_index_exists(
+    conn,
+    table: str,
+    columns: list[str],
+) -> bool:
+    """
+    Jadvalda aynan shu ustunlar uchun yaroqli,
+    partial bo'lmagan UNIQUE indeks mavjudligini tekshiradi.
+    Indeks nomiga bog'liq emas.
+    """
+    return bool(await conn.fetchval(
+        """
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_index ix
+            JOIN pg_class t ON t.oid = ix.indrelid
+            JOIN pg_namespace ns ON ns.oid = t.relnamespace
+            WHERE ns.nspname = 'public'
+              AND t.relname = $1
+              AND ix.indisunique
+              AND ix.indisvalid
+              AND ix.indisready
+              AND ix.indimmediate
+              AND ix.indpred IS NULL
+              AND ix.indexprs IS NULL
+              AND ix.indnkeyatts = cardinality($2::text[])
+              AND (
+                  SELECT array_agg(a.attname::text ORDER BY a.attname::text)
+                  FROM generate_series(
+                      0, ix.indnkeyatts - 1
+                  ) AS s(i)
+                  JOIN pg_attribute a
+                    ON a.attrelid = ix.indrelid
+                   AND a.attnum = ix.indkey[s.i]
+              ) = (
+                  SELECT array_agg(col ORDER BY col)
+                  FROM unnest($2::text[]) AS requested(col)
+              )
+        )
+        """,
+        table,
+        columns,
+    ))
+
 
 async def migrate_movies_table(conn) -> None:
     await conn.execute(
@@ -102,12 +146,15 @@ async def migrate_movies_table(conn) -> None:
             "Unique index yaratilmadi. Ma'lumotlarni tekshirish kerak."
         )
 
-    await conn.execute(
-        """
-        CREATE UNIQUE INDEX IF NOT EXISTS uq_movies_channel_msg
-        ON movies(channel_id, message_id)
-        """
-    )
+    if not await _unique_index_exists(
+        conn, "movies", ["channel_id", "message_id"]
+    ):
+        await conn.execute(
+            """
+            CREATE UNIQUE INDEX uq_movies_channel_msg
+            ON movies(channel_id, message_id)
+            """
+        )
 
     await conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_movies_title_norm ON movies(title_norm)"
@@ -159,12 +206,17 @@ async def migrate_aliases_table(conn) -> None:
             "Unique index yaratilmadi."
         )
 
-    await conn.execute(
-        """
-        CREATE UNIQUE INDEX IF NOT EXISTS uq_movie_aliases
-        ON movie_aliases(channel_id, message_id, alias_norm)
-        """
-    )
+    if not await _unique_index_exists(
+        conn,
+        "movie_aliases",
+        ["channel_id", "message_id", "alias_norm"],
+    ):
+        await conn.execute(
+            """
+            CREATE UNIQUE INDEX uq_movie_aliases
+            ON movie_aliases(channel_id, message_id, alias_norm)
+            """
+        )
 
     await conn.execute(
         """
@@ -267,6 +319,12 @@ async def migrate_access_tables(conn) -> None:
         )
         """
     )
+    await conn.execute(
+        """
+        ALTER TABLE access_notifs
+            ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'sent'
+        """
+    )
 
     await conn.execute(
         """
@@ -308,6 +366,11 @@ async def migrate_search_logs(conn) -> None:
             created_at BIGINT NOT NULL
         )
         """
+    )
+    await _require_columns(
+        conn,
+        "search_logs",
+        ["id", "user_id", "query", "found", "created_at"],
     )
 
     await conn.execute(
