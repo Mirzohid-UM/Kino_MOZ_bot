@@ -308,6 +308,30 @@ async def migrate_access_tables(conn) -> None:
         """
     )
 
+    # Subscription request limits
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS subscription_request_limits (
+            user_id BIGINT PRIMARY KEY,
+
+            no_response_attempts INTEGER NOT NULL DEFAULT 0
+                CHECK (no_response_attempts >= 0),
+
+            reject_count INTEGER NOT NULL DEFAULT 0
+                CHECK (reject_count >= 0),
+
+            no_response_until BIGINT,
+            cooldown_until BIGINT,
+
+            last_attempt_at BIGINT,
+            last_rejected_at BIGINT,
+
+            updated_at BIGINT NOT NULL DEFAULT 0
+        )
+        """
+    )
+
+
     await conn.execute(
         """
         CREATE TABLE IF NOT EXISTS access_notifs (
@@ -319,6 +343,7 @@ async def migrate_access_tables(conn) -> None:
         )
         """
     )
+
     await conn.execute(
         """
         ALTER TABLE access_notifs
@@ -338,6 +363,13 @@ async def migrate_access_tables(conn) -> None:
             decided_by BIGINT,
             granted_days INTEGER
         )
+        """
+    )
+    await conn.execute(
+        """
+        ALTER TABLE access_requests
+        ADD COLUMN IF NOT EXISTS request_type TEXT NOT NULL DEFAULT 'new'
+        CHECK (request_type IN ('new', 'renewal'))
         """
     )
 

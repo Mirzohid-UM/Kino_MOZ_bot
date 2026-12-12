@@ -12,7 +12,7 @@ from db import init_db
 from db.core import init_pool, get_pool
 
 from utils.sub_notifier import run_sub_expiry_notifier
-
+from handlers.subscription_requests import router as subscription_requests_router
 from handlers import admin_broadcast
 from handlers.admin_subs import router as admin_subs_router
 from handlers.admin import router as admin_router
@@ -51,6 +51,7 @@ async def main():
         dp.include_router(admin_router)
         dp.include_router(start_router)
         dp.include_router(access_router)
+        dp.include_router(subscription_requests_router)
         dp.include_router(search_router)
         dp.include_router(channel_router)
 

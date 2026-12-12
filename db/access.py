@@ -58,21 +58,32 @@ async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
 # ACCESS REQUESTS
 # =========================
 
-async def create_access_request(user_id: int) -> int | None:
+async def create_access_request(
+    user_id: int,
+    request_type: str = "new",
+) -> int | None:
+    if request_type not in ("new", "renewal"):
+        raise ValueError("Invalid access request type")
+
     now = int(time.time())
     pool = get_pool()
 
     async with pool.acquire() as conn:
         request_id = await conn.fetchval(
             """
-            INSERT INTO access_requests (user_id, created_at)
-            VALUES ($1, $2)
+            INSERT INTO access_requests (
+                user_id,
+                created_at,
+                request_type
+            )
+            VALUES ($1, $2, $3)
             ON CONFLICT (user_id) WHERE status = 'pending'
             DO NOTHING
             RETURNING id
             """,
             user_id,
-            now
+            now,
+            request_type,
         )
 
         if request_id is not None:
@@ -84,7 +95,7 @@ async def create_access_request(user_id: int) -> int | None:
             FROM access_requests
             WHERE user_id = $1 AND status = 'pending'
             """,
-            user_id
+            user_id,
         )
 
 
@@ -124,6 +135,44 @@ async def get_access_request_messages(request_id: int) -> list[asyncpg.Record]:
             request_id
         )
 
+async def get_access_request_info(
+    request_id: int,
+) -> dict | None:
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT
+                ar.id AS request_id,
+                ar.user_id,
+                ar.request_type,
+                ar.created_at,
+                u.username,
+                u.full_name,
+                ua.expires_at,
+                ua.granted_by AS last_admin_id,
+                admin.full_name AS last_admin_name,
+                (
+                    SELECT COUNT(*)
+                    FROM access_requests history
+                    WHERE history.user_id = ar.user_id
+                      AND history.status = 'approved'
+                      AND history.request_type = 'renewal'
+                ) AS renewal_count
+            FROM access_requests ar
+            LEFT JOIN users u
+                ON u.user_id = ar.user_id
+            LEFT JOIN user_access ua
+                ON ua.user_id = ar.user_id
+            LEFT JOIN users admin
+                ON admin.user_id = ua.granted_by
+            WHERE ar.id = $1
+            """,
+            request_id,
+        )
+
+    return dict(row) if row else None
 
 async def approve_access_request(
     request_id: int,

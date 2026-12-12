@@ -1,15 +1,16 @@
 # handlers/admin_subs.py
 from __future__ import annotations
-
+from html import escape
 import time
 import logging
 from datetime import datetime
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from zoneinfo import ZoneInfo
 from typing import Any, Dict, List
-
-from aiogram import Router, F, types
+from aiogram import Bot, Router, F, types
 from aiogram.filters import Command
 from config import ADMIN_IDS
+from db.users import get_user_profile
 from db.access import (
     get_expiring_between,
     was_notified,
@@ -30,6 +31,54 @@ TZ_LABEL = "Toshkent"
 
 def _fmt_ts(ts: int) -> str:
     return datetime.fromtimestamp(int(ts), TZ).strftime("%Y-%m-%d %H:%M")
+async def _notify_subscription(
+    bot: Bot,
+    user_id: int,
+    days: int,
+    expires_at: int,
+    extended: bool = False,
+) -> bool:
+    profile = await get_user_profile(user_id) or {}
+
+    name = escape((profile.get("full_name") or "").strip())
+    if not name:
+        name = "Qadrli obunachi"
+
+    if extended:
+        title = "OBUNANGIZ UZAYTIRILDI"
+        description = (
+            f"Obunangiz admin tomonidan yana {days} kunga uzaytirildi."
+        )
+    else:
+        title = "OBUNANGIZ FAOLLASHTIRILDI"
+        description = (
+            f"Sizga admin tomonidan {days} kunlik obuna taqdim etildi."
+        )
+
+    text = (
+        "🎬 <b>KINO MOZ</b>\n"
+        f"<b>{title}</b>\n\n"
+        f"Assalomu alaykum, {name}! 👋\n\n"
+        f"✨ {description}\n\n"
+        f"📅 <b>Amal qilish muddati:</b>\n"
+        f"{_fmt_ts(expires_at)} gacha\n\n"
+        "🍿 Sizga yoqimli tomosha tilaymiz!\n\n"
+        '💬 <a href="https://t.me/mozcyberr">Admin bilan bog‘lanish</a>'
+    )
+
+    try:
+        await bot.send_message(
+            chat_id=user_id,
+            text=text,
+            parse_mode="HTML",
+        )
+        return True
+    except Exception:
+        logger.exception(
+            "Subscription notification failed: user_id=%s",
+            user_id,
+        )
+        return False
 
 
 def _remains(expires_at: int) -> str:
@@ -111,6 +160,18 @@ async def grant_cmd(message: types.Message):
             f"📅 Muddat: {days} kun\n"
             f"🕒 Tugash vaqti: {_fmt_ts(expires_at)}"
         )
+        notified = await _notify_subscription(
+            message.bot,
+            user_id,
+            days,
+            expires_at,
+        )
+
+        if not notified:
+            await message.answer(
+                "⚠️ Obuna berildi, ammo foydalanuvchiga xabar yetkazilmadi. "
+                "Bot bloklangan yoki foydalanuvchi botni hali ochmagan bo‘lishi mumkin."
+            )
 
     except Exception:
         logger.exception("Grant command failed: user_id=%s", user_id)
@@ -153,6 +214,19 @@ async def extend_cmd(message: types.Message):
             f"➕ Qo‘shilgan muddat: {days} kun\n"
             f"🕒 Yangi tugash vaqti: {_fmt_ts(expires_at)}"
         )
+        notified = await _notify_subscription(
+            message.bot,
+            user_id,
+            days,
+            expires_at,
+            extended=True,
+        )
+
+        if not notified:
+            await message.answer(
+                "⚠️ Obuna uzaytirildi, ammo foydalanuvchiga xabar yetkazilmadi. "
+                "Bot bloklangan yoki foydalanuvchi botni hali ochmagan bo‘lishi mumkin."
+            )
 
     except Exception:
         logger.exception("Extend command failed: user_id=%s", user_id)
@@ -250,39 +324,78 @@ async def subs_cmd(message: types.Message):
 
 
 
-@router.callback_query(F.data == "sub:info")
-async def sub_info(call: types.CallbackQuery):
-    user_id = call.from_user.id
+def _subscription_request_kb(request_type: str):
+    kb = InlineKeyboardBuilder()
 
+    if request_type == "renewal":
+        kb.button(
+            text="💎 Obunani uzaytirish",
+            callback_data="subscription:request:renewal",
+        )
+    else:
+        kb.button(
+            text="🔐 Obuna olish",
+            callback_data="subscription:request:new",
+        )
+
+    return kb.as_markup()
+
+
+async def _build_subscription_info(user_id: int):
     info = await get_access_info(user_id)
 
     if not info:
-        await call.answer("❌ Sizda hozir obuna yo‘q.", show_alert=True)
-        return
+        return (
+            "💎 Sizda hozircha obuna mavjud emas.\n\n"
+            "🔐 Obuna olish uchun quyidagi tugmani bosing.",
+            _subscription_request_kb("new"),
+        )
 
     exp = int(info["expires_at"])
 
     if not info["is_active"]:
-        await call.answer(
-            "❌ Obunangiz tugagan!\n\n"
-            "🚫 Botdan foydalanish cheklangan\n\n"
-            "🔥 Hoziroq tiklang va davom eting:\n"
-            "👉 /start",
-            show_alert=True
+        msg = (
+            "❌ OBUNANGIZ TUGAGAN\n\n"
+            f"🕒 Tugagan vaqt: {_fmt_ts(exp)}\n"
+            "⏳ Qolgan muddat: 0\n\n"
+            "💎 Obunani qayta uzaytirish uchun tugmani bosing."
         )
-        return
+    else:
+        msg = (
+            "💎 PREMIUM STATUS: AKTIV\n\n"
+            f"🕒 Tugash: {_fmt_ts(exp)}\n"
+            f"⏳ Qoldi: {_remains(exp)}\n\n"
+            "━━━━━━━━━━━━━━━\n"
+            "🔥 Siz hozir VIP foydalanuvchisiz!\n\n"
+            "🚀 Obunani oldindan uzaytiring va "
+            "imkoniyatlardan foydalanishda davom eting."
+        )
 
-    msg = (
-        "💎 Premium status: AKTIV\n\n"
-        f"🕒 Tugash: {_fmt_ts(exp)}\n"
-        f"⏳ Qoldi: {_remains(exp)}\n\n"
-        "━━━━━━━━━━━━━━━\n"
-        "🔥 Siz hozir VIP foydalanuvchisiz!\n\n"
-        "❗ Muhim:\n"
-        "Obuna tugashi bilan barcha imkoniyatlar yopiladi.\n\n"
-        "🚀 Oldindan uzaytiring va hech narsa yo‘qotmang!\n"
-        "👉 /start orqali davom eting"
+    return msg, _subscription_request_kb("renewal")
+
+
+@router.message(Command("obuna"))
+async def subscription_info_command(message: types.Message):
+    msg, keyboard = await _build_subscription_info(
+        message.from_user.id
     )
 
-    await call.answer("💎 Obuna ma’lumoti", show_alert=True)
-    await call.message.answer(msg, parse_mode="Markdown")
+    await message.answer(
+        msg,
+        reply_markup=keyboard,
+    )
+
+
+@router.callback_query(F.data == "sub:info")
+async def sub_info(call: types.CallbackQuery):
+    await call.answer()
+
+    msg, keyboard = await _build_subscription_info(
+        call.from_user.id
+    )
+
+    await call.bot.send_message(
+        chat_id=call.from_user.id,
+        text=msg,
+        reply_markup=keyboard,
+    )

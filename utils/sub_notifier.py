@@ -31,11 +31,18 @@ def _remains(expires_at: int) -> str:
 
 def _kb_extend(admin_url: str):
     kb = InlineKeyboardBuilder()
-    kb.button(text="🔁 Uzaytirish (admin)", url=admin_url)  # ✅ hardcode emas
-    kb.button(text="ℹ️ Obuna haqida", callback_data="sub:info")
-    kb.adjust(1)
-    return kb.as_markup()
 
+    kb.button(
+        text="💎 Obunani uzaytirish",
+        callback_data="subscription:request:renewal",
+    )
+    kb.button(
+        text="ℹ️ Obuna haqida",
+        callback_data="sub:info",
+    )
+    kb.adjust(1)
+
+    return kb.as_markup()
 
 async def run_sub_expiry_notifier(bot, *, admin_url: str, interval_sec: int = 600):
     """

@@ -15,8 +15,12 @@ from db.access import (
     approve_access_request,
     reject_access_request,
 )
-from db.users import upsert_user
+from db.users import upsert_user, get_user_profile
 
+from service.subscription_request_service import (
+    after_request_approved,
+    after_request_rejected,
+)
 router = Router()
 logger = logging.getLogger(__name__)
 
@@ -79,85 +83,13 @@ async def remove_request_buttons(
             )
 
 
-@router.callback_query(F.data == "access:request")
-async def access_request(call: types.CallbackQuery):
-    user = call.from_user
-    user_id = int(user.id)
-
-    if not _can_request(user_id):
-        await call.answer(
-            "⏳ Biroz kuting, keyin qayta yuboring.",
-            show_alert=True,
-        )
-        return
-
+async def get_user_name(user_id: int) -> str:
     try:
-        await upsert_user(
-            user_id,
-            user.username or None,
-            user.full_name or None,
-        )
-
-        request_id = await create_access_request(user_id)
-
-        if request_id is None:
-            await call.answer(
-                "❌ So‘rov yaratilmadi. Qayta urinib ko‘ring.",
-                show_alert=True,
-            )
-            return
-
+        profile = await get_user_profile(user_id) or {}
+        return profile.get("full_name") or "Noma'lum foydalanuvchi"
     except Exception:
-        logger.exception("Failed to create access request")
-        await call.answer(
-            "❌ So‘rov yuborishda xatolik.",
-            show_alert=True,
-        )
-        return
-
-    text = (
-        "🔔 Yangi ruxsat so‘rovi\n\n"
-        f"👤 Ism: {user.full_name}\n"
-        + (f"🧾 Username: @{user.username}\n" if user.username else "")
-        + f"🆔 User ID: {user_id}\n"
-        f"🔢 Request ID: {request_id}"
-    )
-
-    sent_any = False
-
-    for admin_id in ADMIN_IDS:
-        try:
-            msg = await call.bot.send_message(
-                chat_id=admin_id,
-                text=text,
-                reply_markup=make_admin_approve_kb(request_id),
-            )
-
-            await save_access_request_message(
-                request_id=request_id,
-                admin_id=admin_id,
-                chat_id=msg.chat.id,
-                message_id=msg.message_id,
-            )
-
-            sent_any = True
-
-        except Exception:
-            logger.exception(
-                "Failed to notify/save request message for admin %s",
-                admin_id,
-            )
-
-    if sent_any:
-        await call.answer(
-            "✅ So‘rov yuborildi. Admin tasdiqlashini kuting.",
-            show_alert=True,
-        )
-    else:
-        await call.answer(
-            "❌ Adminlarga yuborib bo‘lmadi.",
-            show_alert=True,
-        )
+        logger.exception("Failed to get user name: %s", user_id)
+        return "Noma'lum foydalanuvchi"
 
 
 @router.callback_query(F.data.startswith("access:approve:"))
@@ -169,7 +101,6 @@ async def access_approve(call: types.CallbackQuery):
         return
 
     _, _, request_id_s, days_s = parts
-
     admin_id = int(call.from_user.id)
 
     if admin_id not in ADMIN_IDS:
@@ -212,10 +143,18 @@ async def access_approve(call: types.CallbackQuery):
         )
         return
 
-    # Barcha admin xabarlaridan tugmalarni olib tashlash
+    user_name = await get_user_name(user_id)
+
+    try:
+        await after_request_approved(user_id)
+    except Exception:
+        logger.exception(
+            "Failed to reset request limits: user=%s",
+            user_id,
+        )
+
     await remove_request_buttons(call.bot, request_id)
 
-    # Userga xabar
     try:
         await call.bot.send_message(
             chat_id=user_id,
@@ -227,10 +166,10 @@ async def access_approve(call: types.CallbackQuery):
             user_id,
         )
 
-    # Adminlarga log
     log_text = (
         "✅ RUXSAT BERILDI\n\n"
-        f"👤 User: {user_id}\n"
+        f"👤 Foydalanuvchi: {user_name}\n"
+        f"🆔 User ID: {user_id}\n"
         f"👮 Admin: {admin_id}\n"
         f"📅 Kun: {days}\n"
         f"🔢 Request ID: {request_id}"
@@ -296,18 +235,50 @@ async def access_reject(call: types.CallbackQuery):
         )
         return
 
-    # Barcha admin xabarlaridan tugmalarni olib tashlash
+    user_name = await get_user_name(user_id)
+
+    try:
+        reject_result = await after_request_rejected(user_id)
+    except Exception:
+        logger.exception(
+            "Failed to update rejection limits: user=%s",
+            user_id,
+        )
+        reject_result = {"blocked": False}
+
     await remove_request_buttons(call.bot, request_id)
 
     try:
         await call.bot.send_message(
             chat_id=user_id,
-            text="❌ So‘rovingiz rad etildi. Admin bilan bog‘laning.",
+            text=(
+                f"❌ Hurmatli {user_name}, "
+                "so‘rovingiz rad etildi. Admin bilan bog‘lanishingiz mumkin."
+            ),
         )
     except Exception:
         logger.exception(
             "Failed to notify rejected user %s",
             user_id,
         )
+
+    log_text = (
+        "❌ SO‘ROV RAD ETILDI\n\n"
+        f"👤 Foydalanuvchi: {user_name}\n"
+        f"🆔 User ID: {user_id}\n"
+        f"👮 Admin: {admin_id}\n"
+        f"🔢 Request ID: {request_id}\n"
+        f"⛔ 2 soatlik blok: "
+        f"{'Ha' if reject_result.get('blocked') else 'Yo‘q'}"
+    )
+
+    for aid in ADMIN_IDS:
+        try:
+            await call.bot.send_message(aid, log_text)
+        except Exception:
+            logger.exception(
+                "Failed to send rejection log: admin=%s",
+                aid,
+            )
 
     await call.answer("✅ So‘rov rad etildi.", show_alert=True)

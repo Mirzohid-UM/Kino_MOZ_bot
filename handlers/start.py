@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 def request_access_kb() -> types.InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    kb.button(text="🔐 Ruxsat so‘rash", callback_data="access:request")
+    kb.button(text="🔐 Ruxsat so‘rash", callback_data="subscription:request:new")
     return kb.as_markup()
 
 

@@ -56,3 +56,17 @@ async def count_users() -> int:
         v = await conn.fetchval("SELECT COUNT(*) FROM users")
 
     return int(v or 0)
+async def get_user_profile(user_id: int) -> dict | None:
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT username, full_name
+            FROM users
+            WHERE user_id = $1
+            """,
+            int(user_id)
+        )
+
+    return dict(row) if row else None
