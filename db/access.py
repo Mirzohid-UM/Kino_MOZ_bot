@@ -222,33 +222,56 @@ async def reject_access_request(
 # =========================
 # EXTEND ACCESS
 # =========================
-
-async def extend_access(user_id: int, days: int = 30) -> int:
-    if days <= 0:
-        raise ValueError("days must be greater than zero")
-
-    await ensure_user_exists(user_id)
+async def extend_access(
+    user_id: int,
+    days: int,
+    admin_id: int
+) -> int | None:
+    if days not in (1, 7, 10, 20, 30, 90):
+        raise ValueError("Invalid subscription duration")
 
     pool = get_pool()
     now = int(time.time())
 
     async with pool.acquire() as conn:
-        new_expires = await conn.fetchval(
-            """
-            INSERT INTO user_access (user_id, expires_at)
-            VALUES ($1, $2 + $3::BIGINT * 86400)
-            ON CONFLICT (user_id)
-            DO UPDATE SET expires_at =
-                GREATEST(user_access.expires_at, $2)
-                + $3::BIGINT * 86400
-            RETURNING expires_at
-            """,
-            user_id,
-            now,
-            days
-        )
+        async with conn.transaction():
+            new_expires = await conn.fetchval(
+                """
+                UPDATE user_access
+                SET
+                    expires_at = GREATEST(expires_at, $2)
+                        + $3::BIGINT * 86400,
+                    granted_by = $4
+                WHERE user_id = $1
+                RETURNING expires_at
+                """,
+                user_id,
+                now,
+                days,
+                admin_id
+            )
 
-    return int(new_expires)
+            if new_expires is None:
+                return None
+
+            await conn.execute(
+                """
+                INSERT INTO audit_log
+                    (actor_id, action, target_id, meta, created_at)
+                VALUES
+                    ($1, 'grant_access', $2,
+                     jsonb_build_object(
+                         'days', $3::INTEGER,
+                         'method', 'extend'
+                     ), $4)
+                """,
+                admin_id,
+                user_id,
+                days,
+                now
+            )
+
+            return int(new_expires)
 
 
 

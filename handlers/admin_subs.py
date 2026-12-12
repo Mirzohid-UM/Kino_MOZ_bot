@@ -10,8 +10,15 @@ from typing import Any, Dict, List
 from aiogram import Router, F, types
 from aiogram.filters import Command
 from config import ADMIN_IDS
-from db.access import get_expiring_between, was_notified, mark_notified,list_active_users_with_profiles,get_access_info
-
+from db.access import (
+    get_expiring_between,
+    was_notified,
+    mark_notified,
+    list_active_users_with_profiles,
+    get_access_info,
+    grant_access,
+    extend_access,
+)
 router = Router()
 logger = logging.getLogger(__name__)
 
@@ -46,6 +53,111 @@ def _who_row(r: Dict[str, Any]) -> str:
     if str(user_id) not in label:
         label = f"{label} | ID: {user_id}"
     return label
+
+ALLOWED_DAYS = (1, 7, 10, 20, 30, 90)
+
+
+def _parse_access_args(message: types.Message):
+    parts = (message.text or "").split()
+
+    if len(parts) != 3:
+        return None
+
+    try:
+        user_id = int(parts[1])
+        days = int(parts[2])
+    except ValueError:
+        return None
+
+    if user_id <= 0 or days not in ALLOWED_DAYS:
+        return None
+
+    return user_id, days
+
+
+@router.message(Command("grant"))
+async def grant_cmd(message: types.Message):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+
+    parsed = _parse_access_args(message)
+    if not parsed:
+        await message.answer(
+            "❌ Format noto‘g‘ri.\n"
+            "Ishlatish: /grant <user_id> <days>\n"
+            "Kunlar: 1, 7, 10, 20, 30, 90"
+        )
+        return
+
+    user_id, days = parsed
+
+    try:
+        success = await grant_access(
+            user_id,
+            days,
+            admin_id=message.from_user.id
+        )
+
+        if not success:
+            await message.answer("❌ Obunani berishda xatolik yuz berdi.")
+            return
+
+        info = await get_access_info(user_id)
+        expires_at = int(info["expires_at"])
+
+        await message.answer(
+            "✅ Obuna muvaffaqiyatli berildi!\n\n"
+            f"👤 User ID: {user_id}\n"
+            f"📅 Muddat: {days} kun\n"
+            f"🕒 Tugash vaqti: {_fmt_ts(expires_at)}"
+        )
+
+    except Exception:
+        logger.exception("Grant command failed: user_id=%s", user_id)
+        await message.answer("❌ Obuna berishda ichki xatolik yuz berdi.")
+
+
+@router.message(Command("extend"))
+async def extend_cmd(message: types.Message):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+
+    parsed = _parse_access_args(message)
+    if not parsed:
+        await message.answer(
+            "❌ Format noto‘g‘ri.\n"
+            "Ishlatish: /extend <user_id> <days>\n"
+            "Kunlar: 1, 7, 10, 20, 30, 90"
+        )
+        return
+
+    user_id, days = parsed
+
+    try:
+        expires_at = await extend_access(
+            user_id,
+            days,
+            admin_id=message.from_user.id
+        )
+
+        if expires_at is None:
+            await message.answer(
+                "❌ Bu foydalanuvchida obuna yozuvi mavjud emas.\n"
+                "Yangi obuna berish uchun /grant buyrug‘idan foydalaning."
+            )
+            return
+
+        await message.answer(
+            "✅ Obuna muddati uzaytirildi!\n\n"
+            f"👤 User ID: {user_id}\n"
+            f"➕ Qo‘shilgan muddat: {days} kun\n"
+            f"🕒 Yangi tugash vaqti: {_fmt_ts(expires_at)}"
+        )
+
+    except Exception:
+        logger.exception("Extend command failed: user_id=%s", user_id)
+        await message.answer("❌ Obunani uzaytirishda ichki xatolik yuz berdi.")
+
 
 
 @router.message(Command("subs"))
