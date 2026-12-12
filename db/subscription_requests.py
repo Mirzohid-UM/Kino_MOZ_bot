@@ -41,7 +41,7 @@ async def _reset_old_rejections(conn, user_id: int, now: int) -> None:
             updated_at = $2
         WHERE user_id = $1
           AND last_rejected_at IS NOT NULL
-          AND last_rejected_at <= $2 - $3
+         AND last_rejected_at <= ($2::BIGINT - $3::BIGINT)
         """,
         int(user_id),
         now,
