@@ -17,6 +17,12 @@ def _filter_sql(g: str, y: str) -> str:
     """
 
 
+_SORT_KEY = (
+    "COALESCE(NULLIF(split_part(m.variant_key, '#', 1), ''), "
+    "NULLIF(m.title_norm, ''), lower(COALESCE(m.title_raw, m.title)))"
+)
+
+
 def _decade(year: int | None) -> int | None:
     if year is None:
         return None
@@ -75,7 +81,8 @@ async def get_catalog_movies(
                                        m2.file_unique_id))
                     )
               )
-            ORDER BY m.created_at DESC, m.id DESC
+            -- A-Z: sifat belgilari va emojisiz nom bo'yicha
+            ORDER BY {_SORT_KEY}, m.id DESC
             LIMIT $1 OFFSET $2
             """,
             limit,
@@ -255,3 +262,35 @@ async def get_catalog_facets() -> dict:
         "genres": [{"name": r["name"], "count": int(r["n"])} for r in genres],
         "decades": [{"decade": int(r["decade"]), "count": int(r["n"])} for r in decades],
     }
+
+
+async def get_new_movies(limit: int = 10) -> list[dict]:
+    """Oxirgi qo'shilgan kinolar (har bir kino bir marta, sifatlaridan qat'i nazar)."""
+    limit = max(1, min(int(limit), 20))
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT id, title, poster_url, release_year, genres, duration_minutes
+            FROM (
+                SELECT DISTINCT ON (COALESCE(m.variant_key, 'id:' || m.id))
+                    m.id,
+                    COALESCE(m.title_raw, m.title) AS title,
+                    md.poster_url,
+                    md.release_year,
+                    md.genres,
+                    md.duration_minutes,
+                    m.created_at
+                FROM movies m
+                LEFT JOIN movie_metadata md
+                    ON md.movie_id = m.id AND md.review_status = 'approved'
+                WHERE m.kind = 'film'
+                ORDER BY COALESCE(m.variant_key, 'id:' || m.id),
+                         m.created_at DESC, m.id DESC
+            ) latest
+            ORDER BY created_at DESC, id DESC
+            LIMIT $1
+            """,
+            limit,
+        )
+    return [dict(r) for r in rows]

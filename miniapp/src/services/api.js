@@ -59,3 +59,7 @@ export function deleteMovie(movieId, initData, fromChannel) {
     { method: 'DELETE' },
   )
 }
+
+export function getNewMovies(initData) {
+  return apiRequest('/api/catalog/new', initData)
+}

@@ -113,6 +113,12 @@ async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
     )
     SEARCH_CACHE.clear()
 
+    # Yangi kino: poster va ma'lumotni fonda topish (TMDB yoki admin).
+    if not edited and parsed.kind == "film":
+        from service import auto_meta
+
+        auto_meta.schedule(message.bot, message.chat.id, message.message_id)
+
     action = "edit_movie" if edited else "add_movie"
     try:
         await auditj(

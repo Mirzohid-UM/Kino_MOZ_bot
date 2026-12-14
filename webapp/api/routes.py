@@ -12,6 +12,7 @@ from fastapi import (
     Request,
     HTTPException,
     Query,
+    Response,
 )
 
 from webapp.api.dependencies import get_current_user
@@ -53,6 +54,8 @@ from service.subscription_request_notifications import (
 from utils.copy import safe_copy_with_ttl
 from config import ADMIN_IDS
 from db.admin_delete import get_movie as get_movie_row
+from db.movie_meta import poster_file_id
+from db.catalog import get_new_movies
 from service.movie_delete import ChannelDeleteError, remove_movie
 
 
@@ -299,6 +302,48 @@ async def admin_delete_movie(
         raise HTTPException(status_code=502,
                             detail=f"Kanaldan o'chmadi: {e}") from e
     return {"ok": True, "channel_already_gone": gone}
+
+
+@router.get("/api/catalog/new")
+async def catalog_new(user: dict = Depends(get_current_user)):
+    await require_active_subscription(int(user["id"]))
+    items = await get_new_movies(10)
+    ratings = await ratings_for_movies([int(i["id"]) for i in items])
+    for item in items:
+        r = ratings.get(int(item["id"])) or {}
+        item["rating_avg"] = r.get("avg")
+        item["rating_count"] = r.get("count", 0)
+    return {"items": items}
+
+
+# Admin qo'lda yuklagan poster (Telegram'dagi rasm). <img> sarlavha
+# yubora olmaydi, shuning uchun ochiq; bot tokeni tashqariga chiqmaydi.
+_POSTER_CACHE: dict[int, tuple[str, bytes]] = {}
+_POSTER_CACHE_MAX = 300
+
+
+@router.get("/api/posters/{movie_id}")
+async def manual_poster(movie_id: int, request: Request):
+    file_id = await poster_file_id(movie_id)
+    if not file_id:
+        raise HTTPException(status_code=404, detail="Poster yo'q.")
+    cached = _POSTER_CACHE.get(movie_id)
+    if cached and cached[0] == file_id:
+        data = cached[1]
+    else:
+        bot = request.app.state.bot
+        try:
+            f = await bot.get_file(file_id)
+            buf = await bot.download_file(f.file_path)
+        except TelegramAPIError as e:
+            logger.warning("poster download failed movie=%s: %s", movie_id, e)
+            raise HTTPException(status_code=502, detail="Poster olinmadi.") from e
+        data = buf.read()
+        if len(_POSTER_CACHE) >= _POSTER_CACHE_MAX:
+            _POSTER_CACHE.pop(next(iter(_POSTER_CACHE)))
+        _POSTER_CACHE[movie_id] = (file_id, data)
+    return Response(content=data, media_type="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=604800"})
 
 
 @router.get("/api/catalog/facets")

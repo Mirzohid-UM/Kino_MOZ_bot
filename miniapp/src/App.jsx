@@ -9,10 +9,12 @@ import {
   getMovie,
   watchMovie,
   getFacets,
+  getNewMovies,
 } from './services/api'
 import Brand from './components/Brand'
 import MovieModal from './components/MovieModal'
 import CatalogFilters from './components/CatalogFilters'
+import NewMovies from './components/NewMovies'
 import Footer from './components/Footer'
 import SubscriptionGate from './components/SubscriptionGate'
 import MovieCard from './components/MovieCard'
@@ -40,6 +42,7 @@ function App() {
   const [genre, setGenre] = useState('')
   const [decade, setDecade] = useState(null)
   const [facets, setFacets] = useState({ genres: [], decades: [] })
+  const [newMovies, setNewMovies] = useState([])
   const [selectedMovieId, setSelectedMovieId] = useState(null)
   const [selectedMovie, setSelectedMovie] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -210,6 +213,21 @@ function App() {
     controller.abort()
   }
 }, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry, genre, decade])
+
+  // Yangi qo'shilgan 10 kino (xato bo'lsa bu qator shunchaki chiqmaydi).
+  useEffect(() => {
+    if (state.kind !== 'active' || !initData) return
+    let cancelled = false
+    getNewMovies(initData)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (!cancelled && result) setNewMovies(result.items || [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [state.kind, initData, catalogRetry])
 
   // Janr va yil tugmalari (bir marta yuklanadi; xato bo'lsa filtrlar chiqmaydi).
   useEffect(() => {
@@ -441,7 +459,7 @@ function App() {
       <h2>Kino katalogi</h2>
       <p className="muted">Sevimli filmingizni toping.</p>
     </div>
-    <span className="catalog-count">🎬 MOVIES</span>
+    <span className="catalog-count">🔤 A–Z</span>
   </div>
   <form
     className="catalog-search"
@@ -462,6 +480,9 @@ function App() {
       maxLength={100}/>
     <button type="submit">Qidirish</button>
   </form>
+  {!catalogQuery && !genre && !decade && (
+    <NewMovies movies={newMovies} onOpen={openMovie} />
+  )}
   <CatalogFilters
     facets={facets}
     genre={genre}

@@ -242,6 +242,16 @@ async def migrate_movie_kind(conn) -> None:
     )
 
 
+async def migrate_manual_posters(conn) -> None:
+    """Admin qo'lda yuklagan poster: Telegram file_id (rasm /api/posters/<id> orqali)."""
+    await conn.execute(
+        "ALTER TABLE movie_metadata ADD COLUMN IF NOT EXISTS poster_file_id TEXT"
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_movies_created_at ON movies(created_at DESC)"
+    )
+
+
 async def migrate_quality_and_feedback(conn) -> None:
     """
     Sifat variantlari, baholar va fikrlar.
@@ -811,6 +821,7 @@ async def init_db(pool=None) -> None:
             await migrate_movie_kind(conn)
             await migrate_quality_and_feedback(conn)
             await migrate_movie_metadata_table(conn)
+            await migrate_manual_posters(conn)
             await migrate_aliases_table(conn)
             await migrate_users_table(conn)
             await migrate_access_tables(conn)
