@@ -1,1 +1,2195 @@
-{"_izoh": "title_norm -> {\"en\": inglizcha nom, \"year\": yil, \"tmdb_id\": aniq id, \"skip\": true}"}
+{
+ "_izoh": "title_norm -> {\"en\": inglizcha nom, \"year\": yil, \"tmdb_id\": aniq id, \"skip\": true}",
+ "12 jahldor erkak": {
+  "en": "12 Angry Men",
+  "year": 1957
+ },
+ "12 yil qullikda": {
+  "en": "12 Years a Slave",
+  "year": 2013
+ },
+ "13 minut": {
+  "en": "13 Minutes",
+  "year": 2021
+ },
+ "13 minut 2021": {
+  "en": "13 Minutes",
+  "year": 2021
+ },
+ "172 kun": {
+  "en": "172 Days",
+  "year": 2023
+ },
+ "2067": {
+  "en": "2067",
+  "year": 2020
+ },
+ "28 yildan song": {
+  "en": "28 Years Later",
+  "year": 2025
+ },
+ "33 yer ostida qolganlar": {
+  "en": "The 33",
+  "year": 2015
+ },
+ "47 metr pastga 1": {
+  "en": "47 Meters Down",
+  "year": 2017
+ },
+ "65": {
+  "en": "65",
+  "year": 2023
+ },
+ "777 charli laqabli it": {
+  "en": "777 Charlie",
+  "year": 2022
+ },
+ "charli laqabli it": {
+  "en": "777 Charlie",
+  "year": 2022
+ },
+ "abadiylar": {
+  "en": "Eternals",
+  "year": 2021
+ },
+ "adipurush": {
+  "en": "Adipurush",
+  "year": 2023
+ },
+ "adolat ligasi": {
+  "en": "Justice League",
+  "year": 2017
+ },
+ "adolat ligasi zak snayder versiyasi 1 qism": {
+  "en": "Zack Snyder's Justice League",
+  "year": 2021
+ },
+ "adolat ligasi zak snayder versiyasi 2 qism": {
+  "en": "Zack Snyder's Justice League",
+  "year": 2021
+ },
+ "adolat ligasi zak snayder versiyasi 3 qism": {
+  "en": "Zack Snyder's Justice League",
+  "year": 2021
+ },
+ "adolat ligasi zak snayder versiyasi 4 qism": {
+  "en": "Zack Snyder's Justice League",
+  "year": 2021
+ },
+ "adolat ligasi zak snayder versiyasi 5 qism": {
+  "en": "Zack Snyder's Justice League",
+  "year": 2021
+ },
+ "ajal poygasi": {
+  "en": "Death Race",
+  "year": 2008
+ },
+ "ajal poygasi 2": {
+  "en": "Death Race 2",
+  "year": 2010
+ },
+ "ajal poyasi 2": {
+  "en": "Death Race 2",
+  "year": 2010
+ },
+ "ajal poygasi 3": {
+  "en": "Death Race: Inferno",
+  "year": 2013
+ },
+ "ajal poygasi 4": {
+  "en": "Death Race: Beyond Anarchy",
+  "year": 2018
+ },
+ "ajal poygasi 4 2018": {
+  "en": "Death Race: Beyond Anarchy",
+  "year": 2018
+ },
+ "ajdar orgatuvchilar": {
+  "en": "How to Train Your Dragon"
+ },
+ "ajdar yuragi": {
+  "en": "Dragonheart",
+  "year": 1996
+ },
+ "akimbo quroli": {
+  "en": "Guns Akimbo",
+  "year": 2019
+ },
+ "akula koli": {
+  "en": "Shark Lake",
+  "year": 2015
+ },
+ "akuliy tornado": {
+  "en": "Sharknado",
+  "year": 2013
+ },
+ "akvamen 2 yoqolgan saltanat": {
+  "en": "Aquaman and the Lost Kingdom",
+  "year": 2023
+ },
+ "aladdin": {
+  "en": "Aladdin",
+  "year": 2019
+ },
+ "alita": {
+  "en": "Alita: Battle Angel",
+  "year": 2019
+ },
+ "amerikalik psixopat": {
+  "en": "American Psycho",
+  "year": 2000
+ },
+ "amerikalik snayper": {
+  "en": "American Sniper",
+  "year": 2014
+ },
+ "anakonda": {
+  "en": "Anaconda",
+  "year": 1997
+ },
+ "anakonda 4": {
+  "en": "Anacondas: Trail of Blood",
+  "year": 2009
+ },
+ "ancharted": {
+  "en": "Uncharted",
+  "year": 2022
+ },
+ "anna": {
+  "en": "Anna",
+  "year": 2019
+ },
+ "arvoh ovchilari": {
+  "en": "Ghostbusters",
+  "year": 1984
+ },
+ "arvoh poygachi": {
+  "en": "Ghost Rider",
+  "year": 2007
+ },
+ "arvoh poygachi 2": {
+  "en": "Ghost Rider: Spirit of Vengeance",
+  "year": 2011
+ },
+ "astral": {
+  "en": "Insidious",
+  "year": 2010
+ },
+ "astral 2": {
+  "en": "Insidious: Chapter 2",
+  "year": 2013
+ },
+ "avatar": {
+  "en": "Avatar",
+  "year": 2009
+ },
+ "avatar 2025": {
+  "en": "Avatar: Fire and Ash",
+  "year": 2025
+ },
+ "avatar 3": {
+  "en": "Avatar: Fire and Ash",
+  "year": 2025
+ },
+ "avatar 2 suv yoli": {
+  "en": "Avatar: The Way of Water",
+  "year": 2022
+ },
+ "bahubali 1": {
+  "en": "Baahubali: The Beginning",
+  "year": 2015
+ },
+ "bahubali 2": {
+  "en": "Baahubali 2: The Conclusion",
+  "year": 2017
+ },
+ "barchasi yoqotilsin": {
+  "en": "Kill 'Em All",
+  "year": 2017
+ },
+ "barchasi yoqotilsin barini yoq qil": {
+  "en": "Kill 'Em All",
+  "year": 2017
+ },
+ "barchasi yoqotilsin 2": {
+  "en": "Kill 'Em All 2",
+  "year": 2024
+ },
+ "barchasi yoqotilsin 2 barini yoq qil 2": {
+  "en": "Kill 'Em All 2",
+  "year": 2024
+ },
+ "baster skrags balladasi": {
+  "en": "The Ballad of Buster Scruggs",
+  "year": 2018
+ },
+ "batman": {
+  "en": "Batman Begins",
+  "year": 2005
+ },
+ "baz yorqin yulduz": {
+  "en": "Lightyear",
+  "year": 2022
+ },
+ "begona": {
+  "en": "Alien",
+  "year": 1979
+ },
+ "begonalar": {
+  "en": "Aliens",
+  "year": 1986
+ },
+ "begona tirilish": {
+  "en": "Alien Resurrection",
+  "year": 1997
+ },
+ "betman": {
+  "en": "The Dark Knight",
+  "year": 2008
+ },
+ "betman superman vs betman": {
+  "en": "Batman v Superman: Dawn of Justice",
+  "year": 2016
+ },
+ "film nomi betman supermenga qarshi": {
+  "en": "Batman v Superman: Dawn of Justice",
+  "year": 2016
+ },
+ "betmen afsonaning qaytishi": {
+  "en": "The Dark Knight Rises",
+  "year": 2012
+ },
+ "bhavesh joshi": {
+  "en": "Bhavesh Joshi Superhero",
+  "year": 2018
+ },
+ "bi": {
+  "en": "Bumblebee",
+  "year": 2018
+ },
+ "birinchi oyinchi tayyorlansin": {
+  "en": "Ready Player One",
+  "year": 2018
+ },
+ "birinchi oyinga tayyor": {
+  "en": "Ready Player One",
+  "year": 2018
+ },
+ "bladshot": {
+  "en": "Bloodshot",
+  "year": 2020
+ },
+ "blandshot": {
+  "en": "Bloodshot",
+  "year": 2020
+ },
+ "bobbi z ning hayoti and olimi": {
+  "en": "The Life and Death of Bobby Z",
+  "year": 2007
+ },
+ "boyka": {
+  "en": "Boyka: Undisputed",
+  "year": 2016
+ },
+ "boysunmas boyka 2": {
+  "en": "Undisputed II: Last Man Standing",
+  "year": 2006
+ },
+ "boysunmas boyka 3": {
+  "en": "Undisputed III: Redemption",
+  "year": 2010
+ },
+ "boysunmas boyka 4": {
+  "en": "Boyka: Undisputed",
+  "year": 2016
+ },
+ "chaplin": {
+  "en": "Chaplin",
+  "year": 1992
+ },
+ "charli chaplin": {
+  "en": "City Lights",
+  "year": 1931
+ },
+ "charlining farishtalari": {
+  "en": "Charlie's Angels",
+  "year": 2000
+ },
+ "choqintirgan ota": {
+  "en": "The Godfather",
+  "year": 1972
+ },
+ "choqintirgan ota 2": {
+  "en": "The Godfather Part II",
+  "year": 1974
+ },
+ "choqintirgan ota 3": {
+  "en": "The Godfather Part III",
+  "year": 1990
+ },
+ "chosin kolidagi jang 2": {
+  "en": "The Battle at Lake Changjin II",
+  "year": 2022
+ },
+ "chumoli odam 1": {
+  "en": "Ant-Man",
+  "year": 2015
+ },
+ "chumoli odam 2": {
+  "en": "Ant-Man and the Wasp",
+  "year": 2018
+ },
+ "chumoli odam and ari": {
+  "en": "Ant-Man and the Wasp: Quantumania",
+  "year": 2023
+ },
+ "chupa": {
+  "en": "Chupa",
+  "year": 2023
+ },
+ "deadpool": {
+  "en": "Deadpool",
+  "year": 2016
+ },
+ "dedpul 3": {
+  "en": "Deadpool & Wolverine",
+  "year": 2024
+ },
+ "dedpul and rosomaxa": {
+  "en": "Deadpool & Wolverine",
+  "year": 2024
+ },
+ "devdas": {
+  "en": "Devdas",
+  "year": 2002
+ },
+ "devlarni yenggan jek": {
+  "en": "Jack the Giant Slayer",
+  "year": 2013
+ },
+ "diktator": {
+  "en": "The Dictator",
+  "year": 2012
+ },
+ "divergent": {
+  "en": "Divergent",
+  "year": 2014
+ },
+ "divergent 2": {
+  "en": "Insurgent",
+  "year": 2015
+ },
+ "divergent 3": {
+  "en": "Allegiant",
+  "year": 2016
+ },
+ "doctor strang": {
+  "en": "Doctor Strange in the Multiverse of Madness",
+  "year": 2022
+ },
+ "doctor strange": {
+  "en": "Doctor Strange in the Multiverse of Madness",
+  "year": 2022
+ },
+ "doctor streng": {
+  "en": "Doctor Strange in the Multiverse of Madness",
+  "year": 2022
+ },
+ "doktor streng": {
+  "en": "Doctor Strange",
+  "year": 2016
+ },
+ "doktor strenj": {
+  "en": "Doctor Strange",
+  "year": 2016
+ },
+ "dyunkerk": {
+  "en": "Dunkirk",
+  "year": 2017
+ },
+ "eddi burgut": {
+  "en": "Eddie the Eagle",
+  "year": 2016
+ },
+ "ekzorsist": {
+  "en": "The Exorcist",
+  "year": 1973
+ },
+ "elemental": {
+  "en": "Elemental",
+  "year": 2023
+ },
+ "elio": {
+  "en": "Elio",
+  "year": 2025
+ },
+ "eragon": {
+  "en": "Eragon",
+  "year": 2006
+ },
+ "eragon haloskor": {
+  "en": "Eragon",
+  "year": 2006
+ },
+ "eslab kor memento": {
+  "en": "Memento",
+  "year": 2000
+ },
+ "everest": {
+  "en": "Everest",
+  "year": 2015
+ },
+ "everest 2015": {
+  "en": "Everest",
+  "year": 2015
+ },
+ "fantastik tortlik": {
+  "en": "Fantastic Four",
+  "year": 2005
+ },
+ "filadelfiya": {
+  "en": "Philadelphia",
+  "year": 1993
+ },
+ "flesh 2023": {
+  "en": "The Flash",
+  "year": 2023
+ },
+ "fokus": {
+  "en": "Focus",
+  "year": 2015
+ },
+ "forsaj": {
+  "tmdb_id": 384018
+ },
+ "forsaj 1": {
+  "en": "The Fast and the Furious",
+  "year": 2001
+ },
+ "forsaj 2": {
+  "en": "2 Fast 2 Furious",
+  "year": 2003
+ },
+ "forsaj 3": {
+  "en": "The Fast and the Furious: Tokyo Drift",
+  "year": 2006
+ },
+ "forsaj 4": {
+  "en": "Fast & Furious",
+  "year": 2009
+ },
+ "forsaj 5": {
+  "en": "Fast Five",
+  "year": 2011
+ },
+ "forsaj 6": {
+  "en": "Fast & Furious 6",
+  "year": 2013
+ },
+ "forsaj 7": {
+  "en": "Furious 7",
+  "year": 2015
+ },
+ "forsaj 8": {
+  "en": "The Fate of the Furious",
+  "year": 2017
+ },
+ "forsaj 9": {
+  "en": "F9",
+  "year": 2021
+ },
+ "forsaj 10": {
+  "en": "Fast X",
+  "year": 2023
+ },
+ "fortuna operatsiyasi": {
+  "en": "Operation Fortune: Ruse de Guerre",
+  "year": 2023
+ },
+ "furiosa": {
+  "en": "Furiosa: A Mad Max Saga",
+  "year": 2024
+ },
+ "furiosa telba maks": {
+  "en": "Furiosa: A Mad Max Saga",
+  "year": 2024
+ },
+ "furiosa telba maks xronikas": {
+  "en": "Furiosa: A Mad Max Saga",
+  "year": 2024
+ },
+ "furiosa telba maks xronikasi": {
+  "en": "Furiosa: A Mad Max Saga",
+  "year": 2024
+ },
+ "gajini": {
+  "en": "Ghajini",
+  "year": 2008
+ },
+ "galaktika qoriqchilari": {
+  "en": "Guardians of the Galaxy",
+  "year": 2014
+ },
+ "garbiy frontda ozgarish yoq": {
+  "en": "All Quiet on the Western Front",
+  "year": 2022
+ },
+ "garri potter 1": {
+  "en": "Harry Potter and the Philosopher's Stone",
+  "year": 2001
+ },
+ "garri potter 2": {
+  "en": "Harry Potter and the Chamber of Secrets",
+  "year": 2002
+ },
+ "garri potter 3": {
+  "en": "Harry Potter and the Prisoner of Azkaban",
+  "year": 2004
+ },
+ "garri potter 4": {
+  "en": "Harry Potter and the Goblet of Fire",
+  "year": 2005
+ },
+ "garri potter 5": {
+  "en": "Harry Potter and the Order of the Phoenix",
+  "year": 2007
+ },
+ "garri potter 6": {
+  "en": "Harry Potter and the Half-Blood Prince",
+  "year": 2009
+ },
+ "garri potter 7": {
+  "en": "Harry Potter and the Deathly Hallows: Part 1",
+  "year": 2010
+ },
+ "garri potter 8": {
+  "en": "Harry Potter and the Deathly Hallows: Part 2",
+  "year": 2011
+ },
+ "gemini loyihasi": {
+  "en": "Gemini Man",
+  "year": 2019
+ },
+ "gerakl": {
+  "en": "Hercules",
+  "year": 2014
+ },
+ "ghumer": {
+  "en": "Ghoomer",
+  "year": 2023
+ },
+ "godzilla": {
+  "en": "Godzilla",
+  "year": 2014
+ },
+ "godzilla 2": {
+  "en": "Godzilla: King of the Monsters",
+  "year": 2019
+ },
+ "godzilla minus bir": {
+  "en": "Godzilla Minus One",
+  "year": 2023
+ },
+ "goodfellas": {
+  "en": "GoodFellas",
+  "year": 1990
+ },
+ "gorizont chizigi": {
+  "en": "Horizon Line",
+  "year": 2020
+ },
+ "grenlandiya 2": {
+  "en": "Greenland 2: Migration",
+  "year": 2026
+ },
+ "guliverning sarguzashtlari": {
+  "en": "Gulliver's Travels",
+  "year": 2010
+ },
+ "gundala": {
+  "en": "Gundala",
+  "year": 2019
+ },
+ "hacker": {
+  "en": "Hacker",
+  "year": 2016
+ },
+ "halk": {
+  "en": "Hulk",
+  "year": 2003
+ },
+ "havaskor": {
+  "en": "The Amateur",
+  "year": 2025
+ },
+ "havaskor boshlangich qaltis reja": {
+  "en": "The Amateur",
+  "year": 2025
+ },
+ "havaskor qaltis reja": {
+  "en": "The Amateur",
+  "year": 2025
+ },
+ "havo marshali": {
+  "en": "Non-Stop",
+  "year": 2014
+ },
+ "hayollar oroli": {
+  "en": "Fantasy Island",
+  "year": 2020
+ },
+ "hayvonlar shahri": {
+  "en": "Zootopia",
+  "year": 2016
+ },
+ "hayvonlar shahri 2": {
+  "en": "Zootopia 2",
+  "year": 2025
+ },
+ "hech kim": {
+  "en": "Nobody",
+  "year": 2021
+ },
+ "henkok": {
+  "en": "Hancock",
+  "year": 2008
+ },
+ "hobbit 1": {
+  "en": "The Hobbit: An Unexpected Journey",
+  "year": 2012
+ },
+ "hobbit 2": {
+  "en": "The Hobbit: The Desolation of Smaug",
+  "year": 2013
+ },
+ "hobbit 3": {
+  "en": "The Hobbit: The Battle of the Five Armies",
+  "year": 2014
+ },
+ "hulk": {
+  "en": "Hulk",
+  "year": 2003
+ },
+ "ijtimoiy tarmoq": {
+  "en": "The Social Network",
+  "year": 2010
+ },
+ "illat shahri": {
+  "en": "Sin City",
+  "year": 2005
+ },
+ "ilon koz": {
+  "en": "Snake Eyes: G.I. Joe Origins",
+  "year": 2021
+ },
+ "kino nomi kobra hamlasi snake eyes": {
+  "en": "Snake Eyes: G.I. Joe Origins",
+  "year": 2021
+ },
+ "ilonlar bilan parvoz": {
+  "en": "Snakes on a Plane",
+  "year": 2006
+ },
+ "ilon xamlasi 1": {
+  "en": "G.I. Joe: The Rise of Cobra",
+  "year": 2009
+ },
+ "ilon xamlasi 2": {
+  "en": "G.I. Joe: Retaliation",
+  "year": 2013
+ },
+ "indiana jons 5": {
+  "en": "Indiana Jones and the Dial of Destiny",
+  "year": 2023
+ },
+ "indiana jons 5 taqdir gildiragi": {
+  "en": "Indiana Jones and the Dial of Destiny",
+  "year": 2023
+ },
+ "imran borilar todasi": {
+  "en": "Illang: The Wolf Brigade",
+  "year": 2018
+ },
+ "inran borilar brigadasi": {
+  "en": "Illang: The Wolf Brigade",
+  "year": 2018
+ },
+ "inran borilar brigadasi 360p": {
+  "en": "Illang: The Wolf Brigade",
+  "year": 2018
+ },
+ "interstellar": {
+  "en": "Interstellar",
+  "year": 2014
+ },
+ "interstellar 2014": {
+  "en": "Interstellar",
+  "year": 2014
+ },
+ "ip man 1": {
+  "en": "Ip Man",
+  "year": 2008
+ },
+ "ip man 4 2019 720p manba asilmedia net": {
+  "en": "Ip Man 4: The Finale",
+  "year": 2019
+ },
+ "irlandiyalik": {
+  "en": "The Irishman",
+  "year": 2019
+ },
+ "italyancha ish": {
+  "en": "The Italian Job",
+  "year": 2003
+ },
+ "ivan and bori 5 qism": {
+  "en": "Ivan Tsarevich and the Gray Wolf 5",
+  "year": 2022
+ },
+ "jangovar ot": {
+  "en": "War Horse",
+  "year": 2011
+ },
+ "jangovor ot": {
+  "en": "War Horse",
+  "year": 2011
+ },
+ "jaxldor qushlar": {
+  "en": "The Angry Birds Movie",
+  "year": 2016
+ },
+ "jaxldor qushlar 2": {
+  "en": "The Angry Birds Movie 2",
+  "year": 2019
+ },
+ "jek richer 1": {
+  "en": "Jack Reacher",
+  "year": 2012
+ },
+ "jek richer 2": {
+  "en": "Jack Reacher: Never Go Back",
+  "year": 2016
+ },
+ "jeyson born 1": {
+  "en": "The Bourne Identity",
+  "year": 2002
+ },
+ "jeyson born 2": {
+  "en": "The Bourne Supremacy",
+  "year": 2004
+ },
+ "jeyson born 3": {
+  "en": "The Bourne Ultimatum",
+  "year": 2007
+ },
+ "jeyson born 4": {
+  "en": "The Bourne Legacy",
+  "year": 2012
+ },
+ "jeyson born 5": {
+  "en": "Jason Bourne",
+  "year": 2016
+ },
+ "jinoyat izidan": {
+  "en": "Bastille Day",
+  "year": 2016
+ },
+ "jodu saltanati 3": {
+  "en": "Fantastic Beasts: The Secrets of Dumbledore",
+  "year": 2022
+ },
+ "jodu saltanati 3 dambldor siri": {
+  "en": "Fantastic Beasts: The Secrets of Dumbledore",
+  "year": 2022
+ },
+ "joker": {
+  "en": "Joker",
+  "year": 2019
+ },
+ "kino nomi joker": {
+  "en": "Joker",
+  "year": 2019
+ },
+ "joker 2": {
+  "en": "Joker: Folie à Deux",
+  "year": 2024
+ },
+ "joniga qasd qiluvchilar": {
+  "en": "Suicide Squad",
+  "year": 2016
+ },
+ "joniga qasd qiluvchilar 2": {
+  "en": "The Suicide Squad",
+  "year": 2021
+ },
+ "jonli polat": {
+  "en": "Real Steel",
+  "year": 2011
+ },
+ "jon uik 4": {
+  "en": "John Wick: Chapter 4",
+  "year": 2023
+ },
+ "jumanji": {
+  "en": "Jumanji",
+  "year": 1995
+ },
+ "jumanji djumandji": {
+  "en": "Jumanji",
+  "year": 1995
+ },
+ "jumanji 1": {
+  "en": "Jumanji: Welcome to the Jungle",
+  "year": 2017
+ },
+ "jumanji jungli chorlovi": {
+  "en": "Jumanji: Welcome to the Jungle",
+  "year": 2017
+ },
+ "jumanji 2": {
+  "en": "Jumanji: The Next Level",
+  "year": 2019
+ },
+ "jumanji keyingi bosqich": {
+  "en": "Jumanji: The Next Level",
+  "year": 2019
+ },
+ "jumboqlar xonasi": {
+  "en": "Escape Room",
+  "year": 2019
+ },
+ "jumboqlar xonasi 2": {
+  "en": "Escape Room: Tournament of Champions",
+  "year": 2021
+ },
+ "kalamush poygasi antiqa poyga b f": {
+  "en": "Rat Race",
+  "year": 2001
+ },
+ "kapernaum": {
+  "en": "Capernaum",
+  "year": 2018
+ },
+ "kapitan amerika 1": {
+  "en": "Captain America: The First Avenger",
+  "year": 2011
+ },
+ "kapitan amerika birinchi qasoskor": {
+  "en": "Captain America: The First Avenger",
+  "year": 2011
+ },
+ "kapitan amerika 2": {
+  "en": "Captain America: The Winter Soldier",
+  "year": 2014
+ },
+ "kapitan amerika qishki askar": {
+  "en": "Captain America: The Winter Soldier",
+  "year": 2014
+ },
+ "kapitan amerika 3": {
+  "en": "Captain America: Civil War",
+  "year": 2016
+ },
+ "kapitan amerika fuqarolar urushi": {
+  "en": "Captain America: Civil War",
+  "year": 2016
+ },
+ "kapitan huk": {
+  "en": "Hook",
+  "year": 1991
+ },
+ "kapitan huk 1991": {
+  "en": "Hook",
+  "year": 1991
+ },
+ "kelajak urushi": {
+  "en": "The Tomorrow War",
+  "year": 2021
+ },
+ "king kong": {
+  "en": "King Kong",
+  "year": 2005
+ },
+ "kino orol qiroli kong king kong": {
+  "en": "Kong: Skull Island",
+  "year": 2017
+ },
+ "kingsman": {
+  "en": "Kingsman: The Secret Service",
+  "year": 2014
+ },
+ "kino jahon urushi z": {
+  "en": "World War Z",
+  "year": 2013
+ },
+ "kino maxluq ovchilari": {
+  "en": "Monster Hunter",
+  "year": 2020
+ },
+ "maxluq ovchilari": {
+  "en": "Monster Hunter",
+  "year": 2020
+ },
+ "kino nomi 12 yil qullikda b f": {
+  "en": "12 Years a Slave",
+  "year": 2013
+ },
+ "kino yura davri dunyosi 1": {
+  "en": "Jurassic World",
+  "year": 2015
+ },
+ "kino yura davri dunyosi 2": {
+  "en": "Jurassic World: Fallen Kingdom",
+  "year": 2018
+ },
+ "kislorod": {
+  "en": "Oxygen",
+  "year": 2021
+ },
+ "klaus": {
+  "en": "Klaus",
+  "year": 2019
+ },
+ "koko siri": {
+  "en": "Coco",
+  "year": 2017
+ },
+ "koko siri 2017": {
+  "en": "Coco",
+  "year": 2017
+ },
+ "kol boyidagi uy": {
+  "en": "The Lake House",
+  "year": 2006
+ },
+ "kolibri effekti": {
+  "en": "Redemption",
+  "year": 2013
+ },
+ "kovboylar begonaga qarshi": {
+  "en": "Cowboys & Aliens",
+  "year": 2011
+ },
+ "kruella": {
+  "en": "Cruella",
+  "year": 2021
+ },
+ "kruella cruella": {
+  "en": "Cruella",
+  "year": 2021
+ },
+ "kruiz changalzori": {
+  "en": "Jungle Cruise",
+  "year": 2021
+ },
+ "kung fu basketbol": {
+  "en": "Kung Fu Dunk",
+  "year": 2008
+ },
+ "kung fu fudbol": {
+  "en": "Shaolin Soccer",
+  "year": 2001
+ },
+ "labirint 1": {
+  "en": "The Maze Runner",
+  "year": 2014
+ },
+ "labirint 2": {
+  "en": "Maze Runner: The Scorch Trials",
+  "year": 2015
+ },
+ "labirint 3 olimga qarshi": {
+  "en": "Maze Runner: The Death Cure",
+  "year": 2018
+ },
+ "lanatlangan anabel 1": {
+  "en": "Annabelle",
+  "year": 2014
+ },
+ "lanatlangan anabel 2": {
+  "en": "Annabelle: Creation",
+  "year": 2017
+ },
+ "lanatlangan anabel 3": {
+  "en": "Annabelle Comes Home",
+  "year": 2019
+ },
+ "lev yashin": {
+  "en": "Lev Yashin. The Dream Goalkeeper",
+  "year": 2019
+ },
+ "logan": {
+  "en": "Logan",
+  "year": 2017
+ },
+ "logan ozbek tilida": {
+  "en": "Logan",
+  "year": 2017
+ },
+ "londonning qulashi": {
+  "en": "London Has Fallen",
+  "year": 2016
+ },
+ "los angeles uchun kurash": {
+  "en": "Battle: Los Angeles",
+  "year": 2011
+ },
+ "lucy": {
+  "en": "Lucy",
+  "year": 2014
+ },
+ "lyusi": {
+  "en": "Lucy",
+  "year": 2014
+ },
+ "lyuter": {
+  "en": "Luther: The Fallen Sun",
+  "year": 2023
+ },
+ "misr afsonalari": {
+  "en": "Gods of Egypt",
+  "year": 2016
+ },
+ "maharaja": {
+  "en": "Maharaja",
+  "year": 2024
+ },
+ "malefisenta 1": {
+  "en": "Maleficent",
+  "year": 2014
+ },
+ "malefisenta 2": {
+  "en": "Maleficent: Mistress of Evil",
+  "year": 2019
+ },
+ "malefisenta zulmat qirolichasi 2": {
+  "en": "Maleficent: Mistress of Evil",
+  "year": 2019
+ },
+ "mars arvohlari": {
+  "en": "Ghosts of Mars",
+  "year": 2001
+ },
+ "marsupilami izidan fransiya filmi": {
+  "en": "HOUBA! On the Trail of the Marsupilami",
+  "year": 2012
+ },
+ "mat kilau": {
+  "en": "Mat Kilau",
+  "year": 2022
+ },
+ "maugli": {
+  "en": "Mowgli: Legend of the Jungle",
+  "year": 2018
+ },
+ "maxluqlar": {
+  "en": "Monsters",
+  "year": 2010
+ },
+ "maxluqlar 2": {
+  "en": "Monsters: Dark Continent",
+  "year": 2014
+ },
+ "maxluqlar 2 qora qita": {
+  "en": "Monsters: Dark Continent",
+  "year": 2014
+ },
+ "maxluqlar tatilda 1": {
+  "en": "Hotel Transylvania",
+  "year": 2012
+ },
+ "maxluqlar tatilda 2": {
+  "en": "Hotel Transylvania 2",
+  "year": 2015
+ },
+ "maxluqlar tatilda 3": {
+  "en": "Hotel Transylvania 3: Summer Vacation",
+  "year": 2018
+ },
+ "maxluqlar tatilda 4": {
+  "en": "Hotel Transylvania: Transformania",
+  "year": 2022
+ },
+ "maymunlar sayyorasi": {
+  "en": "Rise of the Planet of the Apes",
+  "year": 2011
+ },
+ "maymunlar sayyorasi 2": {
+  "en": "Dawn of the Planet of the Apes",
+  "year": 2014
+ },
+ "megan 1": {
+  "en": "M3GAN",
+  "year": 2022
+ },
+ "megan 2": {
+  "en": "M3GAN 2.0",
+  "year": 2025
+ },
+ "mening ismim xon": {
+  "en": "My Name Is Khan",
+  "year": 2010
+ },
+ "mening josus qizim": {
+  "en": "My Spy",
+  "year": 2020
+ },
+ "mening josus qizim 2 abadiy shahar": {
+  "en": "My Spy: The Eternal City",
+  "year": 2024
+ },
+ "mexanik 1": {
+  "en": "The Mechanic",
+  "year": 2011
+ },
+ "migratsiya janubga parvoz kochish": {
+  "en": "Migration",
+  "year": 2023
+ },
+ "mikki 17": {
+  "en": "Mickey 17",
+  "year": 2025
+ },
+ "momiyo 1": {
+  "en": "The Mummy",
+  "year": 1999
+ },
+ "morbius": {
+  "en": "Morbius",
+  "year": 2022
+ },
+ "mortal kombat": {
+  "en": "Mortal Kombat",
+  "year": 2021
+ },
+ "moviy qongiz": {
+  "en": "Blue Beetle",
+  "year": 2023
+ },
+ "film nomi moviy qongiz": {
+  "en": "Blue Beetle",
+  "year": 2023
+ },
+ "mulan": {
+  "en": "Mulan",
+  "year": 2020
+ },
+ "mumbay mehmonxonasi": {
+  "en": "Hotel Mumbai",
+  "year": 2018
+ },
+ "mustaqillik kuni": {
+  "en": "Independence Day",
+  "year": 1996
+ },
+ "nafas olma": {
+  "en": "Don't Breathe",
+  "year": 2016
+ },
+ "nafas olma 2": {
+  "en": "Don't Breathe 2",
+  "year": 2021
+ },
+ "napaleon": {
+  "en": "Napoleon",
+  "year": 2023
+ },
+ "napaleon 2023": {
+  "en": "Napoleon",
+  "year": 2023
+ },
+ "nildagi qotilik": {
+  "en": "Death on the Nile",
+  "year": 2022
+ },
+ "nildagi qotillik": {
+  "en": "Death on the Nile",
+  "year": 2022
+ },
+ "nim oroli": {
+  "en": "Nim's Island",
+  "year": 2008
+ },
+ "niqob": {
+  "en": "The Mask",
+  "year": 1994
+ },
+ "niqob 1": {
+  "en": "The Mask",
+  "year": 1994
+ },
+ "niqob 2": {
+  "en": "Son of the Mask",
+  "year": 2005
+ },
+ "nomi hamma joyda har qayerda birdaniga": {
+  "en": "Everything Everywhere All at Once",
+  "year": 2022
+ },
+ "nomi ijtimoiy tarmoq": {
+  "en": "The Social Network",
+  "year": 2010
+ },
+ "nomi ilon koz": {
+  "en": "Snake Eyes: G.I. Joe Origins",
+  "year": 2021
+ },
+ "nomi misr afsonalari": {
+  "en": "Gods of Egypt",
+  "year": 2016
+ },
+ "nomi morbius": {
+  "en": "Morbius",
+  "year": 2022
+ },
+ "nomi yovuz oliklar qora kitob": {
+  "en": "Evil Dead",
+  "year": 2013
+ },
+ "nomi zilzila 2010": {
+  "en": "Aftershock",
+  "year": 2010
+ },
+ "notogri burilish 1": {
+  "en": "Wrong Turn",
+  "year": 2003
+ },
+ "notogri burilish 2": {
+  "en": "Wrong Turn 2: Dead End",
+  "year": 2007
+ },
+ "noyob qobilyatli bolalar uyi": {
+  "en": "Miss Peregrine's Home for Peculiar Children",
+  "year": 2016
+ },
+ "nyurnberg": {
+  "en": "Nuremberg",
+  "year": 2025
+ },
+ "olik shoirlar jamiyati": {
+  "en": "Dead Poets Society",
+  "year": 1989
+ },
+ "olim kuni muborak 1": {
+  "en": "Happy Death Day",
+  "year": 2017
+ },
+ "olimpning qulashi": {
+  "en": "Olympus Has Fallen",
+  "year": 2013
+ },
+ "ong bak": {
+  "en": "Ong-Bak",
+  "year": 2003
+ },
+ "ong bak 3": {
+  "en": "Ong Bak 3",
+  "year": 2010
+ },
+ "oppengeymer": {
+  "en": "Oppenheimer",
+  "year": 2023
+ },
+ "oppogoy and ovchi 2": {
+  "en": "The Huntsman: Winter's War",
+  "year": 2016
+ },
+ "orgimchak odam 1": {
+  "en": "Spider-Man",
+  "year": 2002
+ },
+ "orgimchak odam 2": {
+  "en": "Spider-Man 2",
+  "year": 2004
+ },
+ "orgimchak odam 3": {
+  "en": "Spider-Man 3",
+  "year": 2007
+ },
+ "orgimchak odam uyga yol yoq": {
+  "en": "Spider-Man: No Way Home",
+  "year": 2021
+ },
+ "ovchi kreyven": {
+  "en": "Kraven the Hunter",
+  "year": 2024
+ },
+ "oxirgi manzil 3": {
+  "en": "Final Destination 3",
+  "year": 2006
+ },
+ "oyning qulashi": {
+  "en": "Moonfall",
+  "year": 2022
+ },
+ "oy qulashi": {
+  "en": "Moonfall",
+  "year": 2022
+ },
+ "oz joniga qasd qiluvchilar 2": {
+  "en": "The Suicide Squad",
+  "year": 2021
+ },
+ "oz joniga qasd qulivchilar bolinmasi 1": {
+  "en": "Suicide Squad",
+  "year": 2016
+ },
+ "oz joniga qasd qulivchilar bolinmasi 2": {
+  "en": "The Suicide Squad",
+  "year": 2021
+ },
+ "pathan": {
+  "en": "Pathaan",
+  "year": 2023
+ },
+ "parmanu": {
+  "en": "Parmanu: The Story of Pokhran",
+  "year": 2018
+ },
+ "peri jekson and chaqmoq ogrisi": {
+  "en": "Percy Jackson & the Olympians: The Lightning Thief",
+  "year": 2010
+ },
+ "platforma": {
+  "en": "The Platform",
+  "year": 2019
+ },
+ "pok sunni oldiring": {
+  "en": "Kill Boksoon",
+  "year": 2023
+ },
+ "polaroid kamerasi": {
+  "en": "Polaroid",
+  "year": 2019
+ },
+ "prometey": {
+  "en": "Prometheus",
+  "year": 2012
+ },
+ "qasoskorlar": {
+  "en": "Avengers: Age of Ultron",
+  "year": 2015
+ },
+ "qasoskorlar 1": {
+  "en": "The Avengers",
+  "year": 2012
+ },
+ "qasoskorlar 2": {
+  "en": "Avengers: Age of Ultron",
+  "year": 2015
+ },
+ "qasoskorlar 3": {
+  "en": "Avengers: Infinity War",
+  "year": 2018
+ },
+ "qasoskorlar 4": {
+  "en": "Avengers: Endgame",
+  "year": 2019
+ },
+ "qirol artur qilichi": {
+  "en": "King Arthur: Legend of the Sword",
+  "year": 2017
+ },
+ "qirol sher": {
+  "en": "The Lion King",
+  "year": 2019
+ },
+ "qobiqdagi ruh": {
+  "en": "Ghost in the Shell",
+  "year": 2017
+ },
+ "qochish rejasi": {
+  "en": "Escape Plan",
+  "year": 2013
+ },
+ "qochish rejasi 1": {
+  "en": "Escape Plan",
+  "year": 2013
+ },
+ "qochish rejasi 2": {
+  "en": "Escape Plan 2: Hades",
+  "year": 2018
+ },
+ "qochish rejasi 3": {
+  "en": "Escape Plan: The Extractors",
+  "year": 2019
+ },
+ "qogirchoq chaki": {
+  "en": "Child's Play",
+  "year": 2019
+ },
+ "qora adam": {
+  "en": "Black Adam",
+  "year": 2022
+ },
+ "qora beva": {
+  "en": "Black Widow",
+  "year": 2021
+ },
+ "qora jodu 1": {
+  "en": "Raaz",
+  "year": 2002
+ },
+ "qora jodu 1 sir 1": {
+  "en": "Raaz",
+  "year": 2002
+ },
+ "qora jodu 2": {
+  "en": "Raaz: The Mystery Continues",
+  "year": 2009
+ },
+ "qora liboslilar": {
+  "en": "Men in Black",
+  "year": 1997
+ },
+ "qora liboslilar xalqaro daraja": {
+  "en": "Men in Black: International",
+  "year": 2019
+ },
+ "qora minora": {
+  "en": "The Dark Tower",
+  "year": 2017
+ },
+ "ꜰɪʟᴍ ɴᴏᴍɪ qora minora": {
+  "en": "The Dark Tower",
+  "year": 2017
+ },
+ "qora pantera": {
+  "en": "Black Panther",
+  "year": 2018
+ },
+ "qora ritsar": {
+  "en": "The Dark Knight Rises",
+  "year": 2012
+ },
+ "qora telefon 1": {
+  "en": "The Black Phone",
+  "year": 2022
+ },
+ "qora telefon 2": {
+  "en": "Black Phone 2",
+  "year": 2025
+ },
+ "qora telefon 2 qism": {
+  "en": "Black Phone 2",
+  "year": 2025
+ },
+ "qorbobo": {
+  "en": "The Santa Clause",
+  "year": 1994
+ },
+ "qorbobo 2": {
+  "en": "The Santa Clause 2",
+  "year": 2002
+ },
+ "qorbobo 3": {
+  "en": "The Santa Clause 3: The Escape Clause",
+  "year": 2006
+ },
+ "qor odam": {
+  "en": "The Snowman",
+  "year": 2017
+ },
+ "qotilning xotiralari": {
+  "en": "Memoir of a Murderer",
+  "year": 2017
+ },
+ "qutbli jon uik 4": {
+  "en": "John Wick: Chapter 4",
+  "year": 2023
+ },
+ "radius": {
+  "en": "Radius",
+  "year": 2017
+ },
+ "rayon 9": {
+  "en": "District 9",
+  "year": 2009
+ },
+ "rembo 5": {
+  "en": "Rambo: Last Blood",
+  "year": 2019
+ },
+ "riddik": {
+  "en": "Riddick",
+  "year": 2013
+ },
+ "robin gud": {
+  "en": "Robin Hood",
+  "year": 2018
+ },
+ "robin gud aqsh film": {
+  "en": "Robin Hood"
+ },
+ "robot and frenk": {
+  "en": "Robot & Frank",
+  "year": 2012
+ },
+ "robot and frenk b f": {
+  "en": "Robot & Frank",
+  "year": 2012
+ },
+ "rosamaxa": {
+  "en": "X-Men Origins: Wolverine",
+  "year": 2009
+ },
+ "rustom": {
+  "en": "Rustom",
+  "year": 2016
+ },
+ "sahro ovchilari": {
+  "en": "Badland Hunters",
+  "year": 2024
+ },
+ "sahro ovchilari bedlend ovchilari falokat": {
+  "en": "Badland Hunters",
+  "year": 2024
+ },
+ "sakkiz yuz": {
+  "en": "The Eight Hundred",
+  "year": 2020
+ },
+ "sehrlangan ella": {
+  "en": "Ella Enchanted",
+  "year": 2004
+ },
+ "sevastopol mudofasi": {
+  "en": "Battle for Sevastopol",
+  "year": 2015
+ },
+ "seven": {
+  "en": "Se7en",
+  "year": 1995
+ },
+ "sevgi and maxluqlar": {
+  "en": "Love and Monsters",
+  "year": 2020
+ },
+ "shang chi and on uzuk afsonasi": {
+  "en": "Shang-Chi and the Legend of the Ten Rings",
+  "year": 2021
+ },
+ "shazam": {
+  "en": "Shazam!",
+  "year": 2019
+ },
+ "shazam 2": {
+  "en": "Shazam! Fury of the Gods",
+  "year": 2023
+ },
+ "shazam 2 mabudlar gazabi premyera uzbek ozbek tilida": {
+  "en": "Shazam! Fury of the Gods",
+  "year": 2023
+ },
+ "shimol odami": {
+  "en": "The Northman",
+  "year": 2022
+ },
+ "shindler royhati": {
+  "en": "Schindler's List",
+  "year": 1993
+ },
+ "shindler royxati": {
+  "en": "Schindler's List",
+  "year": 1993
+ },
+ "sinister": {
+  "en": "Sinister",
+  "year": 2012
+ },
+ "snayper 2": {
+  "en": "Sniper 2",
+  "year": 2002
+ },
+ "snayper 2 sniper 2": {
+  "en": "Sniper 2",
+  "year": 2002
+ },
+ "snayper 3": {
+  "en": "Sniper 3",
+  "year": 2004
+ },
+ "snayper 3 sniper 3": {
+  "en": "Sniper 3",
+  "year": 2004
+ },
+ "snayper 3 songgi jang": {
+  "en": "Sniper 3",
+  "year": 2004
+ },
+ "snayper haydalgan missiyasi sniper rogue mission": {
+  "en": "Sniper: Rogue Mission",
+  "year": 2022
+ },
+ "snayper sniper rogue mission": {
+  "en": "Sniper: Rogue Mission",
+  "year": 2022
+ },
+ "snayper intiho sniper assassins end": {
+  "en": "Sniper: Assassin's End",
+  "year": 2020
+ },
+ "snayper maxsus jangchi sniper g r i t global response and intelligence team": {
+  "en": "Sniper: G.R.I.T. - Global Response & Intelligence Team",
+  "year": 2023
+ },
+ "snayper meros": {
+  "en": "Sniper: Legacy",
+  "year": 2014
+ },
+ "snayper qayta yuklash": {
+  "en": "Sniper: Reloaded",
+  "year": 2011
+ },
+ "sokin hudud": {
+  "en": "A Quiet Place",
+  "year": 2018
+ },
+ "sokin hudud 2": {
+  "en": "A Quiet Place Part II",
+  "year": 2021
+ },
+ "sokin hudud 3": {
+  "en": "A Quiet Place: Day One",
+  "year": 2024
+ },
+ "sokin hudud 3 birinchi kun": {
+  "en": "A Quiet Place: Day One",
+  "year": 2024
+ },
+ "songi bahodir": {
+  "en": "The Last Warrior",
+  "year": 2017
+ },
+ "songi bahodir 2": {
+  "en": "The Last Warrior: Root of Evil",
+  "year": 2021
+ },
+ "songi jodugar ovchisi": {
+  "en": "The Last Witch Hunter",
+  "year": 2015
+ },
+ "songi legion": {
+  "en": "The Last Legion",
+  "year": 2007
+ },
+ "sonic 2": {
+  "en": "Sonic the Hedgehog 2",
+  "year": 2022
+ },
+ "sonik 2": {
+  "en": "Sonic the Hedgehog 2",
+  "year": 2022
+ },
+ "sonik": {
+  "en": "Sonic the Hedgehog",
+  "year": 2020
+ },
+ "stalingrad": {
+  "en": "Stalingrad",
+  "year": 2013
+ },
+ "super 30": {
+  "en": "Super 30",
+  "year": 2019
+ },
+ "superman": {
+  "en": "Superman",
+  "year": 2025
+ },
+ "supermen": {
+  "en": "Man of Steel",
+  "year": 2013
+ },
+ "super mario": {
+  "en": "The Super Mario Bros. Movie",
+  "year": 2023
+ },
+ "swat": {
+  "en": "S.W.A.T.",
+  "year": 2003
+ },
+ "t 34": {
+  "en": "T-34",
+  "year": 2018
+ },
+ "tabassum 2": {
+  "en": "Smile 2",
+  "year": 2024
+ },
+ "taksi 1": {
+  "en": "Taxi",
+  "year": 1998
+ },
+ "taksi 2": {
+  "en": "Taxi 2",
+  "year": 2000
+ },
+ "taksi 3": {
+  "en": "Taxi 3",
+  "year": 2003
+ },
+ "taksi 4": {
+  "en": "Taxi 4",
+  "year": 2007
+ },
+ "taksi 5": {
+  "en": "Taxi 5",
+  "year": 2018
+ },
+ "talonchilar ogrilar armiyasi": {
+  "en": "Army of Thieves",
+  "year": 2021
+ },
+ "tekken": {
+  "en": "Tekken",
+  "year": 2010
+ },
+ "telba maks": {
+  "en": "Mad Max: Fury Road",
+  "year": 2015
+ },
+ "temir odam": {
+  "en": "Iron Man",
+  "year": 2008
+ },
+ "temir odam 2": {
+  "en": "Iron Man 2",
+  "year": 2010
+ },
+ "temir odam 3": {
+  "en": "Iron Man 3",
+  "year": 2013
+ },
+ "temir odam 3 2013": {
+  "en": "Iron Man 3",
+  "year": 2013
+ },
+ "terminator": {
+  "en": "Terminator: Dark Fate",
+  "year": 2019
+ },
+ "terminator 4": {
+  "en": "Terminator Salvation",
+  "year": 2009
+ },
+ "terminator 5": {
+  "en": "Terminator Genisys",
+  "year": 2015
+ },
+ "terminator genizis": {
+  "en": "Terminator Genisys",
+  "year": 2015
+ },
+ "terminator 6": {
+  "en": "Terminator: Dark Fate",
+  "year": 2019
+ },
+ "terrifer 2": {
+  "en": "Terrifier 2",
+  "year": 2022
+ },
+ "texasdagi qonli qirgin": {
+  "en": "The Texas Chainsaw Massacre",
+  "year": 2003
+ },
+ "the batman": {
+  "en": "The Batman",
+  "year": 2022
+ },
+ "thor 4": {
+  "en": "Thor: Love and Thunder",
+  "year": 2022
+ },
+ "timoti grinning": {
+  "en": "The Odd Life of Timothy Green",
+  "year": 2012
+ },
+ "timoti grinning garoyib": {
+  "en": "The Odd Life of Timothy Green",
+  "year": 2012
+ },
+ "timoti grinning garoyib hayoti": {
+  "en": "The Odd Life of Timothy Green",
+  "year": 2012
+ },
+ "titanik": {
+  "en": "Titanic",
+  "year": 1997
+ },
+ "titanlar bosqini": {
+  "en": "Attack on Titan",
+  "year": 2015
+ },
+ "titanlar gazabi": {
+  "en": "Wrath of the Titans",
+  "year": 2012
+ },
+ "titanlar huruji": {
+  "en": "Clash of the Titans",
+  "year": 2010
+ },
+ "tomaris": {
+  "en": "Tomiris",
+  "year": 2019
+ },
+ "tor 1": {
+  "en": "Thor",
+  "year": 2011
+ },
+ "tor 2": {
+  "en": "Thor: The Dark World",
+  "year": 2013
+ },
+ "tor 3": {
+  "en": "Thor: Ragnarok",
+  "year": 2017
+ },
+ "toshbaqa ninzalar 1": {
+  "en": "Teenage Mutant Ninja Turtles",
+  "year": 2014
+ },
+ "toshbaqa ninzalar 2": {
+  "en": "Teenage Mutant Ninja Turtles: Out of the Shadows",
+  "year": 2016
+ },
+ "transformerlar": {
+  "en": "Transformers",
+  "year": 2007
+ },
+ "transformerlar 1": {
+  "en": "Transformers",
+  "year": 2007
+ },
+ "transformerlar 2": {
+  "en": "Transformers: Revenge of the Fallen",
+  "year": 2009
+ },
+ "transformerlar 3": {
+  "en": "Transformers: Dark of the Moon",
+  "year": 2011
+ },
+ "transformerlar 4": {
+  "en": "Transformers: Age of Extinction",
+  "year": 2014
+ },
+ "transformerlar 5": {
+  "en": "Transformers: The Last Knight",
+  "year": 2017
+ },
+ "transformerlar 7 yirtqich botlarning chiqishi": {
+  "en": "Transformers: Rise of the Beasts",
+  "year": 2023
+ },
+ "tristan and izolda": {
+  "en": "Tristan & Isolde",
+  "year": 2006
+ },
+ "tristan and izolda triston isolda": {
+  "en": "Tristan & Isolde",
+  "year": 2006
+ },
+ "troll": {
+  "en": "Troll",
+  "year": 2022
+ },
+ "troya": {
+  "en": "Troy",
+  "year": 2004
+ },
+ "tunda aytilgan qorqinchili ertaklar": {
+  "en": "Scary Stories to Tell in the Dark",
+  "year": 2019
+ },
+ "nomi tunda aytilgan qorqinchili ertaklar": {
+  "en": "Scary Stories to Tell in the Dark",
+  "year": 2019
+ },
+ "tunnel hayot uchun xavfli": {
+  "en": "Tunnel",
+  "year": 2016
+ },
+ "uddalab bolmas topshiriq 1": {
+  "en": "Mission: Impossible",
+  "year": 1996
+ },
+ "uddalab bolmas topshiriq 2": {
+  "en": "Mission: Impossible II",
+  "year": 2000
+ },
+ "uddalab bolmas topshiriq 8": {
+  "en": "Mission: Impossible - The Final Reckoning",
+  "year": 2025
+ },
+ "uncharted": {
+  "en": "Uncharted",
+  "year": 2022
+ },
+ "universal askar": {
+  "en": "Universal Soldier",
+  "year": 1992
+ },
+ "uyda yolgiz": {
+  "en": "Home Alone",
+  "year": 1990
+ },
+ "uyda yolgiz 2": {
+  "en": "Home Alone 2: Lost in New York",
+  "year": 1992
+ },
+ "uyda yolgiz 3": {
+  "en": "Home Alone 3",
+  "year": 1997
+ },
+ "uyda yolgiz 4": {
+  "en": "Home Alone 4",
+  "year": 2002
+ },
+ "uyda yolgiz 6": {
+  "en": "Home Sweet Home Alone",
+  "year": 2021
+ },
+ "vakanda boqiy": {
+  "en": "Black Panther: Wakanda Forever",
+  "year": 2022
+ },
+ "valerian and ming sayyora shahri": {
+  "en": "Valerian and the City of a Thousand Planets",
+  "year": 2017
+ },
+ "valgalla": {
+  "en": "Valhalla",
+  "year": 2019
+ },
+ "varkraft": {
+  "en": "Warcraft",
+  "year": 2016
+ },
+ "warcarft vargraft": {
+  "en": "Warcraft",
+  "year": 2016
+ },
+ "warcraft": {
+  "en": "Warcraft",
+  "year": 2016
+ },
+ "warkraft": {
+  "en": "Warcraft",
+  "year": 2016
+ },
+ "venom": {
+  "en": "Venom",
+  "year": 2018
+ },
+ "venom 2": {
+  "en": "Venom: Let There Be Carnage",
+  "year": 2021
+ },
+ "vesper": {
+  "en": "Vesper",
+  "year": 2022
+ },
+ "vijnning izlanishi 1": {
+  "en": "Forbidden Empire",
+  "year": 2014
+ },
+ "vijnning izlanishi 2": {
+  "en": "Journey to China: The Mystery of Iron Mask",
+  "year": 2019
+ },
+ "vonka": {
+  "en": "Wonka",
+  "year": 2023
+ },
+ "vonka and shokolad fabrikasi": {
+  "en": "Wonka",
+  "year": 2023
+ },
+ "vonka vonka and shokolad fabrikasi": {
+  "en": "Wonka",
+  "year": 2023
+ },
+ "xitman 47": {
+  "en": "Hitman: Agent 47",
+  "year": 2015
+ },
+ "x men 1": {
+  "en": "X-Men",
+  "year": 2000
+ },
+ "x men 1 garoyib odamlar 1 rosamaxa 1 720p": {
+  "en": "X-Men",
+  "year": 2000
+ },
+ "x men 2": {
+  "en": "X2",
+  "year": 2003
+ },
+ "x men garoyib odamlar 2": {
+  "en": "X2",
+  "year": 2003
+ },
+ "x odamlar 2 2003": {
+  "en": "X2",
+  "year": 2003
+ },
+ "x men 3": {
+  "en": "X-Men: The Last Stand",
+  "year": 2006
+ },
+ "x men garoyib odamlar 3": {
+  "en": "X-Men: The Last Stand",
+  "year": 2006
+ },
+ "x men songi jang": {
+  "en": "X-Men: The Last Stand",
+  "year": 2006
+ },
+ "x odamlar songi jang 2006": {
+  "en": "X-Men: The Last Stand",
+  "year": 2006
+ },
+ "x men apokalipsis": {
+  "en": "X-Men: Apocalypse",
+  "year": 2016
+ },
+ "x odamlar": {
+  "en": "X-Men: Apocalypse",
+  "year": 2016
+ },
+ "x men logan": {
+  "en": "Logan",
+  "year": 2017
+ },
+ "x men muqaddima rosomaxa": {
+  "en": "X-Men Origins: Wolverine",
+  "year": 2009
+ },
+ "x men rasamaxa": {
+  "en": "X-Men Origins: Wolverine",
+  "year": 2009
+ },
+ "x odamlar muqaddima rosomaxa 2009": {
+  "en": "X-Men Origins: Wolverine",
+  "year": 2009
+ },
+ "x men otgan kelajak garoyib odamlar": {
+  "en": "X-Men: Days of Future Past",
+  "year": 2014
+ },
+ "x men qora qaqnus": {
+  "en": "Dark Phoenix",
+  "year": 2019
+ },
+ "x men qora qaqnus aqsh film": {
+  "en": "Dark Phoenix",
+  "year": 2019
+ },
+ "x men qora qaqnus garoyib odamlar fenikis zulmati": {
+  "en": "Dark Phoenix",
+  "year": 2019
+ },
+ "xobbit": {
+  "en": "The Hobbit: An Unexpected Journey",
+  "year": 2012
+ },
+ "yangi mutantlar": {
+  "en": "The New Mutants",
+  "year": 2020
+ },
+ "yashil ritsar": {
+  "en": "The Green Knight",
+  "year": 2021
+ },
+ "yirtqich": {
+  "en": "Predator",
+  "year": 1987
+ },
+ "yirtqich 2": {
+  "en": "Predator 2",
+  "year": 1990
+ },
+ "yirtqich begonaga qarshi 2": {
+  "en": "Aliens vs Predator: Requiem",
+  "year": 2007
+ },
+ "yirtqichlar": {
+  "en": "Predators",
+  "year": 2010
+ },
+ "yirtqich olja": {
+  "en": "Prey",
+  "year": 2022
+ },
+ "yirtqich qushlar": {
+  "tmdb_id": 495764
+ },
+ "yolovchilar": {
+  "en": "Passengers",
+  "year": 2016
+ },
+ "yovuzlik hududi yovuzlik maskani": {
+  "en": "Resident Evil",
+  "year": 2002
+ },
+ "yovuzlik maskani yomonlik qarorgohi 5 qism": {
+  "en": "Resident Evil: Retribution",
+  "year": 2012
+ },
+ "yozning 500 kuni": {
+  "en": "(500) Days of Summer",
+  "year": 2009
+ },
+ "yulduzlar jangi 8": {
+  "en": "Star Wars: The Last Jedi",
+  "year": 2017
+ },
+ "yura davri": {
+  "en": "Jurassic World Rebirth",
+  "year": 2025
+ },
+ "yura davri dunyosi": {
+  "en": "Jurassic World Rebirth",
+  "year": 2025
+ },
+ "yura davri qayta tugilish": {
+  "en": "Jurassic World Rebirth",
+  "year": 2025
+ },
+ "yura davri dunyosi 1": {
+  "en": "Jurassic World",
+  "year": 2015
+ },
+ "yura davri dunyosi 2": {
+  "en": "Jurassic World: Fallen Kingdom",
+  "year": 2018
+ },
+ "yura davri dunyosi 3": {
+  "en": "Jurassic World Dominion",
+  "year": 2022
+ },
+ "zaxar berkut": {
+  "en": "Zakhar Berkut",
+  "year": 2019
+ },
+ "zombilar makoni": {
+  "en": "Zombieland",
+  "year": 2009
+ },
+ "zombilar makoni b f": {
+  "en": "Zombieland",
+  "year": 2009
+ },
+ "zombilar qirolligi": {
+  "en": "Kingdom: Ashin of the North",
+  "year": 2021
+ },
+ "zorro afsonasi": {
+  "en": "The Legend of Zorro",
+  "year": 2005
+ },
+ "zulmat girdobida chiroqlar ochganda": {
+  "en": "Lights Out",
+  "year": 2016
+ }
+}

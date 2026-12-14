@@ -38,6 +38,7 @@ API_BASE = "https://api.themoviedb.org/3"
 APPROVE_SCORE = 90        # nomi bo'yicha (tarjimasiz)
 APPROVE_SCORE_EN = 80     # tmdb_titles.json dagi inglizcha nom bo'yicha
 PENDING_SCORE = 70
+MIN_VOTES = 200          # tarjimasiz tasdiqlash uchun TMDB ovozlari
 
 GENRES_UZ = {
     28: "Jangari", 12: "Sarguzasht", 16: "Multfilm", 35: "Komediya",
@@ -216,6 +217,12 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
         if not results and year:
             results = await api.search(q)
         best, s, status = choose(results, q, year, approve)
+        # O'zbekcha nom tasodifan kam taniqli filmga mos tushishi mumkin
+        # ("Tor 2" -> 1979 yilgi film): tarjimasiz moslik faqat taniqli
+        # (ovozi ko'p) film bo'lsa tasdiqlanadi.
+        if (status == "approved" and via != "en"
+                and int((best or {}).get("vote_count") or 0) < MIN_VOTES):
+            status = "pending"
         if best is not None and s > m.score:
             m.tmdb, m.score, m.status, m.via, m.query = best, s, status, via, q
         if m.status == "approved":
@@ -317,6 +324,9 @@ def main() -> None:
     token = os.getenv("TMDB_READ_TOKEN", "").strip()
     if not (api_key or token):
         raise SystemExit("TMDB_API_KEY yoki TMDB_READ_TOKEN berilmagan (.env).")
+    if api_key and not token and (len(api_key) > 40 or api_key.startswith("eyJ")):
+        # v4 "Read Access Token" TMDB_API_KEY ga yozilgan: Bearer sifatida.
+        api_key, token = "", api_key
 
     titles = json.loads(TITLES_FILE.read_text(encoding="utf-8")) if TITLES_FILE.exists() else {}
     titles = {k: v for k, v in titles.items() if not k.startswith("_")}

@@ -9,10 +9,11 @@ from scripts.fetch_tmdb_posters import (
 from tests.pg_helpers import PgTestCase
 
 
-def res(i, title, year="2010", poster="/p.jpg", original=None, genres=(28,)):
+def res(i, title, year="2010", poster="/p.jpg", original=None, genres=(28,),
+        votes=5000):
     return {"id": i, "title": title, "original_title": original or title,
             "release_date": f"{year}-01-01", "poster_path": poster,
-            "genre_ids": list(genres)}
+            "genre_ids": list(genres), "vote_count": votes}
 
 
 class FakeTmdb:
@@ -84,6 +85,12 @@ class MatchMovieTest(unittest.IsolatedAsyncioTestCase):
         m = await match_movie(api, {"id": 4, "title_raw": "X", "title_norm": "x",
                                     "aliases": []}, {"x": {"tmdb_id": 77}})
         self.assertEqual((m.status, m.tmdb["id"]), ("approved", 77))
+
+    async def test_obscure_title_match_is_pending(self):
+        api = FakeTmdb({"tor 2": [res(751149, "Tor 2", "1979", votes=3)]})
+        m = await match_movie(api, {"id": 6, "title_raw": "Tor 2", "title_norm": "tor 2",
+                                    "aliases": []}, {})
+        self.assertEqual((m.status, m.tmdb["id"]), ("pending", 751149))
 
     async def test_not_found(self):
         m = await match_movie(FakeTmdb(), {"id": 5, "title_raw": "Yovuz ayol",
