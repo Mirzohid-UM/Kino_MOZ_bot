@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
+from db.utils import normalize
+
 
 @dataclass
 class ParsedPost:
@@ -181,6 +183,10 @@ def _looks_like_bad_title(s: str) -> bool:
         return True
     # faqat format/extension bo'lsa
     if re.fullmatch(r"\d+\s*(mkv|mp4|avi|mov)", s, re.I):
+        return True
+    # faqat emoji / belgilar (masalan "🔥", "✅👇🏻"): qidiruv kaliti bo'sh
+    # chiqadi, shuning uchun bu satr nom emas - keyingi satrga o'tamiz.
+    if not normalize(s):
         return True
     return False
 
