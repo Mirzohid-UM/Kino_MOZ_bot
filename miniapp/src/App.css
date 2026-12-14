@@ -1036,3 +1036,50 @@
   border-color: transparent;
   color: #ffffff;
 }
+
+/* Admin: kino o'chirish */
+.admin-delete {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px dashed rgba(255, 99, 120, 0.35);
+  border-radius: 14px;
+  background: rgba(255, 70, 100, 0.05);
+}
+
+.admin-delete-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-delete-row p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: #ffb3bf;
+}
+
+.admin-delete button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(169, 127, 255, 0.3);
+  background: rgba(129, 76, 220, 0.12);
+  color: #e6dcff;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.admin-delete button.danger {
+  border-color: rgba(255, 99, 120, 0.5);
+  background: rgba(255, 70, 100, 0.18);
+  color: #ffd5dc;
+}
+
+.admin-delete button:disabled {
+  opacity: 0.6;
+}

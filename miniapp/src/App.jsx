@@ -494,6 +494,14 @@ function App() {
         onClose={() => setSelectedMovieId(null)}
         onWatch={handleWatch}
         initData={initData}
+        isAdmin={Boolean(state.data?.user?.is_admin)}
+        onDeleted={(deletedId) => {
+          setSelectedMovieId(null)
+          // Variant o'chsa, katalogdagi kartochka boshqa variant bilan qolishi
+          // mumkin: ro'yxatni qayta yuklaymiz.
+          setMovies((current) => current.filter((m) => m.id !== deletedId))
+          setCatalogRetry((value) => value + 1)
+        }}
        />)}
     {!catalogLoading && movies.length === 0 && !catalogError && (
     <div className="empty-catalog">

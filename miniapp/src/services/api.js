@@ -51,3 +51,11 @@ export function commentMovie(movieId, initData, text) {
 export function getFacets(initData) {
   return apiRequest('/api/catalog/facets', initData)
 }
+
+export function deleteMovie(movieId, initData, fromChannel) {
+  return apiRequest(
+    `/api/movies/${movieId}?channel=${fromChannel ? 'true' : 'false'}`,
+    initData,
+    { method: 'DELETE' },
+  )
+}

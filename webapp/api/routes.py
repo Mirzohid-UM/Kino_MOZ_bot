@@ -51,6 +51,9 @@ from service.subscription_request_notifications import (
 )
 
 from utils.copy import safe_copy_with_ttl
+from config import ADMIN_IDS
+from db.admin_delete import get_movie as get_movie_row
+from service.movie_delete import ChannelDeleteError, remove_movie
 
 
 logger = logging.getLogger(__name__)
@@ -93,6 +96,7 @@ async def get_me(user: dict = Depends(get_current_user)):
             "id": user_id,
             "first_name": user.get("first_name"),
             "username": user.get("username"),
+            "is_admin": user_id in ADMIN_IDS,
         },
         "subscription": {
             "active": bool(info and info["is_active"]),
@@ -274,6 +278,29 @@ async def catalog_movies(
         "limit": limit,
         "offset": offset,
     }
+@router.delete("/api/movies/{movie_id}")
+async def admin_delete_movie(
+    movie_id: int,
+    request: Request,
+    channel: bool = Query(default=False),
+    user: dict = Depends(get_current_user),
+):
+    """Faqat admin: kinoni bot bazasidan (channel=true bo'lsa kanaldan ham) o'chiradi."""
+    user_id = int(user["id"])
+    if user_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Faqat admin uchun.")
+    movie = await get_movie_row(movie_id)
+    if not movie:
+        raise HTTPException(status_code=404, detail="Kino topilmadi.")
+    try:
+        gone = await remove_movie(request.app.state.bot, movie, actor_id=user_id,
+                                  from_channel=channel)
+    except ChannelDeleteError as e:
+        raise HTTPException(status_code=502,
+                            detail=f"Kanaldan o'chmadi: {e}") from e
+    return {"ok": True, "channel_already_gone": gone}
+
+
 @router.get("/api/catalog/facets")
 async def catalog_facets(user: dict = Depends(get_current_user)):
     await require_active_subscription(int(user["id"]))

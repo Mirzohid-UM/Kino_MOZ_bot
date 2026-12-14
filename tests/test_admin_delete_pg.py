@@ -117,3 +117,43 @@ class AdminDeleteTest(PgTestCase):
         again = fake_call(f"dl:do:c:{self.ids[12]}")
         await ad.do_cb(again)
         again.bot.delete_message.assert_not_called()
+
+
+class ApiDeleteTest(AdminDeleteTest):
+    """Mini App: DELETE /api/movies/{id} (faqat admin)."""
+
+    async def _call(self, movie_id, uid, channel, side_effect=None):
+        import webapp.api.routes as r
+
+        bot = MagicMock(delete_message=AsyncMock(side_effect=side_effect))
+        req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(bot=bot)))
+        with patch.object(r, "ADMIN_IDS", {1}):
+            return await r.admin_delete_movie(movie_id, req, channel=channel,
+                                              user={"id": uid}), bot
+
+    async def test_api_delete(self):
+        from fastapi import HTTPException
+
+        with self.assertRaises(HTTPException) as cm:
+            await self._call(self.ids[10], uid=99, channel=True)
+        self.assertEqual(cm.exception.status_code, 403)
+        self.assertEqual(await self._count(10), (1, 1))
+
+        out, bot = await self._call(self.ids[10], uid=1, channel=True)
+        self.assertEqual(out, {"ok": True, "channel_already_gone": False})
+        bot.delete_message.assert_awaited_once_with(chat_id=-100, message_id=10)
+        self.assertEqual(await self._count(10), (0, 0))
+
+        out, bot = await self._call(self.ids[11], uid=1, channel=False)
+        bot.delete_message.assert_not_called()
+        self.assertEqual((await self._count(11))[0], 0)
+
+        err = TelegramBadRequest(method=None, message="Bad Request: message can't be deleted")
+        with self.assertRaises(HTTPException) as cm:
+            await self._call(self.ids[12], uid=1, channel=True, side_effect=err)
+        self.assertEqual(cm.exception.status_code, 502)
+        self.assertEqual((await self._count(12))[0], 1)
+
+        with self.assertRaises(HTTPException) as cm:
+            await self._call(self.ids[10], uid=1, channel=False)
+        self.assertEqual(cm.exception.status_code, 404)

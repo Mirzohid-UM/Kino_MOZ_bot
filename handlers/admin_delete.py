@@ -23,15 +23,14 @@ from aiogram.filters import Command, CommandObject
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import ADMIN_IDS, ALLOWED_CHANNEL_IDS
-from db.admin_delete import delete_movie, find_by_message_id, find_movies, get_movie
+from db.admin_delete import find_by_message_id, find_movies, get_movie
 from service.quality import variant_label
-from utils.search_cache import SEARCH_CACHE
+from service.movie_delete import ChannelDeleteError, remove_movie
 
 router = Router()
 logger = logging.getLogger(__name__)
 
 _LINK = re.compile(r"t\.me/(?:c/)?[\w_]+/(\d+)")
-_GONE = ("message to delete not found", "message_id_invalid")
 
 
 def _desc(m: dict) -> str:
@@ -142,26 +141,16 @@ async def do_cb(call: types.CallbackQuery):
         return
 
     from_channel = mode == "c"
-    note = ""
-    if from_channel:
-        try:
-            await call.bot.delete_message(chat_id=m["channel_id"], message_id=m["message_id"])
-        except TelegramBadRequest as e:
-            if not any(s in str(e).lower() for s in _GONE):
-                await call.answer(
-                    f"Kanaldan o'chmadi: {str(e)[:120]}\n"
-                    "Bot kanalda «xabarlarni o'chirish» huquqiga ega adminmi?",
-                    show_alert=True)
-                return
-            note = " (kanalda allaqachon yo'q edi)"
-        except TelegramAPIError as e:
-            await call.answer(f"Kanaldan o'chmadi: {str(e)[:150]}", show_alert=True)
-            return
-
-    await delete_movie(m, actor_id=call.from_user.id, from_channel=from_channel)
-    SEARCH_CACHE.clear()
-    logger.info("movie deleted by admin=%s id=%s channel=%s", call.from_user.id,
-                m["id"], from_channel)
+    try:
+        gone = await remove_movie(call.bot, m, actor_id=call.from_user.id,
+                                  from_channel=from_channel)
+    except ChannelDeleteError as e:
+        await call.answer(
+            f"Kanaldan o'chmadi: {e}\n"
+            "Bot kanalda «xabarlarni o'chirish» huquqiga ega adminmi?",
+            show_alert=True)
+        return
+    note = " (kanalda allaqachon yo'q edi)" if gone else ""
     where = "kanaldan va botdan" if from_channel else "botdan"
     try:
         await call.message.edit_text(
