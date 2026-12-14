@@ -248,6 +248,10 @@ async def watch_movie(
 ):
     user_id = int(user["id"])
 
+    # Obunani avval tekshiramiz: aks holda obunasiz foydalanuvchi qayta
+    # bossa, 403 o'rniga chalg'ituvchi 429 olardi.
+    await require_active_subscription(user_id)
+
     # Oddiy cheklov: bitta foydalanuvchi 10 soniyada 1 ta kino.
     now = time.monotonic()
     if now - _LAST_WATCH.get(user_id, 0.0) < WATCH_COOLDOWN_SEC:
@@ -261,9 +265,6 @@ async def watch_movie(
         for uid, ts in list(_LAST_WATCH.items()):
             if now - ts >= WATCH_COOLDOWN_SEC:
                 _LAST_WATCH.pop(uid, None)
-
-    # Obunani qayta tekshirish
-    await require_active_subscription(user_id)
 
     # Kino manbasini bazadan olish
     source = await get_movie_source(movie_id)
