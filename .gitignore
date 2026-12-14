@@ -13,3 +13,6 @@ __pycache__/
 *.wal
 *.shm
 movies.json
+
+# TMDB skripti hisoboti
+tmdb_report*.csv

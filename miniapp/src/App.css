@@ -457,6 +457,15 @@
   letter-spacing: 1.3px;
 }
 
+.tmdb-note {
+  position: relative;
+  z-index: 1;
+  margin: 8px 0 0;
+  color: #696379;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 @media (max-width: 380px) {
   .app-shell {
     padding-left: 15px;
