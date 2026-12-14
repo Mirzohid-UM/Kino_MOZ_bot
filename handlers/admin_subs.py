@@ -20,6 +20,8 @@ from db.access import (
     grant_access,
     extend_access,
 )
+from db.subscription_requests import get_pending_request
+from handlers.access import remove_request_buttons
 router = Router()
 logger = logging.getLogger(__name__)
 
@@ -106,6 +108,16 @@ def _who_row(r: Dict[str, Any]) -> str:
 ALLOWED_DAYS = (1, 7, 10, 20, 30, 90)
 
 
+async def _clear_request_buttons(bot: Bot, pending: dict | None) -> None:
+    """Admin qo'lda obuna berdi: ochiq so'rov tugmalarini adminlardan olib tashlaymiz."""
+    if not pending:
+        return
+    try:
+        await remove_request_buttons(bot, int(pending["id"]))
+    except Exception:
+        logger.exception("Failed to clear request buttons: %s", pending.get("id"))
+
+
 def _parse_access_args(message: types.Message):
     parts = (message.text or "").split()
 
@@ -141,6 +153,7 @@ async def grant_cmd(message: types.Message):
     user_id, days = parsed
 
     try:
+        pending = await get_pending_request(user_id)
         success = await grant_access(
             user_id,
             days,
@@ -150,6 +163,8 @@ async def grant_cmd(message: types.Message):
         if not success:
             await message.answer("❌ Obunani berishda xatolik yuz berdi.")
             return
+
+        await _clear_request_buttons(message.bot, pending)
 
         info = await get_access_info(user_id)
         expires_at = int(info["expires_at"])
@@ -195,6 +210,7 @@ async def extend_cmd(message: types.Message):
     user_id, days = parsed
 
     try:
+        pending = await get_pending_request(user_id)
         expires_at = await extend_access(
             user_id,
             days,
@@ -207,6 +223,8 @@ async def extend_cmd(message: types.Message):
                 "Yangi obuna berish uchun /grant buyrug‘idan foydalaning."
             )
             return
+
+        await _clear_request_buttons(message.bot, pending)
 
         await message.answer(
             "✅ Obuna muddati uzaytirildi!\n\n"

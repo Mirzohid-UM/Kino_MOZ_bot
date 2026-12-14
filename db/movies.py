@@ -388,6 +388,7 @@ def _ranked_sql(*, title_where: str, alias_where: str, limit_param: int) -> str:
                 m.message_id,
                 COALESCE(m.title_raw, m.title) AS title,
                 length(COALESCE(m.title_norm, '')) AS match_len,
+                COALESCE(m.title_norm, '') AS match_norm,
                 m.created_at
             FROM movies AS m
             WHERE {title_where}
@@ -399,6 +400,7 @@ def _ranked_sql(*, title_where: str, alias_where: str, limit_param: int) -> str:
                 m.message_id,
                 COALESCE(m.title_raw, m.title) AS title,
                 length(COALESCE(a.alias_norm, '')) AS match_len,
+                COALESCE(a.alias_norm, '') AS match_norm,
                 m.created_at
             FROM movies AS m
             JOIN movie_aliases AS a
@@ -412,11 +414,12 @@ def _ranked_sql(*, title_where: str, alias_where: str, limit_param: int) -> str:
                 message_id,
                 channel_id,
                 match_len,
+                match_norm,
                 created_at
             FROM cand
             ORDER BY channel_id, message_id, match_len, created_at DESC
         )
-        SELECT title, message_id, channel_id
+        SELECT title, message_id, channel_id, match_norm
         FROM best
         ORDER BY match_len, created_at DESC, message_id DESC
         LIMIT ${limit_param}

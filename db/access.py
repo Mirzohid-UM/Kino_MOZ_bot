@@ -4,6 +4,84 @@ from .core import get_pool
 from .users import ensure_user_exists
 
 
+async def _close_pending_requests(
+    conn,
+    user_id: int,
+    days: int,
+    admin_id: int,
+    now: int,
+) -> None:
+    """
+    Admin /grant yoki /extend bilan obuna bersa, foydalanuvchining ochiq
+    so'rovini ham yopamiz. Aks holda so'rov "pending" qolib ketadi va
+    keyin Approve bosilsa, kunlar ikki marta qo'shiladi.
+    """
+    await conn.execute(
+        """
+        UPDATE access_requests
+        SET status = 'approved',
+            decided_at = $2,
+            decided_by = $3,
+            granted_days = $4
+        WHERE user_id = $1
+          AND status = 'pending'
+        """,
+        int(user_id),
+        now,
+        int(admin_id),
+        int(days),
+    )
+
+    await conn.execute(
+        """
+        UPDATE subscription_request_limits
+        SET no_response_attempts = 0,
+            reject_count = 0,
+            no_response_until = NULL,
+            cooldown_until = NULL,
+            last_attempt_at = NULL,
+            last_rejected_at = NULL,
+            updated_at = $2
+        WHERE user_id = $1
+        """,
+        int(user_id),
+        now,
+    )
+
+
+# Eslatma oynalari (utils/sub_notifier.py bilan bir xil).
+_REMINDER_WINDOWS = (("d1", 1 * 86400), ("d3", 3 * 86400))
+_REMINDER_SLACK = 1800
+
+
+async def _skip_immediate_reminders(
+    conn,
+    user_id: int,
+    expires_at: int,
+    now: int,
+) -> None:
+    """
+    Masalan 1 kunlik obuna berilganda muddat darhol "1 kun qoldi"
+    oynasiga tushadi va foydalanuvchi obuna olgan zahoti
+    "uzaytirasizmi?" xabarini olardi. Shunday eslatmalarni
+    yuborilgan deb belgilab qo'yamiz.
+    """
+    for kind, seconds in _REMINDER_WINDOWS:
+        if int(expires_at) - now <= seconds + _REMINDER_SLACK:
+            await conn.execute(
+                """
+                INSERT INTO access_notifs
+                    (user_id, kind, expires_at, sent_at, status)
+                VALUES ($1, $2, $3, $4, 'sent')
+                ON CONFLICT (user_id, kind, expires_at) DO NOTHING
+                """,
+                int(user_id),
+                kind,
+                int(expires_at),
+                now,
+            )
+
+
 
 
 
@@ -27,7 +105,7 @@ async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
                     expires_at = GREATEST(user_access.expires_at, $2)
                         + $3::BIGINT * 86400,
                     granted_by = EXCLUDED.granted_by
-                RETURNING user_id
+                RETURNING expires_at
                 """,
                 user_id,
                 now,
@@ -37,6 +115,9 @@ async def grant_access(user_id: int, days: int, admin_id: int) -> bool:
 
             if granted is None:
                 return False
+
+            await _close_pending_requests(conn, user_id, days, admin_id, now)
+            await _skip_immediate_reminders(conn, user_id, granted, now)
 
             await conn.execute(
                 """
@@ -225,6 +306,12 @@ async def approve_access_request(
                 admin_id
             )
 
+            new_expires = await conn.fetchval(
+                "SELECT expires_at FROM user_access WHERE user_id = $1",
+                user_id,
+            )
+            await _skip_immediate_reminders(conn, user_id, new_expires, now)
+
             await conn.execute(
                 """
                 INSERT INTO audit_log
@@ -302,6 +389,9 @@ async def extend_access(
 
             if new_expires is None:
                 return None
+
+            await _close_pending_requests(conn, user_id, days, admin_id, now)
+            await _skip_immediate_reminders(conn, user_id, new_expires, now)
 
             await conn.execute(
                 """

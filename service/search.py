@@ -105,7 +105,11 @@ async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -
         exact, word_prefix = [], []
 
         for row in candidates:
-            tn = normalize(_row_title(row)).strip()
+            # DB alias orqali topgan bo'lsa, o'sha alias bilan solishtiramiz.
+            # Avval faqat nom tekshirilardi va "It" aliasi bilan topilgan
+            # "Ono" kabi kinolar tashlab yuborilardi.
+            matched = row.get("match_norm") if hasattr(row, "get") else None
+            tn = (matched or normalize(_row_title(row))).strip()
             words = tn.split()
 
             if tn == needle:

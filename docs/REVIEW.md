@@ -148,3 +148,10 @@ shaxsiy chatda. Deploy uchun: `DEPLOY.md`, `Dockerfile.api`, `.dockerignore`,
 - **6 soatlik o'chirish restartda yo'qolardi.** Endi har bir o'chirish `pending_deletes` jadvaliga yoziladi. Bot ishga tushganda va keyin har daqiqada vaqti kelganlarini o'chiradi. 48 soatdan eski xabarlar (Telegram baribir o'chirmaydi) navbatdan olib tashlanadi. Baza ishlamasa, eski usulda xotirada kutadi.
 - **Qidiruv sekin va tartibsiz edi.** `pg_trgm` va `title_norm`/`alias_norm` uchun trigram GIN indekslari qo'shildi. Natijalar endi moslik bo'yicha tartiblanadi (avval aniqroq va qisqaroq nomlar, keyin yangilari), oldin esa `message_id` bo'yicha kesilardi.
 - **Migratsiya:** faqat qo'shadi (`IF NOT EXISTS`), hech narsani o'chirmaydi. `pg_advisory_xact_lock` bilan ikki nusxa bir vaqtda migratsiya qilmaydi. `pg_trgm` yaratishga huquq bo'lmasa, bot baribir ishga tushadi, qidiruv indekssiz ishlaydi. Takroriy unique indekslarga tegilmadi.
+
+## Ikkinchi tekshiruv (2026-12-14)
+
+- **/grant yoki /extend ochiq so'rovni yopmasdi.** Admin qo'lda obuna bersa, so'rov "pending" qolardi; keyin eski xabardagi Approve bosilsa kunlar ikki marta qo'shilardi (7 + 7 = 14). Endi /grant va /extend ochiq so'rovni yopadi, cheklovlarni tozalaydi va adminlardagi tugmalarni olib tashlaydi.
+- **Mini App qidiruvi imlo xatosini kechirmasdi.** Bot "avatr" ni topardi, Mini App esa "Kino topilmadi" derdi. Endi Mini App ham botdagi `find_top_movies` ni ishlatadi.
+- **2-3 harfli qidiruv alias bo'yicha topilgan kinoni tashlab yuborardi** (masalan "It" aliasi bilan "Ono"). Endi DB qaysi nom yoki alias bo'yicha topganini qaytaradi va tekshiruv shunga qaraydi.
+- **1 kunlik obuna berilgan zahoti "1 kun qoldi, uzaytirasizmi?" xabari ketardi.** Endi berish paytida tushib qolgan eslatmalar yuborilgan deb belgilanadi.

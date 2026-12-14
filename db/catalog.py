@@ -1,7 +1,6 @@
 # db/catalog.py
 
 from db.core import get_pool
-from db.movies import get_movies_like
 
 
 def _safe_limit(limit: int) -> int:
@@ -47,10 +46,15 @@ async def search_catalog_movies(
     query: str,
     limit: int = 24,
 ) -> list[dict]:
-    """Mavjud aqlli qidiruv orqali Mini App kinolarini topadi."""
+    """Bot bilan bir xil qidiruv orqali Mini App kinolarini topadi.
 
-    matches = await get_movies_like(
-        query=query,
+    Avval faqat get_movies_like ishlatilardi: imlo xatosi bo'lsa
+    ("avatr") bot topardi, Mini App esa "Kino topilmadi" derdi.
+    """
+    from service.search import find_top_movies
+
+    matches = await find_top_movies(
+        query,
         limit=_safe_limit(limit),
     )
 
