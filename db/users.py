@@ -99,3 +99,58 @@ async def get_user_profile(user_id: int) -> dict | None:
         )
 
     return dict(row) if row else None
+
+async def is_user_banned(user_id: int) -> bool:
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        v = await conn.fetchval(
+            "SELECT is_banned FROM users WHERE user_id = $1",
+            int(user_id),
+        )
+
+    return bool(v)
+
+
+async def set_user_banned(
+    user_id: int,
+    banned: bool,
+    admin_id: int | None = None,
+) -> int | None:
+    """Ban holatini o'rnatadi.
+
+    Ban qilinganda ochiq (pending) so'rov ham yopiladi; uning id'si qaytadi,
+    shunda adminlardagi so'rov tugmalarini olib tashlash mumkin.
+    """
+    now = int(time.time())
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                """
+                INSERT INTO users (
+                    user_id, username, full_name, joined_at, last_seen, is_banned
+                )
+                VALUES ($1, NULL, NULL, $2, $2, $3)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    is_banned = EXCLUDED.is_banned
+                """,
+                int(user_id), now, 1 if banned else 0,
+            )
+
+            if not banned:
+                return None
+
+            return await conn.fetchval(
+                """
+                UPDATE access_requests
+                SET status = 'rejected',
+                    decided_at = $2,
+                    decided_by = $3
+                WHERE user_id = $1
+                  AND status = 'pending'
+                RETURNING id
+                """,
+                int(user_id), now, admin_id,
+            )

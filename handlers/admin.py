@@ -8,15 +8,11 @@ from aiogram import Router, F, types
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 from config import ADMIN_IDS
-from handlers.admin_broadcast import run_broadcast
+from handlers.admin_broadcast import ask_broadcast_confirm
 
 from utils.search_cache import SEARCH_CACHE
-from db.access import (
-    count_active_subs,
-    list_active_user_ids,
-)
+from db.access import count_active_subs
 from db.users import count_users
-from db.broadcast import list_all_users, list_unsubscribed_users
 # ----------------------------
 # GLOBALS
 # ----------------------------
@@ -163,21 +159,13 @@ async def handle_broadcast(message: types.Message):
         return
     mode = item[0]
 
-    if mode == "bc_all":
-        user_ids = await list_all_users()
-    elif mode == "bc_subs":
-        user_ids = await list_active_user_ids()
-    elif mode == "bc_nosubs":
-        user_ids = await list_unsubscribed_users()
-    else:
+    audience = {"bc_all": "all", "bc_subs": "subs", "bc_nosubs": "nosubs"}.get(mode)
+    if not audience:
         await message.answer("⚠️ Broadcast rejimi noto‘g‘ri.")
         return
 
-    if not user_ids:
-        await message.answer("⚠️ Foydalanuvchilar topilmadi.")
-        return
-
-    await run_broadcast(message, user_ids)
+    # Darhol yubormaymiz: avval "Yuborilsinmi?" tasdig'i.
+    await ask_broadcast_confirm(message, audience)
 
 # ----------------------------
 # USER GRANT / EXTEND

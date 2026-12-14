@@ -5,7 +5,7 @@ import logging
 
 from aiogram import Router, F, types
 from service.subscription_request_notifications import notify_request_admins
-from db.users import upsert_user
+from db.users import upsert_user, is_user_banned
 from service.subscription_request_service import (
     submit_request,
     format_duration,
@@ -27,6 +27,13 @@ async def _handle_request(
     user_id = int(user.id)
 
     try:
+        if await is_user_banned(user_id):
+            await call.answer(
+                "⛔ Siz admin tomonidan bloklangansiz.",
+                show_alert=True,
+            )
+            return
+
         await upsert_user(
             user_id,
             user.username or None,

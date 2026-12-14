@@ -13,6 +13,7 @@ from db.core import init_pool, get_pool
 
 from utils.sub_notifier import run_sub_expiry_notifier
 from utils.ttl import run_pending_deletes_loop
+from utils.bot_commands import setup_bot_menu
 from handlers.subscription_requests import router as subscription_requests_router
 from handlers import admin_broadcast
 from handlers.admin_subs import router as admin_subs_router
@@ -67,6 +68,9 @@ async def main():
         # Kanalga kirish huquqini tekshirish
         chat = await bot.get_chat(CHANNEL_ID)
         logger.info("Bot started. Kanal: %s (%s)", chat.title, chat.id)
+
+        # "/" menyusi (buyruqlar) va bot tavsifi
+        await setup_bot_menu(bot)
 
         # Obuna muddati tugashini kuzatish
         notifier_task = asyncio.create_task(

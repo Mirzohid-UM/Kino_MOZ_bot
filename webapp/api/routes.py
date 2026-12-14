@@ -12,7 +12,7 @@ from fastapi import (
 
 from webapp.api.dependencies import get_current_user
 
-from db.users import upsert_user_profile
+from db.users import upsert_user_profile, is_user_banned
 from db.access import get_access_info
 from db.movies import delete_movie_by_message_id
 from db.catalog import (
@@ -113,6 +113,12 @@ async def request_subscription(
         user.get("username"),
         full_name,
     )
+
+    if await is_user_banned(user_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Siz admin tomonidan bloklangansiz.",
+        )
 
     # Mini App'dan faqat yangi obuna so'rovi yuboriladi.
     result = await submit_request(

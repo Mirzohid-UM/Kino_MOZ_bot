@@ -107,7 +107,10 @@ async def add_movie_with_aliases(
     aliases: List[str],
     message_id: int,
     channel_id: int,
+    replace_aliases: bool = False,
 ) -> None:
+    """Kinoni saqlaydi. replace_aliases=True bo'lsa (post tahrirlanganda)
+    shu postning eski aliaslari o'chirilib, yangilari yoziladi."""
     raw_title = (title or "").strip()[:150]
 
     if not raw_title:
@@ -162,6 +165,17 @@ async def add_movie_with_aliases(
                 norm_title,
                 now,
             )
+
+            if replace_aliases:
+                await conn.execute(
+                    """
+                    DELETE FROM movie_aliases
+                    WHERE channel_id = $1
+                      AND message_id = $2
+                    """,
+                    int(channel_id),
+                    int(message_id),
+                )
 
             if cleaned:
                 alias_raws = [item[0] for item in cleaned]
@@ -424,3 +438,74 @@ def _ranked_sql(*, title_where: str, alias_where: str, limit_param: int) -> str:
         ORDER BY match_len, created_at DESC, message_id DESC
         LIMIT ${limit_param}
     """
+
+
+FUZZY_WORD_SIMILARITY = 0.3
+
+
+async def get_movies_fuzzy_candidates(query: str, limit: int = 300):
+    """
+    Imlo xatoli qidiruv uchun nomzodlar: BUTUN bazadan (nom va aliaslar)
+    pg_trgm word_similarity bo'yicha eng o'xshashlarini oladi.
+
+    Avval faqat oxirgi 1000 ta kino ichida fuzzy qidirilardi, eski kinolar
+    xato yozilsa topilmasdi. `%>` operatori trigram GIN indekslardan
+    foydalanadi (`%>` = `<%` teskarisi). Yakuniy tartib va 70% chegara RapidFuzz'da qoladi.
+
+    pg_trgm bo'lmasa xato ko'taradi; chaqiruvchi eski usulga qaytadi.
+    """
+    q = normalize(str(query or "")).strip()
+    if not q:
+        return []
+
+    limit = _safe_limit(limit, 500)
+    pool = get_pool()
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)",
+                str(FUZZY_WORD_SIMILARITY),
+            )
+            rows = await conn.fetch(
+                """
+                WITH cand AS (
+                    SELECT
+                        m.channel_id,
+                        m.message_id,
+                        COALESCE(m.title_raw, m.title) AS title,
+                        COALESCE(m.title_norm, '') AS fuzzy_norm,
+                        word_similarity($1, COALESCE(m.title_norm, '')) AS sim
+                    FROM movies AS m
+                    WHERE COALESCE(m.title_norm, '') %> $1
+
+                    UNION ALL
+
+                    SELECT
+                        m.channel_id,
+                        m.message_id,
+                        COALESCE(m.title_raw, m.title) AS title,
+                        COALESCE(a.alias_norm, '') AS fuzzy_norm,
+                        word_similarity($1, COALESCE(a.alias_norm, '')) AS sim
+                    FROM movie_aliases AS a
+                    JOIN movies AS m
+                        ON m.channel_id = a.channel_id
+                       AND m.message_id = a.message_id
+                    WHERE COALESCE(a.alias_norm, '') %> $1
+                ),
+                best AS (
+                    SELECT DISTINCT ON (channel_id, message_id)
+                        title, message_id, channel_id, fuzzy_norm, sim
+                    FROM cand
+                    ORDER BY channel_id, message_id, sim DESC
+                )
+                SELECT title, message_id, channel_id, fuzzy_norm
+                FROM best
+                ORDER BY sim DESC, message_id DESC
+                LIMIT $2
+                """,
+                q,
+                limit,
+            )
+
+    return [dict(row) for row in rows]

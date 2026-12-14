@@ -165,3 +165,11 @@ shaxsiy chatda. Deploy uchun: `DEPLOY.md`, `Dockerfile.api`, `.dockerignore`,
 - Mini App: `trailer_url` faqat http(s) bo‘lsa havola qilinadi (`javascript:` havolalar bloklandi).
 - API: `_LAST_WATCH` lug‘ati 5000 yozuvdan oshsa eski yozuvlar tozalanadi.
 - README: SQLAlchemy emas, asyncpg ishlatiladi.
+
+### Siz tanlagan o‘zgarishlar (2026-12-14, 2–5-bandlar va menyu)
+
+- Ban: `is_banned` endi qidiruv, Mini App va ruxsat so‘rashda tekshiriladi. Admin buyruqlari: `/ban ID`, `/unban ID`. Ban qilinganda ochiq so‘rov yopiladi va adminlardagi tugmalari olinadi. Ban qilingan foydalanuvchiga `/grant`/`/extend` qilinsa ogohlantirish chiqadi.
+- Broadcast (`/admin` → Broadcast, `/post`, `/postobuna`, `/postbezobuna`) endi "📣 Yuborilsinmi?" tasdig‘ini so‘raydi (10 daqiqa amal qiladi, ikki marta bosilsa ham bir marta ketadi).
+- Imlo xatoli qidiruv butun bazadan nomzod oladi (pg_trgm `%>`, chegara 0.3, 300 ta), keyin RapidFuzz 70% bilan saralaydi. pg_trgm bo‘lmasa yoki hech narsa topilmasa, eski usul (oxirgi 1000 kino).
+- Kanalda post tahrirlansa (`edited_channel_post`), nom yangilanadi va shu postning aliaslari almashtiriladi; nom ajratilmasa, eski yozuvga tegilmaydi.
+- "/" menyusi: hamma uchun /start, /obuna, /help; adminlarga qo‘shimcha admin buyruqlari. Bot tavsifi va qisqa tavsifi o‘zbekcha o‘rnatiladi (faqat farq qilsa). Yangi `/help` buyrug‘i.

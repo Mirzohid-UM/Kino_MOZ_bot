@@ -3,11 +3,11 @@ import logging
 
 from aiogram import Router, types
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 
-from config import WEBAPP_URL
+from config import ADMIN_IDS, WEBAPP_URL
 from db.access import has_access, clear_blocked_notifications
-from db.users import upsert_user
+from db.users import upsert_user, is_user_banned
 
 router = Router()
 logger = logging.getLogger(__name__)
@@ -71,6 +71,19 @@ async def start_cmd(message: types.Message):
     )
 
     try:
+        banned = await is_user_banned(user_id)
+    except Exception:
+        logger.exception("is_user_banned failed")
+        banned = False
+
+    if banned:
+        await message.answer(
+            greeting + "⛔ Siz admin tomonidan bloklangansiz.",
+            parse_mode="HTML",
+        )
+        return
+
+    try:
         allowed = await has_access(user_id)
     except Exception:
         logger.exception("has_access failed, defaulting to no-access")
@@ -96,3 +109,32 @@ async def start_cmd(message: types.Message):
         reply_markup=request_access_kb(),
         parse_mode="HTML",
     )
+
+
+HELP_TEXT = (
+    "ℹ️ <b>Yordam</b>\n\n"
+    "🔎 <b>Kino topish:</b> kino nomini yozing, masalan <i>Avatar 2</i>.\n"
+    "💎 <b>Obunangiz holati:</b> /obuna\n"
+    "🔐 <b>Ruxsat yo‘qmi?</b> /start bosing va «Ruxsat so‘rash» tugmasini tanlang."
+)
+
+ADMIN_HELP_TEXT = (
+    "\n\n🛠 <b>Admin buyruqlari</b>\n"
+    "/admin — admin panel\n"
+    "/subs — faol obunachilar\n"
+    "/grant ID kun — obuna berish\n"
+    "/extend ID kun — obunani uzaytirish\n"
+    "/ban ID, /unban ID — bloklash va ochish\n"
+    "/post, /postobuna, /postbezobuna — postga reply qilib yuborish\n"
+    "/cancel — broadcast rejimini bekor qilish"
+)
+
+
+@router.message(Command("help"))
+async def help_cmd(message: types.Message):
+    text = HELP_TEXT
+    if WEBAPP_URL:
+        text += "\n🎬 <b>Kino katalogi:</b> /start dagi tugma orqali ochiladi."
+    if message.from_user and message.from_user.id in ADMIN_IDS:
+        text += ADMIN_HELP_TEXT
+    await message.answer(text, parse_mode="HTML")

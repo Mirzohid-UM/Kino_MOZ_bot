@@ -10,7 +10,7 @@ from typing import Any, Dict, List
 from aiogram import Bot, Router, F, types
 from aiogram.filters import Command
 from config import ADMIN_IDS
-from db.users import get_user_profile
+from db.users import get_user_profile, is_user_banned, set_user_banned
 from db.access import (
     get_expiring_between,
     was_notified,
@@ -136,6 +136,15 @@ def _parse_access_args(message: types.Message):
     return user_id, days
 
 
+def _banned_note(info: dict | None) -> str:
+    if info and info.get("banned"):
+        return (
+            "\n\n⚠️ Bu foydalanuvchi ban qilingan, obuna ishlamaydi. "
+            "Ochish uchun /unban buyrug‘idan foydalaning."
+        )
+    return ""
+
+
 @router.message(Command("grant"))
 async def grant_cmd(message: types.Message):
     if message.from_user.id not in ADMIN_IDS:
@@ -174,6 +183,7 @@ async def grant_cmd(message: types.Message):
             f"👤 User ID: {user_id}\n"
             f"📅 Muddat: {days} kun\n"
             f"🕒 Tugash vaqti: {_fmt_ts(expires_at)}"
+            + _banned_note(info)
         )
         notified = await _notify_subscription(
             message.bot,
@@ -231,6 +241,7 @@ async def extend_cmd(message: types.Message):
             f"👤 User ID: {user_id}\n"
             f"➕ Qo‘shilgan muddat: {days} kun\n"
             f"🕒 Yangi tugash vaqti: {_fmt_ts(expires_at)}"
+            + _banned_note(await get_access_info(user_id))
         )
         notified = await _notify_subscription(
             message.bot,
@@ -416,4 +427,74 @@ async def sub_info(call: types.CallbackQuery):
         chat_id=call.from_user.id,
         text=msg,
         reply_markup=keyboard,
+    )
+
+def _parse_user_id_arg(message: types.Message) -> int | None:
+    parts = (message.text or "").split()
+    if len(parts) != 2:
+        return None
+    try:
+        user_id = int(parts[1])
+    except ValueError:
+        return None
+    return user_id if user_id > 0 else None
+
+
+@router.message(Command("ban"))
+async def ban_cmd(message: types.Message):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+
+    user_id = _parse_user_id_arg(message)
+    if not user_id:
+        await message.answer("❌ Format noto‘g‘ri.\nIshlatish: /ban <user_id>")
+        return
+
+    if user_id in ADMIN_IDS:
+        await message.answer("❌ Adminni ban qilib bo‘lmaydi.")
+        return
+
+    try:
+        closed_request_id = await set_user_banned(
+            user_id, True, admin_id=message.from_user.id
+        )
+    except Exception:
+        logger.exception("Ban failed: user_id=%s", user_id)
+        await message.answer("❌ Ban qilishda xatolik yuz berdi.")
+        return
+
+    if closed_request_id:
+        try:
+            await remove_request_buttons(message.bot, int(closed_request_id))
+        except Exception:
+            logger.exception("Failed to clear request buttons after ban")
+
+    await message.answer(
+        f"🚫 {user_id} ban qilindi.\n"
+        "Qidiruv, Mini App va ruxsat so‘rash unga yopiq. Ochish: /unban"
+    )
+
+
+@router.message(Command("unban"))
+async def unban_cmd(message: types.Message):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+
+    user_id = _parse_user_id_arg(message)
+    if not user_id:
+        await message.answer("❌ Format noto‘g‘ri.\nIshlatish: /unban <user_id>")
+        return
+
+    try:
+        if not await is_user_banned(user_id):
+            await message.answer(f"ℹ️ {user_id} ban qilinmagan edi.")
+            return
+        await set_user_banned(user_id, False)
+    except Exception:
+        logger.exception("Unban failed: user_id=%s", user_id)
+        await message.answer("❌ Bandan chiqarishda xatolik yuz berdi.")
+        return
+
+    await message.answer(
+        f"✅ {user_id} bandan chiqarildi. Obunasi bo‘lsa, yana ishlaydi."
     )

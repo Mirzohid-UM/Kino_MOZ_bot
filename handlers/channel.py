@@ -50,8 +50,7 @@ def extract_title_and_aliases(caption: str) -> tuple[str, list[str]]:
 
     return "", []
 
-@router.channel_post()
-async def channel_post_handler(message: types.Message):
+async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
     if message.chat.id not in ALLOWED_CHANNEL_IDS:
         logger.debug(
             "Ignoring channel post from unapproved channel_id=%s",
@@ -67,6 +66,12 @@ async def channel_post_handler(message: types.Message):
     parsed = parse_movie_post(message.caption)
 
     if not parsed.title:
+        if edited:
+            # Tahrirdan keyin nom ajratilmadi: bazadagi eski yozuvga tegmaymiz.
+            logger.info(
+                "Edited post has no parsable title, kept as is (channel=%s msg=%s)",
+                message.chat.id, message.message_id,
+            )
         return
 
     await add_movie_with_aliases(
@@ -74,13 +79,15 @@ async def channel_post_handler(message: types.Message):
         aliases=parsed.aliases,
         message_id=message.message_id,
         channel_id=message.chat.id,
+        replace_aliases=edited,
     )
     SEARCH_CACHE.clear()
 
+    action = "edit_movie" if edited else "add_movie"
     try:
         await auditj(
             actor_id=0,
-            action="add_movie",
+            action=action,
             target_id=message.message_id,
             meta={
                 "channel_id": message.chat.id,
@@ -91,9 +98,22 @@ async def channel_post_handler(message: types.Message):
             },
         )
     except Exception:
-        logger.exception("audit add_movie failed")
+        logger.exception("audit %s failed", action)
 
     logger.info(
-        "Added movie: %r aliases=%r (channel=%s msg=%s)",
+        "%s movie: %r aliases=%r (channel=%s msg=%s)",
+        "Updated" if edited else "Added",
         parsed.title, parsed.aliases, message.chat.id, message.message_id
     )
+
+
+@router.channel_post()
+async def channel_post_handler(message: types.Message):
+    await _save_channel_movie(message, edited=False)
+
+
+# Kanalda post tahrirlansa (nomi yoki aliaslari o'zgarsa), bazani yangilaymiz.
+# Avval tahrirlar botga umuman yetmasdi va eski nom/aliaslar qolib ketardi.
+@router.edited_channel_post()
+async def edited_channel_post_handler(message: types.Message):
+    await _save_channel_movie(message, edited=True)

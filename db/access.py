@@ -422,11 +422,21 @@ async def has_access(user_id: int) -> bool:
     now = int(time.time())
 
     async with pool.acquire() as conn:
+        # Ban qilingan foydalanuvchida obuna bo'lsa ham ruxsat yo'q.
         row = await conn.fetchrow(
-            "SELECT expires_at FROM user_access WHERE user_id=$1",
+            """
+            SELECT ua.expires_at, COALESCE(u.is_banned, 0) AS is_banned
+            FROM user_access AS ua
+            LEFT JOIN users AS u ON u.user_id = ua.user_id
+            WHERE ua.user_id = $1
+            """,
             user_id
         )
-        return bool(row and int(row["expires_at"]) > now)
+        return bool(
+            row
+            and not row["is_banned"]
+            and int(row["expires_at"]) > now
+        )
 
 
 # =========================
@@ -605,7 +615,12 @@ async def get_access_info(user_id: int) -> dict | None:
 
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT expires_at FROM user_access WHERE user_id=$1",
+            """
+            SELECT ua.expires_at, COALESCE(u.is_banned, 0) AS is_banned
+            FROM user_access AS ua
+            LEFT JOIN users AS u ON u.user_id = ua.user_id
+            WHERE ua.user_id = $1
+            """,
             user_id
         )
 
@@ -613,9 +628,12 @@ async def get_access_info(user_id: int) -> dict | None:
             return None
 
         exp = int(row["expires_at"])
+        banned = bool(row["is_banned"])
 
         return {
             "expires_at": exp,
-            "is_active": exp > now,
-            "remaining": max(0, exp - now)
+            # Ban qilingan bo'lsa obuna faol hisoblanmaydi (bot va Mini App).
+            "is_active": exp > now and not banned,
+            "remaining": max(0, exp - now),
+            "banned": banned,
         }

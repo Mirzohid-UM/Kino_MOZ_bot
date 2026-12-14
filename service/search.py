@@ -7,7 +7,11 @@ from typing import Any
 
 from rapidfuzz import process, fuzz
 
-from db.movies import get_movies_like, get_movies_limit  # ✅ aniq moduldan
+from db.movies import (  # ✅ aniq moduldan
+    get_movies_like,
+    get_movies_limit,
+    get_movies_fuzzy_candidates,
+)
 from db.utils import normalize
 
 logger = logging.getLogger(__name__)
@@ -92,7 +96,15 @@ async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -
         # 2) DB hech narsa topmadi -> imlo xatolari uchun fuzzy fallback.
         if len(qn) < 4:
             return []
-        candidates = await get_movies_limit(1000)
+        # Butun bazadan trigram bo'yicha nomzodlar; pg_trgm bo'lmasa yoki
+        # hech narsa topmasa, eski usul: oxirgi 1000 ta kino.
+        try:
+            candidates = await get_movies_fuzzy_candidates(qn, limit=300)
+        except Exception:
+            logger.exception("SEARCH trigram candidates failed, using recent movies")
+            candidates = []
+        if not candidates:
+            candidates = await get_movies_limit(1000)
         cutoff = score_cutoff
         logger.info("SEARCH fuzzy fallback rows=%d", len(candidates))
 
@@ -133,7 +145,13 @@ async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -
 
     # Sarlavhalarni ham so'rov kabi normalize qilamiz: rapidfuzz 3.x
     # process.extract matnni o'zi kichik harfga o'tkazmaydi.
-    titles_norm = [normalize(_row_title(r)) for r in candidates]
+    # Trigram nomzodlarida mos kelgan nom yoki alias (fuzzy_norm) bilan
+    # solishtiramiz: alias orqali topilgan kino ham to'g'ri baholanadi.
+    titles_norm = [
+        (r.get("fuzzy_norm") if hasattr(r, "get") else None)
+        or normalize(_row_title(r))
+        for r in candidates
+    ]
 
     # WRatio qisqa so'rov ("avatar") bilan uzun nom
     # ("avatar suv yoli") ni ham yaxshi baholaydi; QRatio esa yo'q.
