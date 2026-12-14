@@ -529,6 +529,8 @@ async def get_expiring_between(start_ts: int, end_ts: int, limit: int = 500):
             FROM user_access ua
             LEFT JOIN users u ON u.user_id = ua.user_id
             WHERE ua.expires_at >= $1 AND ua.expires_at < $2
+              -- Ban qilinganlarga "uzaytirasizmi?" eslatmasi yuborilmaydi.
+              AND COALESCE(u.is_banned, 0) = 0
             ORDER BY ua.expires_at ASC
             LIMIT $3
             """,
