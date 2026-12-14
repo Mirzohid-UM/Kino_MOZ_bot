@@ -64,6 +64,19 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(deletes, [])
         self.assertEqual(unknown, ["-100:10"])
 
+    def test_split_by_duration(self):
+        from scripts.dedupe_posts import split_by_duration
+
+        rows = [row(1, 10), row(2, 11), row(3, 12), row(4, 13)]
+        cache = {"-100:10": {**ok("A"), "duration": 5400},
+                 "-100:11": {**ok("B"), "duration": 5500},
+                 "-100:12": {**ok("C"), "duration": 7800},   # boshqa kino
+                 "-100:13": {"status": "missing"}}
+        out = split_by_duration(rows, cache, [{"id": 4}])
+        self.assertEqual([(x["id"], x["variant_key"]) for x in out], [(3, "avatar#2")])
+        same = {k: {**v, "duration": 5400} for k, v in cache.items() if v["status"] == "ok"}
+        self.assertEqual(split_by_duration(rows, same, []), [])
+
 
 class ProbeTest(unittest.IsolatedAsyncioTestCase):
 

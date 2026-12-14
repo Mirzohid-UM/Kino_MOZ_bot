@@ -122,6 +122,45 @@ def plan(rows: list[dict], cache: dict) -> tuple[list[dict], list[dict], list[st
     return deletes, updates, unknown
 
 
+SPLIT_GAP_SEC = 600
+
+
+def split_by_duration(rows: list[dict], cache: dict, deletes: list[dict]) -> list[dict]:
+    """Nomi bir xil, lekin uzunligi 10+ daqiqa farq qiladigan videolar - boshqa kinolar.
+
+    Har guruhda videolar uzunligi bo'yicha to'planadi; eng katta to'plam asl
+    variant_key da qoladi, qolganlari "<key>#2", "<key>#3" oladi (alohida kino).
+    """
+    gone = {d["id"] for d in deletes}
+    groups: dict[str, list] = {}
+    for r in rows:
+        if r["id"] in gone:
+            continue
+        info = cache.get(_key(r["channel_id"], r["message_id"])) or {}
+        if info.get("status") == "ok" and info.get("duration"):
+            groups.setdefault(r["variant_key"], []).append((int(info["duration"]), r))
+
+    out = []
+    for vkey, items in groups.items():
+        items.sort(key=lambda x: x[0])
+        clusters: list[list] = []
+        for dur, r in items:
+            if clusters and dur - clusters[-1][0][0] <= SPLIT_GAP_SEC:
+                clusters[-1].append((dur, r))
+            else:
+                clusters.append([(dur, r)])
+        if len(clusters) < 2:
+            continue
+        # Eng ko'p postli (teng bo'lsa eng yangi postli) to'plam asl kalitda qoladi.
+        clusters.sort(key=lambda c: (len(c), max(int(r["message_id"]) for _, r in c)),
+                      reverse=True)
+        for n, cl in enumerate(clusters[1:], 2):
+            for _, r in cl:
+                out.append({"id": r["id"], "variant_key": f"{vkey}#{n}",
+                            "title": r["title"], "message_id": r["message_id"]})
+    return out
+
+
 TARGETS_SQL = """
 SELECT m.id, m.channel_id, m.message_id, m.variant_key, m.quality,
        COALESCE(m.title_raw, m.title) AS title
@@ -136,7 +175,8 @@ ORDER BY m.variant_key, m.message_id
 """
 
 
-async def apply_plan(conn, deletes: list[dict], updates: list[dict]) -> None:
+async def apply_plan(conn, deletes: list[dict], updates: list[dict],
+                     splits: list[dict] | None = None) -> None:
     import time
 
     async with conn.transaction():
@@ -165,6 +205,11 @@ async def apply_plan(conn, deletes: list[dict], updates: list[dict]) -> None:
                 [(u["id"], u["file_size"], u["file_unique_id"], u["duration"],
                   u["quality"]) for u in updates],
             )
+        if splits:
+            await conn.executemany(
+                "UPDATE movies SET variant_key = $2 WHERE id = $1",
+                [(x["id"], x["variant_key"]) for x in splits],
+            )
         await conn.execute(
             """
             INSERT INTO audit_log (actor_id, action, target_id, meta, created_at)
@@ -173,6 +218,7 @@ async def apply_plan(conn, deletes: list[dict], updates: list[dict]) -> None:
             json.dumps({
                 "deleted": [[d["channel_id"], d["message_id"], d["reason"]] for d in deletes],
                 "updated": len(updates),
+                "split": [[x["id"], x["variant_key"]] for x in splits or []],
             }),
             int(time.time()),
         )
@@ -226,8 +272,15 @@ def main() -> None:
             print(f"\nO'chiriladi (faqat bazadan): {len(deletes)} ta {dict(why)}")
             for d in deletes[:15]:
                 print(f"  {d['reason']:9} msg={d['message_id']}  {d['title'][:50]!r}")
+            splits = split_by_duration(rows, cache, deletes)
+            print(f"Alohida kino qilib ajratiladi: {len(splits)} ta post "
+                  f"({len({x['variant_key'].split('#')[0] for x in splits})} ta nomda)")
+            for x in splits[:15]:
+                print(f"  {x['variant_key']:30} msg={x['message_id']}  {x['title'][:40]!r}")
+            split_ids = {x["id"]: x["variant_key"] for x in splits}
             groups_left = collections.Counter(
-                r["variant_key"] for r in rows if r["id"] not in {d["id"] for d in deletes})
+                split_ids.get(r["id"], r["variant_key"])
+                for r in rows if r["id"] not in {d["id"] for d in deletes})
             multi = sum(1 for n in groups_left.values() if n > 1)
             print(f"Fayl ma'lumoti yoziladi: {len(updates)} ta post; "
                   f"variant tanlash chiqadigan kinolar: {multi}")
@@ -237,7 +290,7 @@ def main() -> None:
             if not args.apply:
                 print("\nDRY-RUN: bazaga hech narsa yozilmadi.")
                 return
-            await apply_plan(conn, deletes, updates)
+            await apply_plan(conn, deletes, updates, splits)
             print(f"\nAPPLY: {len(deletes)} ta o'chirildi, {len(updates)} ta yangilandi.")
         finally:
             await conn.close()

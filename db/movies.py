@@ -204,7 +204,12 @@ async def add_movie_with_aliases(
                                               movies.file_unique_id),
                     duration = COALESCE(EXCLUDED.duration, movies.duration),
                     quality = COALESCE(EXCLUDED.quality, movies.quality),
-                    variant_key = EXCLUDED.variant_key,
+                    -- dedupe skripti ajratgan "<kalit>#2" nom o'zgarmasa saqlanadi
+                    variant_key = CASE
+                        WHEN split_part(movies.variant_key, '#', 1) = EXCLUDED.variant_key
+                        THEN movies.variant_key
+                        ELSE EXCLUDED.variant_key
+                    END,
                     title_raw = EXCLUDED.title_raw,
                     title_norm = EXCLUDED.title_norm,
                     series_key = EXCLUDED.series_key,
