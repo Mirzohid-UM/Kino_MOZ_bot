@@ -65,12 +65,14 @@ class JunkTest(unittest.TestCase):
     def test_junk(self):
         for t in ("🔥", "✅👇🏻", "•", "random", "PREMYERA🔥",
                   "#‼️Men 37 ga faqat shu apk dan tikaman siz xam #Men bilan "
-                  "tikmoqchimsiz unda xoziroq"):
+                  "tikmoqchimsiz unda xoziroq",
+                  "🐸 Shaxsiy tikish va kazino arenangiz — endi telefoningizda!",
+                  "1️⃣1XBET ● APK1️⃣", "🤟🤘🤌 VIZLOM APK"):
             self.assertTrue(is_junk_title(t), t)
 
     def test_not_junk(self):
         for t in ("2067", "Random Hearts 1999", "Premyera kechasi 2",
-                  "Avatar", "Bot", "Тайна Коко"):
+                  "Avatar", "Bot", "Тайна Коко", "Kazino"):
             self.assertFalse(is_junk_title(t), t)
 
 
@@ -87,6 +89,8 @@ class SeriesKeyTest(unittest.TestCase):
             "Сезон 2 серия 5 Отель": "otel",
             "Qismat Yulduzlari 1": "qismat yulduzlari",
             "2067": "",
+            'Nomi: "Wednesday" (4-qism)': "wednesday",
+            "Kino: Tezlik 10": "tezlik",
         }
         for title, key in cases.items():
             self.assertEqual(series_key_for(title), key, title)

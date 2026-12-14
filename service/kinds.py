@@ -139,9 +139,11 @@ def detect_kind(text: str | None, *, series_word: bool = True) -> KindInfo:
 # Chiqindi (R5)
 # ------------------------------------------------------------------
 _JUNK_TITLES = {"random", "premyera", "premiera", "premiere", "super premyera"}
+# "Kazino" yakka o'zi film nomi bo'lishi mumkin (Casino, 1995), shuning
+# uchun faqat reklama iborasi sifatida.
 _JUNK_WORDS = re.compile(
-    r"\b(?:apk|1xbet|1win|mostbet|melbet|casino|kazino|stavka|tikaman|"
-    r"tikmoqchimsiz|promokod|bukmeker)\b"
+    r"\b(?:apk|1xbet|1win|mostbet|melbet|stavka|tikaman|"
+    r"tikmoqchimsiz|promokod|bukmeker|kazino arena\w*|casino bonus)\b"
 )
 
 
@@ -162,6 +164,8 @@ _KEY_STRIP = re.compile(
     r"\b(?:\d{1,4}\s*)?(?:qism(?:i|lar)?|fasl\w*|mavsum\w*|sezon\w*|season|"
     r"seriya|seriyasi|serii|seriy|episode|epizod)(?:\s*\d{1,4})?\b"
 )
+# Eski parser qoldirgan "Nomi: ..." / "Kino: ..." prefiksi
+_KEY_PREFIX = re.compile(r"^(?:film nomi|kino nomi|nomi|kino|film|serial|multfilm) ")
 _KEY_FILE_EXT = re.compile(r"\b(?:mkv|mp4|avi|mov)\b")
 _KEY_NUMBERS = re.compile(r"\b\d{1,4}\b")
 
@@ -176,6 +180,7 @@ def series_key_for(title: str | None) -> str:
     n = normalize(title or "")
     if not n:
         return ""
+    n = _KEY_PREFIX.sub("", n)
     m = _SXXEYY.search(n)
     if m and n[: m.start()].strip():
         n = n[: m.start()]
