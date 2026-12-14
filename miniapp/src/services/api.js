@@ -31,3 +31,19 @@ export function watchMovie(movieId, initData) {
     method: 'POST',
   })
 }
+
+function postJson(path, initData, body) {
+  return apiRequest(path, initData, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function rateMovie(movieId, initData, score) {
+  return postJson(`/api/movies/${movieId}/rating`, initData, { score })
+}
+
+export function commentMovie(movieId, initData, text) {
+  return postJson(`/api/movies/${movieId}/comments`, initData, { text })
+}

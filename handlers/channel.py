@@ -8,7 +8,19 @@ from utils.post_parser import parse_movie_post
 from db.movies import add_movie_with_aliases
 from db.audit import auditj
 from utils.search_cache import SEARCH_CACHE
+from service.quality import parse_quality, quality_from_size
 router = Router()
+
+
+def _post_quality(message: types.Message) -> int | None:
+    """Sifat: avval caption'dagi belgi ("720p", "4K"), bo'lmasa video o'lchami."""
+    q = parse_quality(message.caption)
+    if q:
+        return q
+    v = message.video
+    if v is not None:
+        return quality_from_size(v.width, v.height)
+    return None
 logger = logging.getLogger(__name__)
 
 _HASHTAG = re.compile(r"#\w+", re.UNICODE)
@@ -84,6 +96,7 @@ async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
         season=parsed.season,
         episode=parsed.episode,
         series_key=parsed.series_key,
+        quality=_post_quality(message),
     )
     SEARCH_CACHE.clear()
 

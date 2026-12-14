@@ -852,3 +852,143 @@
   color: #aaa0ba;
   font-size: 12px;
 }
+/* Sifat tanlash */
+.quality-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 14px;
+  font-size: 12px;
+}
+
+.quality-btn,
+.rating-btn {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(169, 127, 255, 0.3);
+  background: rgba(129, 76, 220, 0.1);
+  color: #d4c2ff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quality-btn.active,
+.rating-btn.active {
+  background: linear-gradient(110deg, #8747ed, #6331c3);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.rating-btn:disabled,
+.comment-send:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Baho va fikrlar */
+.feedback {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.feedback h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.rating-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.rating-avg {
+  color: #ffc371;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rating-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rating-scale .rating-btn {
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.rating-mine {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.comments-title {
+  margin-top: 20px !important;
+}
+
+.comment-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(169, 127, 255, 0.25);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-family: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.comment-form-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.comment-form .comment-send {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 20px;
+}
+
+.comment-form p {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
+.comment-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.comment-list li {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+}
+
+.comment-list p {
+  margin: 4px 0 0;
+  color: #b2a8c3;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

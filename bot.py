@@ -21,6 +21,7 @@ from handlers.admin import router as admin_router
 from handlers.admin_kinds import router as admin_kinds_router
 from handlers.start import router as start_router
 from handlers.access import router as access_router
+from handlers.feedback import router as feedback_router
 from handlers.search import router as search_router
 from handlers.channel import router as channel_router
 
@@ -56,6 +57,7 @@ async def main():
         dp.include_router(start_router)
         dp.include_router(access_router)
         dp.include_router(subscription_requests_router)
+        dp.include_router(feedback_router)
         dp.include_router(search_router)
         dp.include_router(channel_router)
 

@@ -37,6 +37,7 @@ function MovieCard({ movie, onClick }) {
         <h3>{movie.title}</h3>
 
         <div className="movie-meta">
+          {movie.rating_count > 0 && `⭐ ${movie.rating_avg.toFixed(1)} · `}
           {movie.release_year || 'Yili noma’lum'}
           {movie.genres?.length > 0 &&
             ` · ${movie.genres.slice(0, 2).join(', ')}`}

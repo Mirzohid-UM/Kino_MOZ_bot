@@ -30,11 +30,21 @@ class SearchHandlerTest(unittest.IsolatedAsyncioTestCase):
 
     def setUp(self):
         SEARCH_CACHE.clear()
-        self.access = patch.object(hs, "has_access", AsyncMock(return_value=True))
-        self.access.start()
+        self.patches = [
+            patch.object(hs, "has_access", AsyncMock(return_value=True)),
+            # Sifat variantlari va baho bazaga murojaat qiladi: bu yerda
+            # variant yo'q, har bir film o'z movie_id si bilan.
+            patch.object(hs, "collapse_variants", AsyncMock(side_effect=lambda items: [
+                {**i, "movie_id": i["message_id"]} for i in items])),
+            patch.object(hs, "offer_qualities", AsyncMock(return_value=False)),
+            patch.object(hs, "send_rating_prompt", AsyncMock()),
+        ]
+        for p in self.patches:
+            p.start()
 
     def tearDown(self):
-        self.access.stop()
+        for p in self.patches:
+            p.stop()
         SEARCH_CACHE.clear()
 
     async def run_search(self, found):
@@ -84,6 +94,31 @@ class SearchHandlerTest(unittest.IsolatedAsyncioTestCase):
         msg, copy = await self.run_search([item(1, "Avatar")])
         copy.assert_awaited_once()
         self.assertIn("soatdan keyin", msg.answer.call_args.args[0])
+        hs.send_rating_prompt.assert_awaited_once_with(msg.bot, 7, 1)
+
+    async def test_single_film_with_qualities_asks_first(self):
+        hs.offer_qualities.return_value = True
+        msg, copy = await self.run_search([item(1, "Avatar")])
+        copy.assert_not_called()
+        hs.send_rating_prompt.assert_not_called()
+
+    async def test_list_pick_film_then_rating(self):
+        msg, _ = await self.run_search([item(1, "Jigar"), item(2, "Jigar 2")])
+        kb = buttons(msg.answer.call_args.kwargs["reply_markup"])
+        call = SimpleNamespace(
+            data=kb[1][1], from_user=SimpleNamespace(id=7),
+            message=SimpleNamespace(bot=object(), edit_text=AsyncMock(), answer=AsyncMock()),
+            answer=AsyncMock(),
+        )
+        with patch.object(hs, "safe_copy_with_ttl", AsyncMock(return_value=True)) as copy:
+            await hs.movie_callback(call)
+        self.assertEqual(copy.await_args.kwargs["message_id"], 2)
+        hs.send_rating_prompt.assert_awaited_once_with(call.message.bot, 7, 2)
+
+        hs.offer_qualities.return_value = True
+        with patch.object(hs, "safe_copy_with_ttl", AsyncMock(return_value=True)) as copy:
+            await hs.movie_callback(call)
+        copy.assert_not_called()
 
     async def test_single_film_with_series_shows_list(self):
         msg, copy = await self.run_search([
@@ -108,6 +143,7 @@ class SearchHandlerTest(unittest.IsolatedAsyncioTestCase):
             (item(1, "Ivan va Bo'ri 6-qism", "series", None, 6), "Ivan va Bo'ri 6-qism"),
             (item(1, "Jigar", "series", None, 2), "Jigar (2-qism)"),
             (item(1, "Jigar 2", "film", None, 2), "Jigar 2"),
+            ({**item(1, "Avatar"), "qualities": [None, 480, 1080]}, "Avatar · 480p/1080p"),
         ]
         for it, text in cases:
             self.assertEqual(hs._item_text(it), text)

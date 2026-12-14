@@ -26,6 +26,7 @@ USER_COMMANDS = [
 ADMIN_COMMANDS = USER_COMMANDS + [
     BotCommand(command="admin", description="Admin panel"),
     BotCommand(command="kinds", description="Film / serial / junk ko'rib chiqish"),
+    BotCommand(command="comments", description="Tasdiq kutayotgan fikrlar"),
     BotCommand(command="subs", description="Faol obunachilar"),
     BotCommand(command="grant", description="Obuna berish: /grant ID kun"),
     BotCommand(command="extend", description="Obunani uzaytirish: /extend ID kun"),

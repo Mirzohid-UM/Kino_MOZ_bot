@@ -1,5 +1,8 @@
 
+import { useState } from 'react'
+
 import { getYouTubeEmbedUrl, isSafeHttpUrl } from '../utils/youtube'
+import MovieFeedback from './MovieFeedback'
 
 function MovieModal({
   selectedMovie,
@@ -9,7 +12,14 @@ function MovieModal({
   watchNotice,
   onClose,
   onWatch,
+  initData,
 }) {
+  // Sifat variantlari bo'lsa, standart - eng yuqori sifat (ro'yxatda birinchi).
+  const variants = selectedMovie?.variants || []
+  const [variantId, setVariantId] = useState(null)
+  const chosen =
+    variants.find((v) => v.id === variantId) || variants[0] || null
+
   return (
     <div
       className="movie-modal-backdrop"
@@ -115,9 +125,28 @@ function MovieModal({
                 </div>
               )}
 
+              {variants.length > 1 && (
+                <div className="quality-picker" role="group" aria-label="Sifat">
+                  <span className="muted">🎞 Sifat:</span>
+                  {variants.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className={
+                        chosen?.id === v.id ? 'quality-btn active' : 'quality-btn'
+                      }
+                      onClick={() => setVariantId(v.id)}
+                      aria-pressed={chosen?.id === v.id}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <button
                 className="primary-button watch-button"
-                onClick={onWatch}
+                onClick={() => onWatch(chosen?.id)}
                 disabled={watching}
               >
                 {watching
@@ -134,6 +163,12 @@ function MovieModal({
               <p className="security-note">
                 🔒 Kino Telegram shaxsiy chatiga yuboriladi.
               </p>
+
+              <MovieFeedback
+                key={selectedMovie.id}
+                movie={selectedMovie}
+                initData={initData}
+              />
             </div>
           </>
         )}

@@ -33,6 +33,21 @@ async def get_catalog_movies(
                 ON md.movie_id = m.id
                 AND md.review_status = 'approved'
             WHERE m.kind = 'film'
+              -- bitta kinoning boshqa sifatdagi postlari bitta kartochka
+              -- (sifat kino oynasida tanlanadi)
+              -- (guruhda kamida ikki xil sifat bo'lsa, eng yangi post qoladi)
+              AND NOT EXISTS (
+                  SELECT 1 FROM movies m2
+                  WHERE m2.variant_key = m.variant_key
+                    AND m2.kind = 'film'
+                    AND m2.id > m.id
+                    AND EXISTS (
+                        SELECT 1 FROM movies m3
+                        WHERE m3.variant_key = m.variant_key
+                          AND m3.kind = 'film'
+                          AND m3.quality IS DISTINCT FROM m2.quality
+                    )
+              )
             ORDER BY m.created_at DESC, m.id DESC
             LIMIT $1 OFFSET $2
             """,
@@ -59,7 +74,9 @@ async def search_catalog_movies(
 
     limit = _safe_limit(limit)
     matches = await find_top_movies(query, limit=min(limit * 3, 90))
-    matches = [m for m in matches if m.get("kind", "film") == "film"][:limit]
+    matches = [m for m in matches if m.get("kind", "film") == "film"]
+    from db.feedback import collapse_variants
+    matches = (await collapse_variants(matches))[:limit]
 
     if not matches:
         return []
@@ -150,3 +167,21 @@ async def get_movie_source(movie_id: int) -> dict | None:
         )
 
     return dict(row) if row else None
+
+
+async def get_movie_variants(movie_id: int) -> list[dict]:
+    """Kino oynasi uchun sifat variantlari: [{id, quality, label}]."""
+    from db.feedback import has_choice, variants_for_post
+    from service.quality import quality_label
+
+    src = await get_movie_source(movie_id)
+    if not src:
+        return []
+    variants = await variants_for_post(int(src["channel_id"]), int(src["message_id"]))
+    if not has_choice(variants):
+        return []
+    variants.sort(key=lambda v: -(v["quality"] or 0))
+    return [
+        {"id": int(v["id"]), "quality": v["quality"], "label": quality_label(v["quality"])}
+        for v in variants
+    ]

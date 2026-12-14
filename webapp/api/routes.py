@@ -24,7 +24,19 @@ from db.catalog import (
     search_catalog_movies,
     get_catalog_movie,
     get_movie_source,
+    get_movie_variants,
 )
+from db.feedback import (
+    CommentRejected,
+    add_comment,
+    approved_comments,
+    film_key_of,
+    my_rating,
+    rating_summary,
+    ratings_for_movies,
+    set_rating,
+)
+from pydantic import BaseModel, Field
 
 from service.subscription_request_service import (
     get_request_status,
@@ -244,6 +256,12 @@ async def catalog_movies(
             offset=offset,
         )
 
+    ratings = await ratings_for_movies([int(i["id"]) for i in items])
+    for item in items:
+        r = ratings.get(int(item["id"])) or {}
+        item["rating_avg"] = r.get("avg")
+        item["rating_count"] = r.get("count", 0)
+
     return {
         "items": items,
         "limit": limit,
@@ -375,4 +393,74 @@ async def catalog_movie_detail(
             detail="Kino topilmadi.",
         )
 
+    movie["variants"] = await get_movie_variants(movie_id)
+    fk = await film_key_of(movie_id)
+    if fk:
+        summary = (await rating_summary([fk])).get(fk) or {}
+        movie["rating_avg"] = summary.get("avg")
+        movie["rating_count"] = summary.get("count", 0)
+        movie["my_rating"] = await my_rating(int(user["id"]), fk)
+        movie["comments"] = [
+            {"id": c["id"], "name": c["user_name"] or "Obunachi",
+             "text": c["text"], "created_at": c["created_at"]}
+            for c in await approved_comments(fk, limit=30)
+        ]
+    else:
+        movie.update(rating_avg=None, rating_count=0, my_rating=None, comments=[])
+
     return movie
+
+
+class RatingIn(BaseModel):
+    score: int = Field(ge=1, le=10)
+
+
+class CommentIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@router.post("/api/movies/{movie_id}/rating")
+async def rate_movie(
+    movie_id: int,
+    body: RatingIn,
+    user: dict = Depends(get_current_user),
+):
+    user_id = int(user["id"])
+    await require_active_subscription(user_id)
+    if await is_user_banned(user_id):
+        raise HTTPException(status_code=403, detail="Sizga ruxsat yo‘q.")
+
+    res = await set_rating(user_id, movie_id, body.score)
+    if res is None:
+        raise HTTPException(status_code=404, detail="Kino topilmadi.")
+    return {"rating_avg": res["avg"], "rating_count": res["count"], "my_rating": res["mine"]}
+
+
+@router.post("/api/movies/{movie_id}/comments")
+async def comment_movie(
+    movie_id: int,
+    body: CommentIn,
+    request: Request,
+    user: dict = Depends(get_current_user),
+):
+    user_id = int(user["id"])
+    await require_active_subscription(user_id)
+    if await is_user_banned(user_id):
+        raise HTTPException(status_code=403, detail="Sizga ruxsat yo‘q.")
+
+    name = (user.get("first_name") or "").strip() or None
+    try:
+        c = await add_comment(user_id, name, movie_id, body.text)
+    except CommentRejected as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    try:
+        from handlers.feedback import notify_admins
+        await notify_admins(request.app.state.bot, c)
+    except Exception:
+        logger.exception("comment admin notify failed")
+
+    return {
+        "status": "pending",
+        "message": "✅ Rahmat! Fikringiz admin tekshirgandan keyin e’lon qilinadi.",
+    }

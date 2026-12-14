@@ -280,14 +280,14 @@ function App() {
    }
   }
 
-   async function handleWatch() {
+   async function handleWatch(variantId) {
      if (!selectedMovieId || watching || !initData) return
 
   setWatching(true)
   setWatchNotice('')
 
   try {
-    const response = await watchMovie(selectedMovieId, initData)
+    const response = await watchMovie(variantId || selectedMovieId, initData)
 
     const result = await response.json()
 
@@ -458,6 +458,7 @@ function App() {
         watchNotice={watchNotice}
         onClose={() => setSelectedMovieId(null)}
         onWatch={handleWatch}
+        initData={initData}
        />)}
     {!catalogLoading && movies.length === 0 && !catalogError && (
     <div className="empty-catalog">

@@ -12,6 +12,9 @@ from db.movies import delete_movie_by_message_id
 from db.access import has_access
 from service.search import find_top_movies
 from service.kinds import KIND_SERIES, detect_kind, number_in_title, series_key_for
+from service.quality import quality_label
+from db.feedback import collapse_variants
+from handlers.feedback import offer_qualities, send_rating_prompt
 
 router = Router()
 logger: Logger = logging.getLogger(__name__)
@@ -59,6 +62,9 @@ def _item_text(it: dict) -> str:
                 label = ""
         elif (in_title.season, in_title.episode) == (it.get("season"), it.get("episode")):
             label = ""  # "S01E05" / "1-fasl 5-qism" nomda allaqachon bor
+    qs = it.get("qualities")
+    if qs:
+        label += " · " + "/".join(quality_label(q) for q in qs if q)
     if not title:
         return _btn_text(title)
     # Uzun nom kesilganda ham qism raqami ko'rinib tursin
@@ -159,6 +165,11 @@ async def search_movie(message: types.Message):
     found = await find_top_movies(query)
     # Standart holatda faqat filmlar; seriallar "Seriallar (N)" tugmasi ortida.
     items, series = split_by_kind(found)
+    try:
+        # Bitta kinoning har xil sifatdagi postlari bitta qator bo'ladi.
+        items = await collapse_variants(items)
+    except Exception:
+        logger.exception("search: collapse_variants failed")
 
     if not items and not series:
         kb = InlineKeyboardBuilder()
@@ -181,6 +192,8 @@ async def search_movie(message: types.Message):
     # agar bitta film bo‘lsa (serial yo'q) darrov yuboramiz
     if len(items) == 1 and not series:
         it = items[0]
+        if await offer_qualities(message, it):
+            return
         try:
             ok = await safe_copy_with_ttl(
                 bot=message.bot,
@@ -201,6 +214,8 @@ async def search_movie(message: types.Message):
             await message.answer(
                 f"⏳ Bu kino {TTL_HOURS} soatdan keyin o‘chiriladi"
             )
+            if it.get("movie_id"):
+                await send_rating_prompt(message.bot, message.from_user.id, it["movie_id"])
         else:
             # o‘chgan bo‘lsa DBdan ham o‘chiramiz
             try:
@@ -340,6 +355,10 @@ async def movie_callback(call: types.CallbackQuery):
     item = data["items"][index]
     msg_id = int(item["message_id"])
 
+    if await offer_qualities(call.message, item):
+        await call.answer()
+        return
+
     try:
         ok = await safe_copy_with_ttl(
             bot=call.message.bot,
@@ -358,6 +377,8 @@ async def movie_callback(call: types.CallbackQuery):
 
     if ok:
         await call.answer()
+        if item.get("movie_id"):
+            await send_rating_prompt(call.message.bot, call.from_user.id, item["movie_id"])
         return
 
     # o‘chgan bo‘lsa DBdan ham o‘chiramiz

@@ -112,6 +112,7 @@ async def add_movie_with_aliases(
     season: int | None = None,
     episode: int | None = None,
     series_key: str | None = None,
+    quality: int | None = None,
 ) -> None:
     """Kinoni saqlaydi. replace_aliases=True bo'lsa (post tahrirlanganda)
     shu postning eski aliaslari o'chirilib, yangilari yoziladi.
@@ -133,6 +134,11 @@ async def add_movie_with_aliases(
 
     if not norm_title:
         return
+
+    from service.quality import parse_quality, variant_key
+
+    vkey = variant_key(raw_title)
+    quality = quality or parse_quality(raw_title)
 
     now = int(time.time())
 
@@ -183,11 +189,15 @@ async def add_movie_with_aliases(
                 INSERT INTO movies (
                     channel_id, message_id, title,
                     title_raw, title_norm, created_at,
-                    kind, kind_source, season, episode, series_key
+                    kind, kind_source, season, episode, series_key,
+                    quality, variant_key
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, 'auto', $8, $9, $10)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, 'auto', $8, $9, $10,
+                        $11, $12)
                 ON CONFLICT (channel_id, message_id) DO UPDATE SET
                     title = EXCLUDED.title,
+                    quality = COALESCE(EXCLUDED.quality, movies.quality),
+                    variant_key = EXCLUDED.variant_key,
                     title_raw = EXCLUDED.title_raw,
                     title_norm = EXCLUDED.title_norm,
                     series_key = EXCLUDED.series_key,
@@ -208,6 +218,8 @@ async def add_movie_with_aliases(
                 season,
                 episode,
                 series_key,
+                quality,
+                vkey,
             )
 
             if replace_aliases:

@@ -242,6 +242,118 @@ async def migrate_movie_kind(conn) -> None:
     )
 
 
+async def migrate_quality_and_feedback(conn) -> None:
+    """
+    Sifat variantlari, baholar va fikrlar.
+
+    - movies.quality: 480/720/1080... (caption yoki video o'lchamidan);
+    - movies.variant_key: sifat belgilarisiz nom; bitta kinoning har xil
+      sifatdagi postlari bir xil kalit oladi. Bo'sh qatorlar shu yerda
+      to'ldiriladi (birinchi marta ~2000 qator, keyin hech narsa).
+    - movie_ratings: foydalanuvchi kinoga 1-10 baho beradi; kalit
+      film_key (variant_key), har bir foydalanuvchidan bitta baho;
+    - movie_comments: fikrlar, admin tasdiqlagandan keyin ko'rinadi.
+    """
+    from service.quality import parse_quality, variant_key
+
+    await conn.execute(
+        """
+        ALTER TABLE movies
+        ADD COLUMN IF NOT EXISTS quality SMALLINT,
+        ADD COLUMN IF NOT EXISTS variant_key TEXT
+        """
+    )
+    if not await _constraint_exists(conn, "movies", "movies_quality_check"):
+        await conn.execute(
+            """
+            ALTER TABLE movies ADD CONSTRAINT movies_quality_check
+            CHECK (quality IS NULL OR quality BETWEEN 100 AND 4320)
+            """
+        )
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_movies_variant_key
+        ON movies(variant_key)
+        WHERE variant_key IS NOT NULL
+        """
+    )
+
+    rows = await conn.fetch(
+        """
+        SELECT id, COALESCE(title_raw, title) AS t, quality
+        FROM movies
+        WHERE variant_key IS NULL
+        """
+    )
+    fill = []
+    for r in rows:
+        key = variant_key(r["t"])
+        if key:
+            fill.append((r["id"], key, r["quality"] or parse_quality(r["t"])))
+    if fill:
+        await conn.executemany(
+            """
+            UPDATE movies SET variant_key = $2, quality = COALESCE(quality, $3)
+            WHERE id = $1 AND variant_key IS NULL
+            """,
+            fill,
+        )
+
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS movie_ratings (
+            user_id BIGINT NOT NULL,
+            film_key TEXT NOT NULL,
+            movie_id BIGINT NOT NULL,
+            score SMALLINT NOT NULL CHECK (score BETWEEN 1 AND 10),
+            created_at BIGINT NOT NULL,
+            updated_at BIGINT NOT NULL,
+            PRIMARY KEY (user_id, film_key)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_movie_ratings_film ON movie_ratings(film_key)"
+    )
+
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS movie_comments (
+            id BIGSERIAL PRIMARY KEY,
+            film_key TEXT NOT NULL,
+            movie_id BIGINT NOT NULL,
+            user_id BIGINT NOT NULL,
+            user_name TEXT,
+            text TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 1000),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'approved', 'rejected')),
+            created_at BIGINT NOT NULL,
+            reviewed_by BIGINT,
+            reviewed_at BIGINT
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_movie_comments_film
+        ON movie_comments(film_key, status, created_at DESC)
+        """
+    )
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_movie_comments_pending
+        ON movie_comments(created_at)
+        WHERE status = 'pending'
+        """
+    )
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_movie_comments_user
+        ON movie_comments(user_id, created_at DESC)
+        """
+    )
+
+
 async def migrate_aliases_table(conn) -> None:
     await conn.execute(
         """
@@ -692,6 +804,7 @@ async def init_db(pool=None) -> None:
             )
             await migrate_movies_table(conn)
             await migrate_movie_kind(conn)
+            await migrate_quality_and_feedback(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_aliases_table(conn)
             await migrate_users_table(conn)
