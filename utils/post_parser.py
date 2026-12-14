@@ -147,6 +147,14 @@ _TARJIMA_META = re.compile(r"\b(tv\s*tarjima|tarjima)\b.*$", re.I)
 # "Kino:" kabi prefiks ba'zan qolib ketadi — title ichidan ham tozalaymiz
 _INNER_PREFIX = re.compile(r"^\s*(kino|film)\s*:\s*", re.I)
 
+# Metalar olib tashlangandan keyin qoladigan bo'sh "()" / "[]" / "{}"
+_EMPTY_BRACKETS = re.compile(r"[\(\[\{][\s\-–—.,:;|/]*[\)\]\}]")
+# Oxirida yopilmay qolgan qavs: "Don 2 (" (ichi "TV TARJIMA)" bilan kesilgan)
+_DANGLING_OPEN = re.compile(r"\s*[\(\[\{][^\)\]\}]*$")
+
+# Bitta satrdagi muqobil nomlar ajratkichi: "Qasoskorlar | Avengers"
+_ALT_SEP = re.compile(r"\s*\|\s*")
+
 
 def _clean_title_candidate(s: str) -> str:
     s = _norm_spaces(s)
@@ -167,6 +175,13 @@ def _clean_title_candidate(s: str) -> str:
 
     s = _TARJIMA_META.sub("", s)
     s = _LANG_META.sub("", s)
+
+    # metalar kesilgach qolgan bo'sh qavslar: "Don 2 [] (" -> "Don 2"
+    prev = None
+    while prev != s:
+        prev = s
+        s = _EMPTY_BRACKETS.sub(" ", s)
+        s = _DANGLING_OPEN.sub("", s)
 
     # ortiqcha qavs/bo‘shliq
     s = _norm_spaces(s)
@@ -262,33 +277,35 @@ def _build_aliases(title: str) -> List[str]:
     if not title:
         return []
 
-    aliases = set()
+    # Tartib saqlanadi (set emas): natija har ishga tushirishda bir xil,
+    # dublikatda esa asl yozilishi Title case variantidan ustun turadi.
+    aliases: dict = {}
 
     t = _norm_spaces(title)
-    aliases.add(t)
+    aliases[t] = None
 
     # "/" -> ikkala tomonni alias qilamiz
     if "/" in t:
         for p in [x.strip() for x in t.split("/") if x.strip()]:
-            aliases.add(p)
+            aliases[p] = None
 
     # ":" -> o'ng tomoni alias
     if ":" in t:
         left, right = t.split(":", 1)
         right = right.strip()
         if right:
-            aliases.add(right)
+            aliases[right] = None
 
     # qo'shimcha normalizatsiya: 1+1 -> 1 plus 1
-    aliases.add(_norm_spaces(t.replace("+", " plus ")))
+    aliases[_norm_spaces(t.replace("+", " plus "))] = None
 
     # «…» va "…" bo'lgan holatlar
-    aliases.add(_strip_quotes(t))
+    aliases[_strip_quotes(t)] = None
 
     # Title case varianti (display uchun foydali bo‘lishi mumkin)
     # (normalize qidiruvda hal bo‘ladi, lekin ko‘rsatishda chiroyli)
     if len(t) <= 80:
-        aliases.add(t.title())
+        aliases[t.title()] = None
 
     # uniq + tozalash
     out = []
@@ -337,7 +354,22 @@ def parse_movie_post(text: str) -> ParsedPost:
         elif k in ("janr", "janri"):
             janri = _normalize_genres(val)
 
-    aliases = _build_aliases(title)
+    # "Qasoskorlar | Avengers": birinchi yaroqli qism - nom, qolganlari alias
+    # (handlers/channel.extract_title_and_aliases dagi "|" qoidasi bilan bir xil).
+    if "|" in title:
+        parts = [_clean_title_candidate(p) for p in _ALT_SEP.split(title)]
+        parts = [p for p in parts if not _looks_like_bad_title(p)]
+        title = parts[0] if parts else ""
+    else:
+        parts = [title] if title else []
+
+    aliases = []
+    seen = set()
+    for part in parts:
+        for a in _build_aliases(part):
+            if a.lower() not in seen:
+                seen.add(a.lower())
+                aliases.append(a)
 
     # clean_text: faqat title + tili + janri
     out = []
