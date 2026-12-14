@@ -18,6 +18,7 @@ from handlers.subscription_requests import router as subscription_requests_route
 from handlers import admin_broadcast
 from handlers.admin_subs import router as admin_subs_router
 from handlers.admin import router as admin_router
+from handlers.admin_kinds import router as admin_kinds_router
 from handlers.start import router as start_router
 from handlers.access import router as access_router
 from handlers.search import router as search_router
@@ -51,6 +52,7 @@ async def main():
         dp.include_router(admin_broadcast.router)
         dp.include_router(admin_subs_router)
         dp.include_router(admin_router)
+        dp.include_router(admin_kinds_router)
         dp.include_router(start_router)
         dp.include_router(access_router)
         dp.include_router(subscription_requests_router)
