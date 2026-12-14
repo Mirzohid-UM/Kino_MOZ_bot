@@ -25,6 +25,7 @@ from db.catalog import (
     get_catalog_movie,
     get_movie_source,
     get_movie_variants,
+    get_catalog_facets,
 )
 from db.feedback import (
     CommentRejected,
@@ -239,6 +240,8 @@ async def catalog_movies(
     q: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=24, ge=1, le=50),
     offset: int = Query(default=0, ge=0, le=100000),
+    genre: str | None = Query(default=None, max_length=40),
+    decade: int | None = Query(default=None, ge=1880, le=2200),
     user: dict = Depends(get_current_user),
 ):
     user_id = int(user["id"])
@@ -249,11 +252,15 @@ async def catalog_movies(
         items = await search_catalog_movies(
             query=q.strip(),
             limit=limit,
+            genre=genre,
+            decade=decade,
         )
     else:
         items = await get_catalog_movies(
             limit=limit,
             offset=offset,
+            genre=genre,
+            decade=decade,
         )
 
     ratings = await ratings_for_movies([int(i["id"]) for i in items])
@@ -267,6 +274,12 @@ async def catalog_movies(
         "limit": limit,
         "offset": offset,
     }
+@router.get("/api/catalog/facets")
+async def catalog_facets(user: dict = Depends(get_current_user)):
+    await require_active_subscription(int(user["id"]))
+    return await get_catalog_facets()
+
+
 @router.post("/api/movies/{movie_id}/watch")
 async def watch_movie(
     movie_id: int,

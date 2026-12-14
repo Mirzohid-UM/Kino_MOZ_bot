@@ -47,3 +47,7 @@ export function rateMovie(movieId, initData, score) {
 export function commentMovie(movieId, initData, text) {
   return postJson(`/api/movies/${movieId}/comments`, initData, { text })
 }
+
+export function getFacets(initData) {
+  return apiRequest('/api/catalog/facets', initData)
+}

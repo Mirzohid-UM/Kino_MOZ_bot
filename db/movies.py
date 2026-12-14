@@ -113,6 +113,9 @@ async def add_movie_with_aliases(
     episode: int | None = None,
     series_key: str | None = None,
     quality: int | None = None,
+    file_size: int | None = None,
+    file_unique_id: str | None = None,
+    duration: int | None = None,
 ) -> None:
     """Kinoni saqlaydi. replace_aliases=True bo'lsa (post tahrirlanganda)
     shu postning eski aliaslari o'chirilib, yangilari yoziladi.
@@ -190,12 +193,16 @@ async def add_movie_with_aliases(
                     channel_id, message_id, title,
                     title_raw, title_norm, created_at,
                     kind, kind_source, season, episode, series_key,
-                    quality, variant_key
+                    quality, variant_key, file_size, file_unique_id, duration
                 )
                 VALUES ($1, $2, $3, $4, $5, $6, $7, 'auto', $8, $9, $10,
-                        $11, $12)
+                        $11, $12, $13, $14, $15)
                 ON CONFLICT (channel_id, message_id) DO UPDATE SET
                     title = EXCLUDED.title,
+                    file_size = COALESCE(EXCLUDED.file_size, movies.file_size),
+                    file_unique_id = COALESCE(EXCLUDED.file_unique_id,
+                                              movies.file_unique_id),
+                    duration = COALESCE(EXCLUDED.duration, movies.duration),
                     quality = COALESCE(EXCLUDED.quality, movies.quality),
                     variant_key = EXCLUDED.variant_key,
                     title_raw = EXCLUDED.title_raw,
@@ -220,6 +227,9 @@ async def add_movie_with_aliases(
                 series_key,
                 quality,
                 vkey,
+                file_size,
+                file_unique_id,
+                duration,
             )
 
             if replace_aliases:

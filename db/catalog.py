@@ -7,11 +7,33 @@ def _safe_limit(limit: int) -> int:
     return max(1, min(int(limit), 50))
 
 
+# Janr / yil filtri: faqat tasdiqlangan (approved) metadata bo'yicha.
+# $G - janr (NULL = hammasi), $Y - o'n yillik boshi, masalan 2010 (NULL = hammasi).
+def _filter_sql(g: str, y: str) -> str:
+    return f"""
+              AND ({g}::text IS NULL OR md.genres @> ARRAY[{g}::text])
+              AND ({y}::int IS NULL
+                   OR md.release_year BETWEEN {y}::int AND {y}::int + 9)
+    """
+
+
+def _decade(year: int | None) -> int | None:
+    if year is None:
+        return None
+    return (int(year) // 10) * 10
+
+
 async def get_catalog_movies(
     limit: int = 24,
     offset: int = 0,
+    genre: str | None = None,
+    decade: int | None = None,
 ) -> list[dict]:
-    """Mini App uchun kinolar katalogini qaytaradi (faqat filmlar)."""
+    """Mini App uchun kinolar katalogini qaytaradi (faqat filmlar).
+
+    genre / decade berilsa, faqat shu janr / o'n yillikdagi kinolar
+    (TMDB ma'lumoti tasdiqlanganlari).
+    """
 
     limit = _safe_limit(limit)
     offset = max(0, min(int(offset), 100000))
@@ -20,7 +42,7 @@ async def get_catalog_movies(
 
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            """
+            f"""
             SELECT
                 m.id,
                 COALESCE(m.title_raw, m.title) AS title,
@@ -33,6 +55,7 @@ async def get_catalog_movies(
                 ON md.movie_id = m.id
                 AND md.review_status = 'approved'
             WHERE m.kind = 'film'
+              {_filter_sql("$3", "$4")}
               -- bitta kinoning boshqa sifatdagi postlari bitta kartochka
               -- (sifat kino oynasida tanlanadi)
               -- (guruhda kamida ikki xil sifat bo'lsa, eng yangi post qoladi)
@@ -45,7 +68,11 @@ async def get_catalog_movies(
                         SELECT 1 FROM movies m3
                         WHERE m3.variant_key = m.variant_key
                           AND m3.kind = 'film'
-                          AND m3.quality IS DISTINCT FROM m2.quality
+                          AND (m3.quality IS DISTINCT FROM m2.quality
+                               OR (m3.file_size IS NOT NULL
+                                   AND m2.file_size IS NOT NULL
+                                   AND m3.file_unique_id IS DISTINCT FROM
+                                       m2.file_unique_id))
                     )
               )
             ORDER BY m.created_at DESC, m.id DESC
@@ -53,6 +80,8 @@ async def get_catalog_movies(
             """,
             limit,
             offset,
+            genre or None,
+            _decade(decade),
         )
 
     return [dict(row) for row in rows]
@@ -61,6 +90,8 @@ async def get_catalog_movies(
 async def search_catalog_movies(
     query: str,
     limit: int = 24,
+    genre: str | None = None,
+    decade: int | None = None,
 ) -> list[dict]:
     """Bot bilan bir xil qidiruv orqali Mini App kinolarini topadi.
 
@@ -76,7 +107,9 @@ async def search_catalog_movies(
     matches = await find_top_movies(query, limit=min(limit * 3, 90))
     matches = [m for m in matches if m.get("kind", "film") == "film"]
     from db.feedback import collapse_variants
-    matches = (await collapse_variants(matches))[:limit]
+    matches = await collapse_variants(matches)
+    if not (genre or decade):
+        matches = matches[:limit]
 
     if not matches:
         return []
@@ -88,7 +121,7 @@ async def search_catalog_movies(
 
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            """
+            f"""
             SELECT
                 m.id,
                 COALESCE(m.title_raw, m.title) AS title,
@@ -111,13 +144,17 @@ async def search_catalog_movies(
             LEFT JOIN movie_metadata md
                 ON md.movie_id = m.id
                 AND md.review_status = 'approved'
+            WHERE TRUE
+              {_filter_sql("$3", "$4")}
             ORDER BY requested.position
             """,
             channel_ids,
             message_ids,
+            genre or None,
+            _decade(decade),
         )
 
-    return [dict(row) for row in rows]
+    return [dict(row) for row in rows][:limit]
 
 
 async def get_catalog_movie(movie_id: int) -> dict | None:
@@ -172,7 +209,7 @@ async def get_movie_source(movie_id: int) -> dict | None:
 async def get_movie_variants(movie_id: int) -> list[dict]:
     """Kino oynasi uchun sifat variantlari: [{id, quality, label}]."""
     from db.feedback import has_choice, variants_for_post
-    from service.quality import quality_label
+    from service.quality import variant_label
 
     src = await get_movie_source(movie_id)
     if not src:
@@ -180,8 +217,41 @@ async def get_movie_variants(movie_id: int) -> list[dict]:
     variants = await variants_for_post(int(src["channel_id"]), int(src["message_id"]))
     if not has_choice(variants):
         return []
-    variants.sort(key=lambda v: -(v["quality"] or 0))
     return [
-        {"id": int(v["id"]), "quality": v["quality"], "label": quality_label(v["quality"])}
+        {"id": int(v["id"]), "quality": v["quality"], "file_size": v["file_size"],
+         "label": variant_label(v["quality"], v["file_size"])}
         for v in variants
     ]
+
+
+async def get_catalog_facets() -> dict:
+    """Filtr tugmalari: janrlar va o'n yilliklar (kinolar soni bilan)."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        genres = await conn.fetch(
+            """
+            SELECT g AS name, COUNT(*) AS n
+            FROM movies m
+            JOIN movie_metadata md
+              ON md.movie_id = m.id AND md.review_status = 'approved'
+            CROSS JOIN LATERAL unnest(md.genres) AS g
+            WHERE m.kind = 'film'
+            GROUP BY g
+            ORDER BY n DESC, g
+            """
+        )
+        decades = await conn.fetch(
+            """
+            SELECT (md.release_year / 10) * 10 AS decade, COUNT(*) AS n
+            FROM movies m
+            JOIN movie_metadata md
+              ON md.movie_id = m.id AND md.review_status = 'approved'
+            WHERE m.kind = 'film' AND md.release_year IS NOT NULL
+            GROUP BY 1
+            ORDER BY 1 DESC
+            """
+        )
+    return {
+        "genres": [{"name": r["name"], "count": int(r["n"])} for r in genres],
+        "decades": [{"decade": int(r["decade"]), "count": int(r["n"])} for r in decades],
+    }

@@ -36,7 +36,7 @@ from db.feedback import (
 )
 from db.movies import delete_movie_by_message_id
 from db.users import is_user_banned
-from service.quality import quality_label
+from service.quality import variant_label
 from utils.copy import safe_copy_with_ttl
 
 router = Router()
@@ -76,9 +76,10 @@ async def offer_qualities(message: types.Message, item: dict) -> bool:
         return False
 
     kb = InlineKeyboardBuilder()
-    for v in sorted(variants, key=lambda v: -(v["quality"] or 0)):
-        kb.button(text=f"🎞 {quality_label(v['quality'])}", callback_data=f"q:{v['id']}")
-    kb.adjust(3)
+    for v in variants:
+        kb.button(text=f"🎞 {variant_label(v['quality'], v['file_size'])}",
+                  callback_data=f"q:{v['id']}")
+    kb.adjust(2)
     title = (item.get("title") or variants[0]["title"] or "").strip()
     await message.answer(
         f"🎬 <b>{_esc(title)}</b>\n\nQaysi sifatda ko‘rasiz?",

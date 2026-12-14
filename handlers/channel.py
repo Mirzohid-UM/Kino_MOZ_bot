@@ -12,6 +12,18 @@ from service.quality import parse_quality, quality_from_size
 router = Router()
 
 
+def _file_info(message: types.Message) -> dict:
+    """Postdagi fayl: hajmi, Telegram'dagi doimiy ID si va davomiyligi."""
+    f = message.video or message.document
+    if f is None:
+        return {}
+    return {
+        "file_size": getattr(f, "file_size", None),
+        "file_unique_id": getattr(f, "file_unique_id", None),
+        "duration": getattr(f, "duration", None),
+    }
+
+
 def _post_quality(message: types.Message) -> int | None:
     """Sifat: avval caption'dagi belgi ("720p", "4K"), bo'lmasa video o'lchami."""
     q = parse_quality(message.caption)
@@ -97,6 +109,7 @@ async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
         episode=parsed.episode,
         series_key=parsed.series_key,
         quality=_post_quality(message),
+        **_file_info(message),
     )
     SEARCH_CACHE.clear()
 

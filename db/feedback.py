@@ -21,45 +21,78 @@ _FILM_KEY = "COALESCE(m.variant_key, 'id:' || m.id)"
 
 # ---------------------------------------------------------------- variants
 
-async def variants_for_post(channel_id: int, message_id: int) -> list[dict]:
-    """Shu postning sifat variantlari (o'zi ham ichida), sifat bo'yicha.
+def _variant_id(r) -> str:
+    """Bir xil faylni bir marta sanash: Telegram file_unique_id, bo'lmasa
+    (sifat, hajm). Ikkalasi ham noma'lum postlar bitta deb olinadi."""
+    if r["file_unique_id"]:
+        return "f:" + r["file_unique_id"]
+    return f"q:{r['quality'] or 0}:{r['file_size'] or 0}"
 
-    Faqat film: seriallar va junk'da variant tanlanmaydi. Bir xil sifatdagi
-    bir nechta post bo'lsa, eng yangisi olinadi.
+
+def dedupe_variants(rows) -> list[dict]:
+    """Eng yangisidan boshlab har bir faylni bir marta; katta sifat birinchi."""
+    seen, out = set(), []
+    for r in sorted(rows, key=lambda r: (r["created_at"] or 0, r["id"]), reverse=True):
+        k = _variant_id(r)
+        if k not in seen:
+            seen.add(k)
+            out.append(dict(r))
+    out.sort(key=lambda r: (r["quality"] or 0, r["file_size"] or 0), reverse=True)
+    return out[:8]
+
+
+_VARIANT_COLS = """m.id, m.channel_id, m.message_id, m.quality, m.file_size,
+                   m.file_unique_id, m.created_at,
+                   COALESCE(m.title_raw, m.title) AS title"""
+
+
+async def variants_for_post(channel_id: int, message_id: int) -> list[dict]:
+    """Shu postning variantlari (o'zi ham ichida): katta sifat/hajm birinchi.
+
+    Faqat film: seriallar va junk'da variant tanlanmaydi.
     """
     pool = get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             f"""
             WITH me AS (
-                SELECT m.id, m.kind, {_FILM_KEY} AS fk
+                SELECT m.kind, {_FILM_KEY} AS fk
                 FROM movies m
                 WHERE m.channel_id = $1 AND m.message_id = $2
             )
-            SELECT DISTINCT ON (COALESCE(m.quality, 0))
-                   m.id, m.channel_id, m.message_id, m.quality,
-                   COALESCE(m.title_raw, m.title) AS title
+            SELECT {_VARIANT_COLS}
             FROM movies m, me
             WHERE me.kind = 'film' AND m.kind = 'film'
               AND {_FILM_KEY} = me.fk
-            ORDER BY COALESCE(m.quality, 0), m.created_at DESC, m.id DESC
             """,
             int(channel_id), int(message_id),
         )
-    return [dict(r) for r in rows]
+    return dedupe_variants(rows)
 
 
 def has_choice(variants: list[dict]) -> bool:
-    """Sifat tugmalari kerakmi: kamida ikki xil sifat va biri aniq."""
-    return len(variants) >= 2 and any(v.get("quality") for v in variants)
+    """Tanlash tugmalari kerakmi: kamida ikki xil fayl va sifat/hajm ma'lum."""
+    return len(variants) >= 2 and any(
+        v.get("quality") or v.get("file_size") for v in variants
+    )
+
+
+def short_labels(variants: list[dict]) -> list[str]:
+    """Ro'yxat uchun qisqa yorliqlar: sifat, bo'lmasa hajm."""
+    from service.quality import quality_label, size_label
+
+    return [
+        quality_label(v["quality"]) if v.get("quality") else (size_label(v.get("file_size")) or "?")
+        for v in variants
+    ]
 
 
 async def collapse_variants(items: list[dict]) -> list[dict]:
-    """Qidiruv natijasida bitta kinoning sifat variantlarini bitta qatorga yig'adi.
+    """Qidiruv natijasida bitta kinoning variantlarini bitta qatorga yig'adi.
 
-    Faqat sifati har xil postlar yig'iladi (tanlanganda tugmalar chiqadi);
-    qolganlari avvalgidek. Tartib saqlanadi, birinchi uchragan qoladi.
-    Har bir qatorga movie_id, film_key va (bo'lsa) qualities qo'shiladi.
+    Faqat tanlash tugmalari chiqadigan guruhlar yig'iladi; qolganlari
+    avvalgidek. Tartib saqlanadi, birinchi uchragan qoladi. Har bir qatorga
+    movie_id, film_key va (bo'lsa) qualities (yorliqlar) qo'shiladi.
     """
     if not items:
         return items
@@ -67,8 +100,7 @@ async def collapse_variants(items: list[dict]) -> list[dict]:
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             f"""
-            SELECT m.id, m.channel_id, m.message_id, m.quality, m.kind,
-                   {_FILM_KEY} AS fk
+            SELECT m.id, m.channel_id, m.message_id, m.kind, {_FILM_KEY} AS fk
             FROM UNNEST($1::BIGINT[], $2::BIGINT[]) AS r(channel_id, message_id)
             JOIN movies m
               ON m.channel_id = r.channel_id AND m.message_id = r.message_id
@@ -78,19 +110,17 @@ async def collapse_variants(items: list[dict]) -> list[dict]:
         )
         info = {(r["channel_id"], r["message_id"]): dict(r) for r in rows}
         keys = sorted({r["fk"] for r in rows if r["kind"] == "film"})
-        quals = {}
+        groups: dict[str, list] = {}
         if keys:
             for r in await conn.fetch(
                 f"""
-                SELECT {_FILM_KEY} AS fk,
-                       array_agg(DISTINCT COALESCE(m.quality, 0)) AS qs
+                SELECT {_FILM_KEY} AS fk, {_VARIANT_COLS}
                 FROM movies m
                 WHERE m.kind = 'film' AND {_FILM_KEY} = ANY($1::text[])
-                GROUP BY 1
                 """,
                 keys,
             ):
-                quals[r["fk"]] = sorted(q for q in r["qs"])
+                groups.setdefault(r["fk"], []).append(r)
 
     out, seen = [], set()
     for it in items:
@@ -99,12 +129,12 @@ async def collapse_variants(items: list[dict]) -> list[dict]:
             out.append(it)
             continue
         it = {**it, "movie_id": r["id"], "film_key": r["fk"]}
-        qs = quals.get(r["fk"], [])
-        if r["kind"] == "film" and len(qs) >= 2 and any(qs):
+        variants = dedupe_variants(groups.get(r["fk"], [])) if r["kind"] == "film" else []
+        if has_choice(variants):
             if r["fk"] in seen:
                 continue
             seen.add(r["fk"])
-            it["qualities"] = [q or None for q in qs]
+            it["qualities"] = short_labels(variants)
         out.append(it)
     return out
 

@@ -12,7 +12,6 @@ from db.movies import delete_movie_by_message_id
 from db.access import has_access
 from service.search import find_top_movies
 from service.kinds import KIND_SERIES, detect_kind, number_in_title, series_key_for
-from service.quality import quality_label
 from db.feedback import collapse_variants
 from handlers.feedback import offer_qualities, send_rating_prompt
 
@@ -64,7 +63,7 @@ def _item_text(it: dict) -> str:
             label = ""  # "S01E05" / "1-fasl 5-qism" nomda allaqachon bor
     qs = it.get("qualities")
     if qs:
-        label += " · " + "/".join(quality_label(q) for q in qs if q)
+        label += " · " + "/".join(qs)
     if not title:
         return _btn_text(title)
     # Uzun nom kesilganda ham qism raqami ko'rinib tursin

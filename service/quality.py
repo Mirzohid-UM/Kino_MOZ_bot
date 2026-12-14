@@ -77,3 +77,21 @@ def quality_label(q: int | None) -> str:
     if not q:
         return "Oddiy"
     return "4K" if q >= 2160 else f"{int(q)}p"
+
+
+def size_label(size: int | None) -> str:
+    """Fayl hajmi: 734003200 -> "700 MB", 1503238553 -> "1.4 GB"."""
+    if not size:
+        return ""
+    mb = size / (1024 * 1024)
+    if mb >= 1000:
+        return f"{mb / 1024:.1f} GB"
+    return f"{max(1, round(mb))} MB"
+
+
+def variant_label(quality: int | None, size: int | None) -> str:
+    """Sifat tugmasi matni: "720p · 1.4 GB", "700 MB" yoki "Oddiy"."""
+    parts = [quality_label(quality)] if quality else []
+    if size:
+        parts.append(size_label(size))
+    return " · ".join(parts) or "Oddiy"

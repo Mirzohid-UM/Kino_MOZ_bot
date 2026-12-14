@@ -143,7 +143,7 @@ class SearchHandlerTest(unittest.IsolatedAsyncioTestCase):
             (item(1, "Ivan va Bo'ri 6-qism", "series", None, 6), "Ivan va Bo'ri 6-qism"),
             (item(1, "Jigar", "series", None, 2), "Jigar (2-qism)"),
             (item(1, "Jigar 2", "film", None, 2), "Jigar 2"),
-            ({**item(1, "Avatar"), "qualities": [None, 480, 1080]}, "Avatar · 480p/1080p"),
+            ({**item(1, "Avatar"), "qualities": ["1080p", "480p"]}, "Avatar · 1080p/480p"),
         ]
         for it, text in cases:
             self.assertEqual(hs._item_text(it), text)

@@ -247,6 +247,8 @@ async def migrate_quality_and_feedback(conn) -> None:
     Sifat variantlari, baholar va fikrlar.
 
     - movies.quality: 480/720/1080... (caption yoki video o'lchamidan);
+    - movies.file_size / file_unique_id / duration: postdagi fayl (bir xil
+      fayl qayta joylanganini va hajm bo'yicha variantni bilish uchun);
     - movies.variant_key: sifat belgilarisiz nom; bitta kinoning har xil
       sifatdagi postlari bir xil kalit oladi. Bo'sh qatorlar shu yerda
       to'ldiriladi (birinchi marta ~2000 qator, keyin hech narsa).
@@ -260,7 +262,10 @@ async def migrate_quality_and_feedback(conn) -> None:
         """
         ALTER TABLE movies
         ADD COLUMN IF NOT EXISTS quality SMALLINT,
-        ADD COLUMN IF NOT EXISTS variant_key TEXT
+        ADD COLUMN IF NOT EXISTS variant_key TEXT,
+        ADD COLUMN IF NOT EXISTS file_size BIGINT,
+        ADD COLUMN IF NOT EXISTS file_unique_id TEXT,
+        ADD COLUMN IF NOT EXISTS duration INTEGER
         """
     )
     if not await _constraint_exists(conn, "movies", "movies_quality_check"):

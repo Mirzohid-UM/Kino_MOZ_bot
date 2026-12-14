@@ -72,7 +72,7 @@ class FeedbackPgTest(PgTestCase):
         ep = await self._post(6, "Avatar 720p", kind="series")
 
         v = await variants_for_post(-100, 1)
-        self.assertEqual([(x["id"], x["quality"]) for x in v], [(a480, 480), (a1080b, 1080)])
+        self.assertEqual([(x["id"], x["quality"]) for x in v], [(a1080b, 1080), (a480, 480)])
         self.assertTrue(has_choice(v))
         self.assertFalse(has_choice(await variants_for_post(-100, 4)))
         self.assertEqual(await variants_for_post(-100, 6), [])          # serial
@@ -83,7 +83,7 @@ class FeedbackPgTest(PgTestCase):
                                  (6, "Avatar 720p", "series")]]
         out = await collapse_variants(items)
         self.assertEqual([i["message_id"] for i in out], [2, 4, 5, 6])
-        self.assertEqual(out[0]["qualities"], [480, 1080])
+        self.assertEqual(out[0]["qualities"], ["1080p", "480p"])
         self.assertNotIn("qualities", out[1])
         self.assertEqual(out[0]["movie_id"], a1080)
 
@@ -180,7 +180,7 @@ class ApiFeedbackTest(PgTestCase):
             self.assertEqual([v["label"] for v in d["variants"]], ["1080p", "480p"])
             self.assertEqual((d["rating_avg"], d["my_rating"], d["comments"]), (9.0, 9, []))
 
-            r = await routes.catalog_movies(q=None, limit=24, offset=0, user=user)
+            r = await routes.catalog_movies(q=None, limit=24, offset=0, genre=None, decade=None, user=user)
             self.assertEqual(len(r["items"]), 1)                 # variantlar bitta
             self.assertEqual(r["items"][0]["rating_count"], 1)
 

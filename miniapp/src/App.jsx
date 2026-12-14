@@ -8,9 +8,11 @@ import {
   requestSubscription,
   getMovie,
   watchMovie,
+  getFacets,
 } from './services/api'
 import Brand from './components/Brand'
 import MovieModal from './components/MovieModal'
+import CatalogFilters from './components/CatalogFilters'
 import Footer from './components/Footer'
 import SubscriptionGate from './components/SubscriptionGate'
 import MovieCard from './components/MovieCard'
@@ -35,6 +37,9 @@ function App() {
   const [catalogError, setCatalogError] = useState('')
   const [hasMore, setHasMore] = useState(true)
   const [catalogRetry, setCatalogRetry] = useState(0)
+  const [genre, setGenre] = useState('')
+  const [decade, setDecade] = useState(null)
+  const [facets, setFacets] = useState({ genres: [], decades: [] })
   const [selectedMovieId, setSelectedMovieId] = useState(null)
   const [selectedMovie, setSelectedMovie] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -141,6 +146,8 @@ function App() {
       if (catalogQuery) {
         params.set('q', catalogQuery)
       }
+      if (genre) params.set('genre', genre)
+      if (decade) params.set('decade', String(decade))
 
       const response = await getMovies(
           initData,
@@ -202,7 +209,22 @@ function App() {
     window.clearTimeout(timer)
     controller.abort()
   }
-}, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry])
+}, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry, genre, decade])
+
+  // Janr va yil tugmalari (bir marta yuklanadi; xato bo'lsa filtrlar chiqmaydi).
+  useEffect(() => {
+    if (state.kind !== 'active' || !initData) return
+    let cancelled = false
+    getFacets(initData)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (!cancelled && result) setFacets(result)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [state.kind, initData])
 
   async function handleRequest() {
     if (sending) return
@@ -440,6 +462,19 @@ function App() {
       maxLength={100}/>
     <button type="submit">Qidirish</button>
   </form>
+  <CatalogFilters
+    facets={facets}
+    genre={genre}
+    decade={decade}
+    onGenre={(value) => {
+      setCatalogOffset(0)
+      setGenre(value)
+    }}
+    onDecade={(value) => {
+      setCatalogOffset(0)
+      setDecade(value)
+    }}
+  />
   {catalogError && (
     <div className="notice-message">
       {catalogError}

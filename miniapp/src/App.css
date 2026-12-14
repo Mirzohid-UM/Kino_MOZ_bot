@@ -992,3 +992,47 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* Janr / yil filtrlari */
+.catalog-filters {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.filter-row {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-chip {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(169, 127, 255, 0.25);
+  background: rgba(129, 76, 220, 0.08);
+  color: #c9afff;
+  font-family: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-chip small {
+  opacity: 0.6;
+  margin-left: 3px;
+}
+
+.filter-chip.active {
+  background: linear-gradient(110deg, #8747ed, #6331c3);
+  border-color: transparent;
+  color: #ffffff;
+}
