@@ -6,20 +6,26 @@ from service.search import normalize
 
 DB_PATH = "movies.db"
 
-con = sqlite3.connect(DB_PATH)
-cur = con.cursor()
 
-rows = cur.execute("SELECT id, COALESCE(title_raw, title) FROM movies").fetchall()
+def main() -> None:
+    con = sqlite3.connect(DB_PATH)
+    cur = con.cursor()
 
-n = 0
-for movie_id, title in rows:
-    tn = normalize(title)
-    cur.execute("UPDATE movies SET title_norm=? WHERE id=?", (tn, movie_id))
-    n += 1
+    rows = cur.execute("SELECT id, COALESCE(title_raw, title) FROM movies").fetchall()
 
-con.commit()
-cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_title_norm ON movies(title_norm)")
-con.commit()
-con.close()
+    n = 0
+    for movie_id, title in rows:
+        tn = normalize(title)
+        cur.execute("UPDATE movies SET title_norm=? WHERE id=?", (tn, movie_id))
+        n += 1
 
-print("Rebuilt title_norm for:", n)
+    con.commit()
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_title_norm ON movies(title_norm)")
+    con.commit()
+    con.close()
+
+    print("Rebuilt title_norm for:", n)
+
+
+if __name__ == "__main__":
+    main()

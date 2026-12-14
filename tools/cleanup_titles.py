@@ -55,40 +55,46 @@ def clean_title(raw: str) -> str:
         return ""
     return cleaned
 
-con = sqlite3.connect(DB_PATH)
-cur = con.cursor()
 
-# movies jadvalida title_norm borligiga ishonch hosil qiling
-# (agar yo'q bo'lsa, ALTER TABLE bilan qo'shish kerak bo'ladi)
+def main() -> None:
+    con = sqlite3.connect(DB_PATH)
+    cur = con.cursor()
 
-rows = cur.execute("SELECT id, COALESCE(title_raw, title) FROM movies").fetchall()
+    # movies jadvalida title_norm borligiga ishonch hosil qiling
+    # (agar yo'q bo'lsa, ALTER TABLE bilan qo'shish kerak bo'ladi)
 
-updated = 0
-disabled = 0
+    rows = cur.execute("SELECT id, COALESCE(title_raw, title) FROM movies").fetchall()
 
-for movie_id, title_raw in rows:
-    ct = clean_title(title_raw)
-    if not ct:
-        # searchable emas qilib belgilash uchun ustun bo'lsa:
-        # cur.execute("UPDATE movies SET is_searchable=0 WHERE id=?", (movie_id,))
-        disabled += 1
-        continue
+    updated = 0
+    disabled = 0
 
-    tn = normalize(ct)
-    cur.execute(
-        "UPDATE movies SET title_norm=? WHERE id=?",
-        (tn, movie_id)
-    )
-    updated += 1
+    for movie_id, title_raw in rows:
+        ct = clean_title(title_raw)
+        if not ct:
+            # searchable emas qilib belgilash uchun ustun bo'lsa:
+            # cur.execute("UPDATE movies SET is_searchable=0 WHERE id=?", (movie_id,))
+            disabled += 1
+            continue
 
-con.commit()
+        tn = normalize(ct)
+        cur.execute(
+            "UPDATE movies SET title_norm=? WHERE id=?",
+            (tn, movie_id)
+        )
+        updated += 1
 
-# indeks: qidiruv tezlashadi
-cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_title_norm ON movies(title_norm)")
-con.commit()
+    con.commit()
 
-print("Updated title_norm:", updated)
-print("Disabled (bad titles):", disabled)
+    # indeks: qidiruv tezlashadi
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_title_norm ON movies(title_norm)")
+    con.commit()
 
-con.close()
-print("Done.")
+    print("Updated title_norm:", updated)
+    print("Disabled (bad titles):", disabled)
+
+    con.close()
+    print("Done.")
+
+
+if __name__ == "__main__":
+    main()

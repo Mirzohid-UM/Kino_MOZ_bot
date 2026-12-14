@@ -9,9 +9,15 @@ sample = """
 🎥 GOLD KINOLAR 🍿 (https://telegram.me/+xxxx)
 """
 
-p = parse_movie_post(sample)
-print("TITLE:", p.title)
-print("TILI:", p.tili)
-print("JANRI:", p.janri)
-print("ALIASES:", p.aliases)
-print("CLEAN:\\n", p.clean_text)
+
+def main() -> None:
+    p = parse_movie_post(sample)
+    print("TITLE:", p.title)
+    print("TILI:", p.tili)
+    print("JANRI:", p.janri)
+    print("ALIASES:", p.aliases)
+    print("CLEAN:\\n", p.clean_text)
+
+
+if __name__ == "__main__":
+    main()
