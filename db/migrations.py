@@ -224,7 +224,64 @@ async def migrate_aliases_table(conn) -> None:
         ON movie_aliases(alias_norm)
         """
     )
+async def migrate_movie_metadata_table(conn) -> None:
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS movie_metadata (
+            movie_id BIGINT PRIMARY KEY
+                REFERENCES movies(id) ON DELETE CASCADE,
 
+            poster_url TEXT,
+            trailer_url TEXT,
+            description TEXT,
+
+            release_year SMALLINT
+                CHECK (
+                    release_year IS NULL
+                    OR release_year BETWEEN 1888 AND 2200
+                ),
+
+            genres TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
+
+            duration_minutes SMALLINT
+                CHECK (
+                    duration_minutes IS NULL
+                    OR duration_minutes > 0
+                ),
+
+            metadata_source TEXT,
+
+            review_status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (
+                    review_status IN (
+                        'pending',
+                        'approved',
+                        'rejected'
+                    )
+                ),
+
+            reviewed_by BIGINT,
+            reviewed_at BIGINT,
+
+            created_at BIGINT NOT NULL DEFAULT 0,
+            updated_at BIGINT NOT NULL DEFAULT 0
+        )
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_movie_metadata_release_year
+        ON movie_metadata(release_year)
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_movie_metadata_genres
+        ON movie_metadata USING GIN(genres)
+        """
+    )
 
 async def migrate_users_table(conn) -> None:
     await conn.execute(
@@ -479,6 +536,7 @@ async def init_db() -> None:
     async with pool.acquire() as conn:
         async with conn.transaction():
             await migrate_movies_table(conn)
+            await migrate_movie_metadata_table(conn)
             await migrate_aliases_table(conn)
             await migrate_users_table(conn)
             await migrate_access_tables(conn)

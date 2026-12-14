@@ -1,0 +1,324 @@
+import logging
+
+from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
+from fastapi import (
+    APIRouter,
+    Depends,
+    Request,
+    HTTPException,
+    Query,
+)
+
+from webapp.api.dependencies import get_current_user
+
+from db.users import upsert_user
+from db.access import get_access_info
+from db.movies import delete_movie_by_message_id
+from db.catalog import (
+    get_catalog_movies,
+    search_catalog_movies,
+    get_catalog_movie,
+    get_movie_source,
+)
+
+from service.subscription_request_service import (
+    get_request_status,
+    submit_request,
+    format_duration,
+)
+
+from service.subscription_request_notifications import (
+    notify_request_admins,
+)
+
+from utils.copy import safe_copy_with_ttl
+
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+
+@router.get("/api/me")
+async def get_me(user: dict = Depends(get_current_user)):
+    user_id = int(user["id"])
+
+    await upsert_user(
+        user_id,
+        user.get("username"),
+        " ".join(
+            part for part in [
+                user.get("first_name"),
+                user.get("last_name"),
+            ]
+            if part
+        ) or None,
+    )
+
+    info = await get_access_info(user_id)
+    request_status = await get_request_status(user_id)
+
+    pending = request_status["pending"]
+
+    return {
+        "user": {
+            "id": user_id,
+            "first_name": user.get("first_name"),
+            "username": user.get("username"),
+        },
+        "subscription": {
+            "active": bool(info and info["is_active"]),
+            "expires_at": (
+                int(info["expires_at"]) if info else None
+            ),
+            "remaining_seconds": (
+                int(info["remaining"]) if info else 0
+            ),
+        },
+        "request": {
+            "pending": bool(pending),
+            "request_id": pending["id"] if pending else None,
+            "request_type": (
+                pending["request_type"] if pending else None
+            ),
+            "waiting": request_status["waiting"],
+            "wait_remaining": request_status["wait_remaining"],
+            "cooldown": request_status["cooldown"],
+            "cooldown_remaining": request_status["cooldown_remaining"],
+        },
+    }
+
+@router.post("/api/subscription/request")
+async def request_subscription(
+    request: Request,
+    user: dict = Depends(get_current_user),
+):
+    user_id = int(user["id"])
+
+    first_name = user.get("first_name") or ""
+    last_name = user.get("last_name") or ""
+    full_name = " ".join(
+        part for part in (first_name, last_name) if part
+    ) or "Obunachi"
+
+    # Foydalanuvchi profilini yangilash
+    await upsert_user(
+        user_id,
+        user.get("username"),
+        full_name,
+    )
+
+    # Mini App'dan faqat yangi obuna so'rovi yuboriladi.
+    result = await submit_request(
+        user_id=user_id,
+        request_type="new",
+    )
+
+    status = result["status"]
+
+    if status == "wrong_request_type":
+        return {
+            "status": "wrong_request_type",
+            "expected": result["expected_request_type"],
+            "message": result["message"],
+        }
+
+    if status == "cooldown":
+        return {
+            "status": "cooldown",
+            "remaining": result["remaining"],
+            "message": (
+                "So‘rov yuborish vaqtincha cheklangan. "
+                f"{format_duration(result['remaining'])} dan keyin urinib ko‘ring."
+            ),
+        }
+
+    if status == "pending_wait":
+        return {
+            "status": "pending",
+            "remaining": result["remaining"],
+            "message": (
+                "So‘rovingiz adminlar ko‘rib chiqishida. "
+                f"Qayta eslatish uchun "
+                f"{format_duration(result['remaining'])} kuting."
+            ),
+        }
+
+    if status == "pending_other_type":
+        return {
+            "status": "pending",
+            "message": "Sizda boshqa turdagi ochiq so‘rov mavjud.",
+        }
+
+    if status not in ("created", "retry_pending"):
+        raise HTTPException(
+            status_code=400,
+            detail="So‘rovni yaratib bo‘lmadi.",
+        )
+
+    request_id = int(result["request_id"])
+
+    sent_count = await notify_request_admins(
+        request.app.state.bot,
+        request_id=request_id,
+        user_id=user_id,
+        full_name=full_name,
+        username=user.get("username"),
+        request_type="new",
+        is_retry=(status == "retry_pending"),
+    )
+
+    if sent_count == 0:
+        return {
+            "status": "notification_failed",
+            "message": (
+                "Adminlarga xabar yuborilmadi. "
+                "Keyinroq qayta urinib ko‘ring."
+            ),
+        }
+
+    return {
+        "status": "submitted" if status == "created" else "reminded",
+        "request_id": request_id,
+        "message": (
+            "✅ Ruxsat so‘rovingiz adminlarga yuborildi. "
+            "Admin javobini kuting."
+            if status == "created"
+            else "🔔 So‘rovingiz adminlarga qayta eslatildi."
+        ),
+    }
+async def require_active_subscription(user_id: int):
+    info = await get_access_info(user_id)
+
+    if not info or not info["is_active"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Kino katalogidan foydalanish uchun faol obuna kerak.",
+        )
+
+
+@router.get("/api/movies")
+async def catalog_movies(
+    q: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=24, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=100000),
+    user: dict = Depends(get_current_user),
+):
+    user_id = int(user["id"])
+
+    await require_active_subscription(user_id)
+
+    if q and q.strip():
+        items = await search_catalog_movies(
+            query=q.strip(),
+            limit=limit,
+        )
+    else:
+        items = await get_catalog_movies(
+            limit=limit,
+            offset=offset,
+        )
+
+    return {
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+@router.post("/api/movies/{movie_id}/watch")
+async def watch_movie(
+    movie_id: int,
+    request: Request,
+    user: dict = Depends(get_current_user),
+):
+    user_id = int(user["id"])
+
+    # Obunani qayta tekshirish
+    await require_active_subscription(user_id)
+
+    # Kino manbasini bazadan olish
+    source = await get_movie_source(movie_id)
+
+    if not source:
+        raise HTTPException(
+            status_code=404,
+            detail="Kino topilmadi.",
+        )
+
+    channel_id = int(source["channel_id"])
+    message_id = int(source["message_id"])
+
+    try:
+        sent = await safe_copy_with_ttl(
+            bot=request.app.state.bot,
+            chat_id=user_id,
+            from_chat_id=channel_id,
+            message_id=message_id,
+            ttl_sec=6 * 60 * 60,
+            protect=True,
+            disable_notification=True,
+        )
+
+    except TelegramForbiddenError:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Bot bilan shaxsiy chatni oching va "
+                "/start buyrug‘ini yuboring."
+            ),
+        )
+
+    except TelegramAPIError:
+        logger.exception(
+            "Failed to send movie: user=%s movie=%s",
+            user_id,
+            movie_id,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Telegram orqali kino yuborilmadi.",
+        )
+
+    if not sent:
+        try:
+            await delete_movie_by_message_id(
+                message_id=message_id,
+                channel_id=channel_id,
+            )
+        except Exception:
+            logger.exception(
+                "Failed to delete missing movie: %s",
+                movie_id,
+            )
+
+        raise HTTPException(
+            status_code=404,
+            detail="Bu kino manba kanalda mavjud emas.",
+        )
+
+    return {
+        "status": "sent",
+        "movie_id": movie_id,
+        "message": (
+            "✅ Kino Telegram shaxsiy chatiga yuborildi. "
+            "6 soatdan keyin avtomatik o‘chiriladi."
+        ),
+        "ttl_seconds": 21600,
+    }
+
+
+@router.get("/api/movies/{movie_id}")
+async def catalog_movie_detail(
+    movie_id: int,
+    user: dict = Depends(get_current_user),
+):
+    await require_active_subscription(int(user["id"]))
+
+    movie = await get_catalog_movie(movie_id)
+
+    if not movie:
+        raise HTTPException(
+            status_code=404,
+            detail="Kino topilmadi.",
+        )
+
+    return movie

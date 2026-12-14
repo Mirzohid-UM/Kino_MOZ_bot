@@ -77,6 +77,17 @@ async def submit_request(
             "Yangi so'rov yuborish vaqtincha cheklangan. "
             f"Qayta urinishingizga {format_duration(result['remaining'])} qoldi."
         )
+    elif result["status"] == "wrong_request_type":
+        if result["expected_request_type"] == "renewal":
+            result["message"] = (
+                "Sizda faol obuna mavjud. "
+                "Obunani uzaytirish so‘rovini yuboring."
+            )
+        else:
+            result["message"] = (
+                "Sizda faol obuna yo‘q. "
+                "Yangi obuna olish so‘rovini yuboring."
+            )
 
     elif result["status"] == "pending_other_type":
         result["message"] = "Sizda boshqa turdagi ochiq so'rov mavjud."

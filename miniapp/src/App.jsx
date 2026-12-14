@@ -1,0 +1,505 @@
+import { useCallback, useEffect, useState } from 'react'
+import './App.css'
+import { formatTime } from './utils/formatTime'
+import { useTelegram } from './hooks/useTelegram'
+import {
+  getMe,
+  getMovies,
+  requestSubscription,
+  getMovie,
+  watchMovie,
+} from './services/api'
+import Brand from './components/Brand'
+import MovieModal from './components/MovieModal'
+import Footer from './components/Footer'
+import SubscriptionGate from './components/SubscriptionGate'
+import MovieCard from './components/MovieCard'
+const DEMO_PREVIEW = import.meta.env.VITE_DEMO_PREVIEW === 'true'
+
+
+
+function App() {
+  const [state, setState] = useState({
+    loading: true,
+    kind: 'loading',
+    data: null,
+  })
+
+  const [sending, setSending] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [catalogOffset, setCatalogOffset] = useState(0)
+  const [movies, setMovies] = useState([])
+  const [catalogLoading, setCatalogLoading] = useState(false)
+  const [catalogError, setCatalogError] = useState('')
+  const [hasMore, setHasMore] = useState(true)
+  const [selectedMovieId, setSelectedMovieId] = useState(null)
+  const [selectedMovie, setSelectedMovie] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
+  const [watching, setWatching] = useState(false)
+  const [watchNotice, setWatchNotice] = useState('')
+
+  const { initData } = useTelegram()
+
+  const loadMe = useCallback(async () => {
+    if (!initData) {
+      if (DEMO_PREVIEW) {
+        setState({
+          loading: false,
+          kind: 'gate',
+          data: {
+            user: { first_name: 'Demo foydalanuvchi' },
+            subscription: { active: false },
+            request: {
+              pending: false,
+              waiting: false,
+              cooldown: false,
+            },
+          },
+        })
+      } else {
+        setState({
+          loading: false,
+          kind: 'telegram-only',
+          data: null,
+        })
+      }
+      return
+    }
+
+    try {
+      const response = await getMe(initData)
+
+      if (response.status === 401) {
+        setState({
+          loading: false,
+          kind: 'auth-error',
+          data: null,
+        })
+        return
+      }
+
+      if (!response.ok) {
+        throw new Error('Server bilan bog‘lanishda xatolik.')
+      }
+
+      const data = await response.json()
+
+      setState({
+        loading: false,
+        kind: data.subscription.active ? 'active' : 'gate',
+        data,
+      })
+    } catch (error) {
+      console.error('Profile loading failed:', error)
+
+      setState({
+        loading: false,
+        kind: 'server-error',
+        data: null,
+      })
+    }
+  }, [initData])
+
+ useEffect(() => {
+
+
+    const initialTimer = window.setTimeout(() => {
+      void loadMe()
+    }, 0)
+
+    const pollingTimer = window.setInterval(() => {
+      void loadMe()
+    }, 15000)
+
+    return () => {
+      window.clearTimeout(initialTimer)
+      window.clearInterval(pollingTimer)
+    }
+  }, [loadMe])
+ useEffect(() => {
+  if (state.kind !== 'active' || !initData) return
+
+  let cancelled = false
+  const controller = new AbortController()
+
+  const timer = window.setTimeout(async () => {
+    setCatalogLoading(true)
+    setCatalogError('')
+
+    try {
+      const params = new URLSearchParams({
+        limit: '24',
+        offset: String(catalogOffset),
+      })
+
+      if (catalogQuery) {
+        params.set('q', catalogQuery)
+      }
+
+      const response = await getMovies(
+          initData,
+          params,
+          controller.signal
+      )
+
+      if (response.status === 401) {
+        setState({
+          loading: false,
+          kind: 'auth-error',
+          data: null,
+        })
+        return
+      }
+
+      if (response.status === 403) {
+        setState((current) => ({
+          ...current,
+          kind: 'gate',
+        }))
+        return
+      }
+
+      if (!response.ok) {
+        throw new Error('Kinolarni yuklashda xatolik.')
+      }
+
+      const result = await response.json()
+
+      if (cancelled) return
+
+      setMovies((current) =>
+        catalogOffset === 0
+          ? result.items
+          : [...current, ...result.items]
+      )
+
+      setHasMore(result.items.length === 24)
+    } catch (error) {
+      if (!cancelled && error.name !== 'AbortError') {
+        setCatalogError(error.message)
+      }
+    } finally {
+      if (!cancelled) {
+        setCatalogLoading(false)
+      }
+    }
+  }, catalogQuery ? 300 : 0)
+
+  return () => {
+    cancelled = true
+    window.clearTimeout(timer)
+    controller.abort()
+  }
+}, [state.kind, initData, catalogQuery, catalogOffset])
+
+  async function handleRequest() {
+    if (sending) return
+
+    if (DEMO_PREVIEW && !initData) {
+      setNotice(
+        'Bu demo rejimi. Haqiqiy so‘rov Telegram ichida yuboriladi.'
+      )
+      return
+    }
+
+    if (!initData) return
+
+    setSending(true)
+    setNotice('')
+
+    try {
+      const response = await requestSubscription(initData)
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(
+          data.detail || 'So‘rovni yuborishda xatolik yuz berdi.'
+        )
+      }
+
+      setNotice(data.message || 'So‘rovingiz qayta ishlandi.')
+
+      await loadMe()
+    } catch (error) {
+      console.error('Subscription request failed:', error)
+      setNotice(error.message || 'Xatolik yuz berdi. Qayta urinib ko‘ring.')
+    } finally {
+      setSending(false)
+    }
+  }
+  async function openMovie(movieId) {
+   if (!initData) return
+
+  setSelectedMovieId(movieId)
+  setSelectedMovie(null)
+  setDetailError('')
+  setWatchNotice('')
+  setDetailLoading(true)
+
+  try {
+    const response = await getMovie(movieId, initData)
+
+    if (response.status === 401) {
+      setState({
+        loading: false,
+        kind: 'auth-error',
+        data: null,
+      })
+      return
+    }
+
+    if (response.status === 403) {
+      await loadMe()
+      return
+    }
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.detail || 'Kino ma’lumotlari olinmadi.')
+    }
+
+    setSelectedMovie(result)
+  } catch (error) {
+    setDetailError(error.message)
+  } finally {
+    setDetailLoading(false)
+   }
+  }
+
+   async function handleWatch() {
+     if (!selectedMovieId || watching || !initData) return
+
+  setWatching(true)
+  setWatchNotice('')
+
+  try {
+    const response = await watchMovie(selectedMovieId, initData)
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(
+        result.detail || 'Kinoni yuborishda xatolik.'
+      )
+    }
+
+    setWatchNotice(
+      `✅ ${result.message}`
+    )
+  } catch (error) {
+    setWatchNotice(`❌ ${error.message}`)
+  } finally {
+    setWatching(false)
+  }
+}
+  const data = state.data
+  const request = data?.request || {}
+
+  const buttonDisabled =
+    sending ||
+    request.cooldown ||
+    (request.pending && request.waiting)
+
+  let buttonText = '🔐 Adminga ruxsat so‘rash'
+
+  if (sending) {
+    buttonText = 'So‘rov yuborilmoqda...'
+  } else if (request.cooldown) {
+    buttonText = 'Vaqtincha cheklangan'
+  } else if (request.pending && request.waiting) {
+    buttonText = 'Qayta eslatish uchun kuting'
+  } else if (request.pending) {
+    buttonText = '🔔 Adminlarga qayta eslatish'
+  }
+
+  if (state.loading) {
+    return (
+      <main className="app-shell center-screen">
+        <div className="loader" />
+        <p className="muted">Kino MOZ yuklanmoqda...</p>
+      </main>
+    )
+  }
+
+  if (state.kind === 'telegram-only') {
+    return (
+      <main className="app-shell center-screen">
+        <Brand />
+
+        <div className="lock-icon">📱</div>
+
+        <h1>Telegram ichida oching</h1>
+
+        <p className="muted">
+          Kino MOZ Mini App faqat Telegram bot orqali ochilganda ishlaydi.
+        </p>
+      </main>
+    )
+  }
+
+  if (state.kind === 'auth-error') {
+    return (
+      <main className="app-shell center-screen">
+        <Brand />
+        <div className="lock-icon">🔒</div>
+        <h1>Sessiya yaroqsiz</h1>
+        <p className="muted">
+          Telegram orqali Mini App'ni qayta oching.
+        </p>
+        <button className="primary-button" onClick={loadMe}>
+          Qayta tekshirish
+        </button>
+      </main>
+    )
+  }
+
+  if (state.kind === 'server-error') {
+    return (
+      <main className="app-shell center-screen">
+        <Brand />
+        <div className="lock-icon">⚠️</div>
+        <h1>Server bilan aloqa yo‘q</h1>
+        <p className="muted">
+          Internet yoki server ulanishida muammo yuz berdi.
+        </p>
+        <button className="primary-button" onClick={loadMe}>
+          Qayta urinish
+        </button>
+      </main>
+    )
+  }
+
+  if (state.kind === 'active') {
+    return (
+      <main className="app-shell">
+        <Brand />
+
+        <section className="active-card">
+          <div className="active-icon">✓</div>
+          <span className="eyebrow">PREMIUM STATUS</span>
+          <h1>Obunangiz faol!</h1>
+          <p className="muted">
+            Xush kelibsiz, {data.user.first_name || 'Kinosevar'}!
+          </p>
+
+          <div className="subscription-info">
+            <span>Obuna tugash vaqti</span>
+            <strong>
+              {data.subscription.expires_at
+                ? new Date(
+                    data.subscription.expires_at * 1000
+                  ).toLocaleString('uz-UZ')
+                : '—'}
+            </strong>
+            <span>Qolgan muddat</span>
+            <strong>
+              {formatTime(data.subscription.remaining_seconds)}
+            </strong>
+          </div>
+        </section>
+
+        <section className="catalog-section">
+  <div className="catalog-heading">
+    <div>
+      <span className="eyebrow">KINO MOZ COLLECTION</span>
+      <h2>Kino katalogi</h2>
+      <p className="muted">Sevimli filmingizni toping.</p>
+    </div>
+    <span className="catalog-count">🎬 MOVIES</span>
+  </div>
+  <form
+    className="catalog-search"
+    onSubmit={(event) => {
+      event.preventDefault()
+      setCatalogOffset(0)
+      setCatalogQuery(searchInput.trim())
+    }}
+  >
+    <span>⌕</span>
+    <input
+      type="search"
+      value={searchInput}
+      onChange={(event) => {
+        setSearchInput(event.target.value)
+      }}
+      placeholder="Kino nomini yozing..."
+      maxLength={100}/>
+    <button type="submit">Qidirish</button>
+  </form>
+  {catalogError && (
+    <div className="notice-message">
+      {catalogError}
+      <button
+        onClick={() => setCatalogOffset((value) => value)}>
+        Qayta urinish
+      </button>
+    </div>
+  )}
+    {selectedMovieId !== null && (
+      <MovieModal
+        selectedMovie={selectedMovie}
+        detailLoading={detailLoading}
+        detailError={detailError}
+        watching={watching}
+        watchNotice={watchNotice}
+        onClose={() => setSelectedMovieId(null)}
+        onWatch={handleWatch}
+       />)}
+    {!catalogLoading && movies.length === 0 && !catalogError && (
+    <div className="empty-catalog">
+      <span>🎞️</span>
+      <h3>Kino topilmadi</h3>
+      <p className="muted">
+        Boshqa nom bilan qidirib ko‘ring.
+      </p>
+    </div>
+  )}
+<div className="movie-grid">
+  {movies.map((movie) => (
+    <MovieCard
+      key={movie.id}
+      movie={movie}
+      onClick={() => openMovie(movie.id)}
+    />
+  ))}
+</div>
+  {catalogLoading && (
+    <div className="catalog-loading">
+      <div className="loader" />
+      <span>Kinolar yuklanmoqda...</span>
+    </div>
+  )}
+  {!catalogLoading && movies.length > 0 && hasMore && (
+    <button
+      className="load-more"
+      onClick={() => {
+        setCatalogOffset((value) => value + 24)
+      }}>
+      Yana kinolarni ko‘rish ↓
+    </button>
+   )}
+      {!hasMore && movies.length > 0 && (
+      <p className="catalog-end">
+        Barcha mavjud kinolar ko‘rsatildi.
+      </p>
+    )}
+    </section>
+        <Footer />
+ </main>
+    )
+  }
+  return (
+  <SubscriptionGate
+    request={request}
+    sending={sending}
+    notice={notice}
+    buttonDisabled={buttonDisabled}
+    buttonText={buttonText}
+    onRequest={handleRequest}
+  />)}
+export default App

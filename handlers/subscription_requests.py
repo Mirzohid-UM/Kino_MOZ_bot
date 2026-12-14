@@ -4,10 +4,7 @@
 import logging
 
 from aiogram import Router, F, types
-from aiogram.utils.keyboard import InlineKeyboardBuilder
-
-from config import ADMIN_IDS
-from db.access import save_access_request_message
+from service.subscription_request_notifications import notify_request_admins
 from db.users import upsert_user
 from service.subscription_request_service import (
     submit_request,
@@ -17,27 +14,8 @@ from service.subscription_request_service import (
 router = Router()
 logger = logging.getLogger(__name__)
 
-ALLOWED_DAYS = (1, 7, 10, 20, 30, 90)
 
 
-def make_admin_approve_kb(
-    request_id: int,
-) -> types.InlineKeyboardMarkup:
-    kb = InlineKeyboardBuilder()
-
-    for days in ALLOWED_DAYS:
-        kb.button(
-            text=f"✅ Approve ({days} kun)",
-            callback_data=f"access:approve:{request_id}:{days}",
-        )
-
-    kb.button(
-        text="❌ Reject",
-        callback_data=f"access:reject:{request_id}",
-    )
-    kb.adjust(1)
-
-    return kb.as_markup()
 
 
 async def _handle_request(
@@ -107,51 +85,24 @@ async def _handle_request(
     request_id = int(result["request_id"])
     is_retry = status == "retry_pending"
 
-    first_name = user.first_name or "Obunachi"
+    try:
+        sent_count = await notify_request_admins(
+            call.bot,
+            request_id=request_id,
+            user_id=user_id,
+            full_name=user.full_name or "Obunachi",
+            username=user.username or None,
+            request_type=request_type,
+            is_retry=is_retry,
+        )
+    except Exception:
+        logger.exception(
+            "Failed to notify admins: request=%s",
+            request_id,
+        )
+        sent_count = 0
 
-    if request_type == "renewal":
-        request_title = "🔁 OBUNANI UZAYTIRISH SO‘ROVI"
-    else:
-        request_title = "🔔 YANGI OBUNA SO‘ROVI"
-
-    text = (
-        f"{request_title}\n\n"
-        f"👤 Ism: {user.full_name or first_name}\n"
-        + (f"🧾 Username: @{user.username}\n" if user.username else "")
-        + f"🆔 User ID: {user_id}\n"
-        f"🔢 Request ID: {request_id}\n"
-    )
-
-    if is_retry:
-        text += "\n⏰ Foydalanuvchi so‘rovini qayta eslatmoqda."
-
-    sent_any = False
-
-    for admin_id in ADMIN_IDS:
-        try:
-            msg = await call.bot.send_message(
-                chat_id=admin_id,
-                text=text,
-                reply_markup=make_admin_approve_kb(request_id),
-            )
-
-            await save_access_request_message(
-                request_id=request_id,
-                admin_id=admin_id,
-                chat_id=msg.chat.id,
-                message_id=msg.message_id,
-            )
-
-            sent_any = True
-
-        except Exception:
-            logger.exception(
-                "Failed to notify admin: admin=%s request=%s",
-                admin_id,
-                request_id,
-            )
-
-    if not sent_any:
+    if sent_count == 0:
         await call.answer(
             "❌ Adminlarga xabar yuborilmadi. "
             "Keyinroq qayta urinib ko‘ring.",
@@ -170,6 +121,8 @@ async def _handle_request(
             "Javobni kuting.",
             show_alert=True,
         )
+
+
 @router.callback_query(F.data == "access:request")
 async def legacy_access_request(call: types.CallbackQuery):
     await _handle_request(call, "new")

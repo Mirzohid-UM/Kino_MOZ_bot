@@ -260,7 +260,31 @@ async def create_or_retry_request(
                     "attempts": attempts,
                     "next_wait": next_wait,
                 }
+            # Haqiqiy obuna holatiga qarab so'rov turini tekshirish
+            access_row = await conn.fetchrow(
+                """
+                SELECT expires_at
+                FROM user_access
+                WHERE user_id = $1
+                FOR UPDATE
+                """,
+                user_id,
+            )
 
+            has_active_access = bool(
+                access_row
+                and int(access_row["expires_at"]) > now
+            )
+
+            expected_type = (
+                "renewal" if has_active_access else "new"
+            )
+
+            if request_type != expected_type:
+                return {
+                    "status": "wrong_request_type",
+                    "expected_request_type": expected_type,
+                }
             request_id = await conn.fetchval(
                 """
                 INSERT INTO access_requests (
