@@ -96,7 +96,32 @@ async def get_today_stats():
             today_start, tomorrow_start
         )
 
+        # Kinolar soni: junk (reklama, bo'sh nom) hisobga olinmaydi.
+        kinds = {
+            r["kind"]: int(r["n"])
+            for r in await conn.fetch(
+                """
+                SELECT kind, COUNT(*) AS n
+                FROM movies
+                WHERE kind <> 'junk'
+                GROUP BY kind
+                """
+            )
+        }
+        new_movies = await conn.fetchval(
+            """
+            SELECT COUNT(*)
+            FROM movies
+            WHERE kind <> 'junk'
+              AND created_at >= $1 AND created_at < $2
+            """,
+            today_start, tomorrow_start
+        )
+
     return {
+        "films": kinds.get("film", 0),
+        "series": kinds.get("series", 0),
+        "new_movies": int(new_movies or 0),
         "new_users": int(new_users or 0),
         "bot_blocked": int(bot_blocked or 0),
         "banned": int(banned or 0),

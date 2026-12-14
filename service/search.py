@@ -76,7 +76,20 @@ def _row_cid(row: Any) -> int:
     return 0
 
 
+def _row_kind(row: Any) -> dict:
+    """Tur va fasl/qism: qidiruv natijasida filmlarni seriallardan ajratish uchun."""
+    if hasattr(row, "get"):
+        return {
+            "kind": row.get("kind") or "film",
+            "season": row.get("season"),
+            "episode": row.get("episode"),
+        }
+    return {"kind": "film", "season": None, "episode": None}
+
+
 async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -> list[dict]:
+    """Film va seriallar (junk hech qachon). Har bir natijada kind,
+    season, episode bor: chaqiruvchi filmlarni seriallardan ajratadi."""
     qn = normalize(query).strip()
     if not qn:
         return []
@@ -139,6 +152,7 @@ async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -
                 "message_id": _row_mid(row),
                 "channel_id": _row_cid(row),
                 "score": 100,
+                **_row_kind(row),
             }
             for row in ordered[:limit]
         ]
@@ -173,6 +187,7 @@ async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -
                 "message_id": _row_mid(row),
                 "channel_id": _row_cid(row),
                 "score": int(score),
+                **_row_kind(row),
             }
         )
 

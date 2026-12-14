@@ -251,6 +251,10 @@ async def full_stats(callback: types.CallbackQuery):
 
 💎 Ruxsat berilgan: {stats['grants']} marta
 📅 Jami kun: {stats['total_days']} kun
+
+🎬 Kinolar: {stats['films']}
+📺 Seriallar: {stats['series']}
+🆕 Bugun qo'shilgan: {stats['new_movies']}
 """
     )
     await callback.answer()

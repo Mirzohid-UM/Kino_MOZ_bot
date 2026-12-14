@@ -11,6 +11,7 @@ from utils.copy import safe_copy_with_ttl
 from db.movies import delete_movie_by_message_id
 from db.access import has_access
 from service.search import find_top_movies
+from service.kinds import KIND_SERIES, detect_kind, series_key_for
 
 router = Router()
 logger: Logger = logging.getLogger(__name__)
@@ -35,14 +36,80 @@ def _btn_text(s: str) -> str:
     return s or "🎬 Kino"
 
 
-def build_keyboard(token: str, page: int, items: list[dict]) -> types.InlineKeyboardMarkup:
+def _episode_label(it: dict) -> str:
+    """Serial qismi uchun "(1-fasl 8-qism)": parser raqamni nomdan kesadi."""
+    if it.get("kind") != KIND_SERIES:
+        return ""
+    parts = []
+    if it.get("season") is not None:
+        parts.append(f"{it['season']}-fasl")
+    if it.get("episode") is not None:
+        parts.append(f"{it['episode']}-qism")
+    return f" ({' '.join(parts)})" if parts else ""
+
+
+def _item_text(it: dict) -> str:
+    title = (it.get("title") or "").replace("\n", " ").strip()
+    label = _episode_label(it)
+    if label and detect_kind(title).episode == it.get("episode"):
+        label = ""  # "S01E05" yoki "5-qism" nomda allaqachon bor
+    if not title:
+        return _btn_text(title)
+    # Uzun nom kesilganda ham qism raqami ko'rinib tursin
+    if len(title) + len(label) > 60:
+        title = title[: max(1, 57 - len(label))] + "..."
+    return title + label
+
+
+def split_by_kind(items: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Filmlar (asosiy natija) va seriallar ("Seriallar (N)" tugmasi ortida).
+
+    Seriallar bir serial qismlari ketma-ket turishi uchun tartiblanadi.
+    """
+    films = [it for it in items if it.get("kind") != KIND_SERIES]
+    series = [it for it in items if it.get("kind") == KIND_SERIES]
+    series.sort(key=lambda it: (
+        series_key_for(it.get("title")),
+        it.get("season") or 0,
+        it.get("episode") if it.get("episode") is not None else 10**6,
+        it.get("title") or "",
+    ))
+    return films, series
+
+
+def _switch_button(token: str, data: dict) -> tuple[str, str] | None:
+    """Filmlar <-> seriallar o'rtasida almashish tugmasi."""
+    if data.get("view") == "series":
+        n = len(data.get("films") or [])
+        return (f"🎬 Kinolar ({n})", f"kview:{token}:films") if n else None
+    n = len(data.get("series") or [])
+    return (f"📺 Seriallar ({n})", f"kview:{token}:series") if n else None
+
+
+def _header(data: dict, page: int, *, verb: str = "Topildi") -> str:
+    items = data["items"]
+    total_pages = max(1, (len(items) - 1) // PAGE_SIZE + 1)
+    if data.get("view") == "series":
+        return f"📺 Seriallar: {len(items)} ta ({page + 1}/{total_pages})"
+    if not items:
+        return ("❌ Bu nomli kino topilmadi.\n"
+                "📺 Lekin seriallar bor: pastdagi tugmani bosing.")
+    return f"🎬 {verb}: {len(items)} ta ({page + 1}/{total_pages})"
+
+
+def build_keyboard(
+    token: str,
+    page: int,
+    items: list[dict],
+    switch: tuple[str, str] | None = None,
+) -> types.InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     start = page * PAGE_SIZE
     end = start + PAGE_SIZE
 
     for index, it in enumerate(items[start:end], start=start):
         builder.button(
-            text=_btn_text(it.get("title", "")),
+            text=_item_text(it),
             callback_data=f"movie:{token}:{index}"
         )
 
@@ -56,6 +123,12 @@ def build_keyboard(token: str, page: int, items: list[dict]) -> types.InlineKeyb
         builder.attach(nav)
 
     builder.adjust(1, 2)
+
+    if switch:
+        extra = InlineKeyboardBuilder()
+        extra.button(text=switch[0], callback_data=switch[1])
+        builder.attach(extra)
+
     return builder.as_markup()
 
 
@@ -77,9 +150,11 @@ async def search_movie(message: types.Message):
 
     # episode parse
     # Kino nomi to'liq saqlanadi, oxiridagi raqam ham nomning bir qismi.
-    items = await find_top_movies(query)
+    found = await find_top_movies(query)
+    # Standart holatda faqat filmlar; seriallar "Seriallar (N)" tugmasi ortida.
+    items, series = split_by_kind(found)
 
-    if not items:
+    if not items and not series:
         kb = InlineKeyboardBuilder()
         kb.button(text="🎬 Kanalga o‘tish", url="https://t.me/Trailer_kino_MOZ")
         kb.button(text="👤 Adminga yozish", url="https://t.me/Mozcyberr")
@@ -97,8 +172,8 @@ async def search_movie(message: types.Message):
         )
 
         return
-    # agar bitta bo‘lsa darrov yuboramiz
-    if len(items) == 1:
+    # agar bitta film bo‘lsa (serial yo'q) darrov yuboramiz
+    if len(items) == 1 and not series:
         it = items[0]
         try:
             ok = await safe_copy_with_ttl(
@@ -135,19 +210,58 @@ async def search_movie(message: types.Message):
         return
 
     token = uuid.uuid4().hex[:10]
-    SEARCH_CACHE[token] = {
+    data = {
         "user_id": message.from_user.id,
-        "items": items,
+        "items": items,       # hozir ko'rsatilayotgan ro'yxat
+        "films": items,
+        "series": series,
+        "view": "films",
         "ts": time.time()
     }
-
-    total_pages = (len(items) - 1) // PAGE_SIZE + 1
+    SEARCH_CACHE[token] = data
 
     await message.answer(
-        f"🎬 Topildi: {len(items)} ta (1/{total_pages})\n"
+        f"{_header(data, 0)}\n"
         f"⏳ Har bir kino {TTL_HOURS} soatdan keyin o‘chiriladi",
-        reply_markup=build_keyboard(token, 0, items)
+        reply_markup=build_keyboard(token, 0, items, _switch_button(token, data))
     )
+
+
+@router.callback_query(F.data.startswith("kview:"))
+async def view_callback(call: types.CallbackQuery):
+    """Filmlar va seriallar ro'yxati o'rtasida almashish."""
+    _cleanup_cache()
+    if not await has_access(call.from_user.id):
+        await call.answer(
+            "⛔ Obunangiz tugagan. Qayta obuna olish uchun /start ni bosing.",
+            show_alert=True
+        )
+        return
+
+    try:
+        _, token, view = call.data.split(":")
+    except ValueError:
+        await call.answer("Xatolik", show_alert=True)
+        return
+
+    data = SEARCH_CACHE.get(token)
+    if not data or data["user_id"] != call.from_user.id or view not in ("films", "series"):
+        await call.answer("Eskirgan", show_alert=True)
+        return
+
+    data["view"] = view
+    data["items"] = data[view]
+
+    try:
+        await call.message.edit_text(
+            _header(data, 0),
+            reply_markup=build_keyboard(
+                token, 0, data["items"], _switch_button(token, data)
+            ),
+        )
+    except TelegramBadRequest:
+        pass
+    await call.answer()
 
 @router.callback_query(F.data.startswith("nav:"))
 async def nav_callback(call: types.CallbackQuery):
@@ -180,8 +294,10 @@ async def nav_callback(call: types.CallbackQuery):
 
     try:
         await call.message.edit_text(
-            f"🎬 Topildi: {len(items)} ta ({page+1}/{total_pages})",
-            reply_markup=build_keyboard(token, page, items)
+            _header(data, page),
+            reply_markup=build_keyboard(
+                token, page, items, _switch_button(token, data)
+            )
         )
     except TelegramBadRequest:
         pass
@@ -253,17 +369,19 @@ async def movie_callback(call: types.CallbackQuery):
         it for it in data["items"]
         if (int(it["channel_id"]), int(it["message_id"])) != (ch_id, msg_id)
     ]
+    view = data.get("view")
+    if view in ("films", "series"):
+        data[view] = data["items"]
 
-    if not data["items"]:
+    switch = _switch_button(token, data)
+    if not data["items"] and not switch:
         await call.message.edit_text("❌ Kinolar qolmadi")
         await call.answer("O‘chirilgan", show_alert=True)
         return
 
-    total_pages = (len(data["items"]) - 1) // PAGE_SIZE + 1
-
     await call.message.edit_text(
-        f"🎬 Qoldi: {len(data['items'])} ta (1/{total_pages})",
-        reply_markup=build_keyboard(token, 0, data["items"])
+        _header(data, 0, verb="Qoldi"),
+        reply_markup=build_keyboard(token, 0, data["items"], switch)
     )
 
     await call.answer("❌ Kino o‘chirilgan", show_alert=True)

@@ -289,8 +289,12 @@ async def get_movies_limit(limit: int = 300):
             SELECT
                 COALESCE(title_raw, title) AS title,
                 message_id,
-                channel_id
+                channel_id,
+                kind,
+                season,
+                episode
             FROM movies
+            WHERE kind <> 'junk'
             ORDER BY created_at DESC
             LIMIT $1
             """,
@@ -447,9 +451,13 @@ def _ranked_sql(*, title_where: str, alias_where: str, limit_param: int) -> str:
                 COALESCE(m.title_raw, m.title) AS title,
                 length(COALESCE(m.title_norm, '')) AS match_len,
                 COALESCE(m.title_norm, '') AS match_norm,
-                m.created_at
+                m.created_at,
+                m.kind,
+                m.season,
+                m.episode
             FROM movies AS m
-            WHERE {title_where}
+            WHERE ({title_where})
+              AND m.kind <> 'junk'
 
             UNION ALL
 
@@ -459,12 +467,16 @@ def _ranked_sql(*, title_where: str, alias_where: str, limit_param: int) -> str:
                 COALESCE(m.title_raw, m.title) AS title,
                 length(COALESCE(a.alias_norm, '')) AS match_len,
                 COALESCE(a.alias_norm, '') AS match_norm,
-                m.created_at
+                m.created_at,
+                m.kind,
+                m.season,
+                m.episode
             FROM movies AS m
             JOIN movie_aliases AS a
                 ON a.channel_id = m.channel_id
                AND a.message_id = m.message_id
-            WHERE {alias_where}
+            WHERE ({alias_where})
+              AND m.kind <> 'junk'
         ),
         best AS (
             SELECT DISTINCT ON (channel_id, message_id)
@@ -473,11 +485,14 @@ def _ranked_sql(*, title_where: str, alias_where: str, limit_param: int) -> str:
                 channel_id,
                 match_len,
                 match_norm,
-                created_at
+                created_at,
+                kind,
+                season,
+                episode
             FROM cand
             ORDER BY channel_id, message_id, match_len, created_at DESC
         )
-        SELECT title, message_id, channel_id, match_norm
+        SELECT title, message_id, channel_id, match_norm, kind, season, episode
         FROM best
         ORDER BY match_len, created_at DESC, message_id DESC
         LIMIT ${limit_param}
@@ -519,9 +534,11 @@ async def get_movies_fuzzy_candidates(query: str, limit: int = 300):
                         m.message_id,
                         COALESCE(m.title_raw, m.title) AS title,
                         COALESCE(m.title_norm, '') AS fuzzy_norm,
-                        word_similarity($1, COALESCE(m.title_norm, '')) AS sim
+                        word_similarity($1, COALESCE(m.title_norm, '')) AS sim,
+                        m.kind, m.season, m.episode
                     FROM movies AS m
                     WHERE COALESCE(m.title_norm, '') %> $1
+                      AND m.kind <> 'junk'
 
                     UNION ALL
 
@@ -530,20 +547,24 @@ async def get_movies_fuzzy_candidates(query: str, limit: int = 300):
                         m.message_id,
                         COALESCE(m.title_raw, m.title) AS title,
                         COALESCE(a.alias_norm, '') AS fuzzy_norm,
-                        word_similarity($1, COALESCE(a.alias_norm, '')) AS sim
+                        word_similarity($1, COALESCE(a.alias_norm, '')) AS sim,
+                        m.kind, m.season, m.episode
                     FROM movie_aliases AS a
                     JOIN movies AS m
                         ON m.channel_id = a.channel_id
                        AND m.message_id = a.message_id
                     WHERE COALESCE(a.alias_norm, '') %> $1
+                      AND m.kind <> 'junk'
                 ),
                 best AS (
                     SELECT DISTINCT ON (channel_id, message_id)
-                        title, message_id, channel_id, fuzzy_norm, sim
+                        title, message_id, channel_id, fuzzy_norm, sim,
+                        kind, season, episode
                     FROM cand
                     ORDER BY channel_id, message_id, sim DESC
                 )
-                SELECT title, message_id, channel_id, fuzzy_norm
+                SELECT title, message_id, channel_id, fuzzy_norm,
+                       kind, season, episode
                 FROM best
                 ORDER BY sim DESC, message_id DESC
                 LIMIT $2
