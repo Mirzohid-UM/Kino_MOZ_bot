@@ -530,11 +530,83 @@ async def migrate_search_logs(conn) -> None:
     )
 
 
+async def migrate_pending_deletes(conn) -> None:
+    """Kechiktirilgan o'chirishlar navbati (restartdan keyin ham saqlanadi)."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pending_deletes (
+            id BIGSERIAL PRIMARY KEY,
+            chat_id BIGINT NOT NULL,
+            message_id BIGINT NOT NULL,
+            due_at BIGINT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            created_at BIGINT NOT NULL,
+            UNIQUE (chat_id, message_id)
+        )
+        """
+    )
+
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_pending_deletes_due
+        ON pending_deletes(due_at)
+        """
+    )
+
+
+async def migrate_search_indexes(conn) -> None:
+    """
+    pg_trgm va trigram GIN indekslar: LIKE '%...%' qidiruvini tezlashtiradi.
+    Huquq yetmasa yoki xato bo'lsa, bot baribir ishga tushadi:
+    qidiruv indekssiz, avvalgidek ishlaydi.
+    """
+    has_trgm = await conn.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')"
+    )
+
+    if not has_trgm:
+        try:
+            # Ichki tranzaksiya = SAVEPOINT: xato bo'lsa faqat shu qism bekor bo'ladi.
+            async with conn.transaction():
+                await conn.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+            has_trgm = True
+            logger.info("pg_trgm extension created")
+        except Exception as e:
+            logger.warning(
+                "pg_trgm extension could not be created, search indexes skipped: %s", e
+            )
+            return
+
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_movies_title_norm_trgm
+                ON movies USING GIN (COALESCE(title_norm, '') gin_trgm_ops)
+                """
+            )
+            await conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_aliases_norm_trgm
+                ON movie_aliases USING GIN (COALESCE(alias_norm, '') gin_trgm_ops)
+                """
+            )
+    except Exception as e:
+        logger.warning("Trigram search indexes could not be created: %s", e)
+
+
+# Bir vaqtda ikki nusxa (masalan, redeploy paytida) migratsiya qilmasligi uchun.
+_MIGRATION_LOCK_KEY = 728_311_905
+
+
 async def init_db() -> None:
     pool = get_pool()
 
     async with pool.acquire() as conn:
         async with conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock($1)", _MIGRATION_LOCK_KEY
+            )
             await migrate_movies_table(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_aliases_table(conn)
@@ -542,5 +614,7 @@ async def init_db() -> None:
             await migrate_access_tables(conn)
             await migrate_audit_table(conn)
             await migrate_search_logs(conn)
+            await migrate_pending_deletes(conn)
+            await migrate_search_indexes(conn)
 
     logger.info("Database migrations completed successfully")

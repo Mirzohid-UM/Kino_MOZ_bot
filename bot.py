@@ -12,6 +12,7 @@ from db import init_db
 from db.core import init_pool, get_pool
 
 from utils.sub_notifier import run_sub_expiry_notifier
+from utils.ttl import run_pending_deletes_loop
 from handlers.subscription_requests import router as subscription_requests_router
 from handlers import admin_broadcast
 from handlers.admin_subs import router as admin_subs_router
@@ -76,11 +77,19 @@ async def main():
             )
         )
 
+        # Bazadagi kechiktirilgan o'chirishlar: darhol va har daqiqada
+        deletes_task = asyncio.create_task(
+            run_pending_deletes_loop(bot, interval_sec=60)
+        )
+
         try:
             await dp.start_polling(bot)
         finally:
             notifier_task.cancel()
-            await asyncio.gather(notifier_task, return_exceptions=True)
+            deletes_task.cancel()
+            await asyncio.gather(
+                notifier_task, deletes_task, return_exceptions=True
+            )
 
     finally:
         # PostgreSQL poolni yopish

@@ -251,6 +251,11 @@ async def get_movies_like(query: str, limit: int = 20):
     3. So'zlarning substring mosligi.
 
     Qidiruv title va alias maydonlarida bajariladi.
+    Natijalar moslik bo'yicha tartiblanadi: avval qisqaroq (aniqroq)
+    nomlar, keyin yangiroq qo'shilganlar.
+
+    Har bir shartga `COALESCE(...) LIKE '%token%'` qo'shilgan:
+    pg_trgm GIN indeksi shu ifoda bo'yicha ishlaydi.
     """
 
     q = normalize(str(query or "")).strip()
@@ -274,49 +279,22 @@ async def get_movies_like(query: str, limit: int = 20):
     async with pool.acquire() as conn:
 
         # 1. ANIQ SO'Z / IBORA BO'YICHA QIDIRUV
-
         escaped_query = _escape_like(q)
 
         rows = await conn.fetch(
-            """
-            WITH cand AS (
-                SELECT
-                    m.channel_id,
-                    m.message_id,
-                    COALESCE(m.title_raw, m.title) AS title,
-                    1 AS rank
-                FROM movies AS m
-                WHERE (
-                    ' ' || COALESCE(m.title_norm, '') || ' '
-                ) LIKE (
-                    '% ' || $1 || ' %'
-                ) ESCAPE '!'
-
-                UNION ALL
-
-                SELECT
-                    m.channel_id,
-                    m.message_id,
-                    COALESCE(m.title_raw, m.title) AS title,
-                    1 AS rank
-                FROM movies AS m
-                JOIN movie_aliases AS a
-                    ON a.channel_id = m.channel_id
-                   AND a.message_id = m.message_id
-                WHERE (
-                    ' ' || COALESCE(a.alias_norm, '') || ' '
-                ) LIKE (
-                    '% ' || $1 || ' %'
-                ) ESCAPE '!'
-            )
-            SELECT DISTINCT ON (channel_id, message_id)
-                title,
-                message_id,
-                channel_id
-            FROM cand
-            ORDER BY channel_id, message_id, rank
-            LIMIT $2
-            """,
+            _ranked_sql(
+                title_where="""
+                    COALESCE(m.title_norm, '') LIKE ('%' || $1 || '%') ESCAPE '!'
+                    AND (' ' || COALESCE(m.title_norm, '') || ' ')
+                        LIKE ('% ' || $1 || ' %') ESCAPE '!'
+                """,
+                alias_where="""
+                    COALESCE(a.alias_norm, '') LIKE ('%' || $1 || '%') ESCAPE '!'
+                    AND (' ' || COALESCE(a.alias_norm, '') || ' ')
+                        LIKE ('% ' || $1 || ' %') ESCAPE '!'
+                """,
+                limit_param=2,
+            ),
             escaped_query,
             limit,
         )
@@ -325,73 +303,40 @@ async def get_movies_like(query: str, limit: int = 20):
             return [dict(row) for row in rows]
 
         # 2. SO'Z BOSHI BO'YICHA QIDIRUV
-
+        params: list = []
         clauses_title = []
         clauses_alias = []
-        params = []
 
-        for index, token in enumerate(tokens, start=1):
+        for token in tokens:
+            esc = _escape_like(token)
+            params.append(f"%{esc}%")
+            sub_i = len(params)
+            params.append(f"% {esc}%")
+            word_i = len(params)
+
             clauses_title.append(
-                f"""
-                (
-                    ' ' || COALESCE(m.title_norm, '') || ' '
-                ) LIKE ${index} ESCAPE '!'
-                """
+                f"""(
+                    COALESCE(m.title_norm, '') LIKE ${sub_i} ESCAPE '!'
+                    AND (' ' || COALESCE(m.title_norm, '') || ' ')
+                        LIKE ${word_i} ESCAPE '!'
+                )"""
             )
-
             clauses_alias.append(
-                f"""
-                (
-                    ' ' || COALESCE(a.alias_norm, '') || ' '
-                ) LIKE ${index} ESCAPE '!'
-                """
+                f"""(
+                    COALESCE(a.alias_norm, '') LIKE ${sub_i} ESCAPE '!'
+                    AND (' ' || COALESCE(a.alias_norm, '') || ' ')
+                        LIKE ${word_i} ESCAPE '!'
+                )"""
             )
 
-            params.append(
-                f"% {_escape_like(token)}%"
-            )
-
-        limit_param = len(params) + 1
         params.append(limit)
 
         rows = await conn.fetch(
-            f"""
-            WITH cand AS (
-                SELECT
-                    m.channel_id,
-                    m.message_id,
-                    COALESCE(m.title_raw, m.title) AS title,
-                    2 AS rank,
-                    m.created_at
-                FROM movies AS m
-                WHERE {" AND ".join(clauses_title)}
-
-                UNION ALL
-
-                SELECT
-                    m.channel_id,
-                    m.message_id,
-                    COALESCE(m.title_raw, m.title) AS title,
-                    2 AS rank,
-                    m.created_at
-                FROM movies AS m
-                JOIN movie_aliases AS a
-                    ON a.channel_id = m.channel_id
-                   AND a.message_id = m.message_id
-                WHERE {" AND ".join(clauses_alias)}
-            )
-            SELECT DISTINCT ON (channel_id, message_id)
-                title,
-                message_id,
-                channel_id
-            FROM cand
-            ORDER BY
-                channel_id,
-                message_id,
-                rank,
-                created_at DESC
-            LIMIT ${limit_param}
-            """,
+            _ranked_sql(
+                title_where=" AND ".join(clauses_title),
+                alias_where=" AND ".join(clauses_alias),
+                limit_param=len(params),
+            ),
             *params,
         )
 
@@ -399,72 +344,80 @@ async def get_movies_like(query: str, limit: int = 20):
             return [dict(row) for row in rows]
 
         # 3. SUBSTRING BO'YICHA QIDIRUV
-
+        params = []
         clauses_title = []
         clauses_alias = []
-        params = []
 
-        for index, token in enumerate(tokens, start=1):
+        for token in tokens:
+            params.append(f"%{_escape_like(token)}%")
+            i = len(params)
             clauses_title.append(
-                f"""
-                COALESCE(m.title_norm, '')
-                LIKE ${index} ESCAPE '!'
-                """
+                f"COALESCE(m.title_norm, '') LIKE ${i} ESCAPE '!'"
             )
-
             clauses_alias.append(
-                f"""
-                COALESCE(a.alias_norm, '')
-                LIKE ${index} ESCAPE '!'
-                """
+                f"COALESCE(a.alias_norm, '') LIKE ${i} ESCAPE '!'"
             )
 
-            params.append(
-                f"%{_escape_like(token)}%"
-            )
-
-        limit_param = len(params) + 1
         params.append(limit)
 
         rows = await conn.fetch(
-            f"""
-            WITH cand AS (
-                SELECT
-                    m.channel_id,
-                    m.message_id,
-                    COALESCE(m.title_raw, m.title) AS title,
-                    3 AS rank,
-                    m.created_at
-                FROM movies AS m
-                WHERE {" AND ".join(clauses_title)}
-
-                UNION ALL
-
-                SELECT
-                    m.channel_id,
-                    m.message_id,
-                    COALESCE(m.title_raw, m.title) AS title,
-                    3 AS rank,
-                    m.created_at
-                FROM movies AS m
-                JOIN movie_aliases AS a
-                    ON a.channel_id = m.channel_id
-                   AND a.message_id = m.message_id
-                WHERE {" AND ".join(clauses_alias)}
-            )
-            SELECT DISTINCT ON (channel_id, message_id)
-                title,
-                message_id,
-                channel_id
-            FROM cand
-            ORDER BY
-                channel_id,
-                message_id,
-                rank,
-                created_at DESC
-            LIMIT ${limit_param}
-            """,
+            _ranked_sql(
+                title_where=" AND ".join(clauses_title),
+                alias_where=" AND ".join(clauses_alias),
+                limit_param=len(params),
+            ),
             *params,
         )
 
         return [dict(row) for row in rows]
+
+
+def _ranked_sql(*, title_where: str, alias_where: str, limit_param: int) -> str:
+    """
+    Nom va alias bo'yicha topilganlarni birlashtiradi, har bir kinoni
+    bir marta qoldiradi (eng mos varianti bilan) va moslik bo'yicha
+    tartiblab LIMIT qo'llaydi.
+
+    Avval DISTINCT ON natijasi channel_id/message_id bo'yicha tartiblanib
+    LIMIT qilinardi, shuning uchun eng mos kinolar kesilib qolishi mumkin edi.
+    """
+    return f"""
+        WITH cand AS (
+            SELECT
+                m.channel_id,
+                m.message_id,
+                COALESCE(m.title_raw, m.title) AS title,
+                length(COALESCE(m.title_norm, '')) AS match_len,
+                m.created_at
+            FROM movies AS m
+            WHERE {title_where}
+
+            UNION ALL
+
+            SELECT
+                m.channel_id,
+                m.message_id,
+                COALESCE(m.title_raw, m.title) AS title,
+                length(COALESCE(a.alias_norm, '')) AS match_len,
+                m.created_at
+            FROM movies AS m
+            JOIN movie_aliases AS a
+                ON a.channel_id = m.channel_id
+               AND a.message_id = m.message_id
+            WHERE {alias_where}
+        ),
+        best AS (
+            SELECT DISTINCT ON (channel_id, message_id)
+                title,
+                message_id,
+                channel_id,
+                match_len,
+                created_at
+            FROM cand
+            ORDER BY channel_id, message_id, match_len, created_at DESC
+        )
+        SELECT title, message_id, channel_id
+        FROM best
+        ORDER BY match_len, created_at DESC, message_id DESC
+        LIMIT ${limit_param}
+    """

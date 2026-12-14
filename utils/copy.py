@@ -3,13 +3,9 @@ import asyncio
 import logging
 from aiogram.exceptions import TelegramBadRequest, TelegramAPIError
 
-from utils.ttl import delete_later
+from utils.ttl import schedule_message_delete
 
 logger = logging.getLogger(__name__)
-
-# Fon vazifalariga havolani saqlaymiz: aks holda Python ularni
-# garbage collector orqali bekor qilib yuborishi mumkin.
-_BACKGROUND_TASKS: set[asyncio.Task] = set()
 
 _MISSING_SRC_MARKERS = (
     "message to copy not found",
@@ -77,14 +73,10 @@ async def safe_copy_with_ttl(
             logger.exception("copy_message failed with TelegramAPIError (fallback path)")
             raise
 
-    # 3) TTL delete -> background task (MUHIM!)
+    # 3) TTL delete -> bazaga yoziladi, restartdan keyin ham o'chiriladi
     try:
-        task = asyncio.create_task(
-            delete_later(bot, chat_id, sent.message_id, seconds=ttl_sec)
-        )
-        _BACKGROUND_TASKS.add(task)
-        task.add_done_callback(_BACKGROUND_TASKS.discard)
+        await schedule_message_delete(bot, chat_id, sent.message_id, ttl_sec)
     except Exception:
-        logger.exception("delete_later scheduling failed (non-fatal)")
+        logger.exception("delete scheduling failed (non-fatal)")
 
     return True

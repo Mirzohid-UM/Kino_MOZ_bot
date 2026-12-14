@@ -142,3 +142,9 @@ Qo'shimcha: `/api/movies/{id}/watch` ga 10 soniyalik cheklov, qidiruv faqat
 shaxsiy chatda. Deploy uchun: `DEPLOY.md`, `Dockerfile.api`, `.dockerignore`,
 `webapp/main.py` (React build'ni beradi), `handlers/start.py` + `config.py`
 (`WEBAPP_URL`).
+
+## Keyin qo'shilgan tuzatishlar (bazaga oid)
+
+- **6 soatlik o'chirish restartda yo'qolardi.** Endi har bir o'chirish `pending_deletes` jadvaliga yoziladi. Bot ishga tushganda va keyin har daqiqada vaqti kelganlarini o'chiradi. 48 soatdan eski xabarlar (Telegram baribir o'chirmaydi) navbatdan olib tashlanadi. Baza ishlamasa, eski usulda xotirada kutadi.
+- **Qidiruv sekin va tartibsiz edi.** `pg_trgm` va `title_norm`/`alias_norm` uchun trigram GIN indekslari qo'shildi. Natijalar endi moslik bo'yicha tartiblanadi (avval aniqroq va qisqaroq nomlar, keyin yangilari), oldin esa `message_id` bo'yicha kesilardi.
+- **Migratsiya:** faqat qo'shadi (`IF NOT EXISTS`), hech narsani o'chirmaydi. `pg_advisory_xact_lock` bilan ikki nusxa bir vaqtda migratsiya qilmaydi. `pg_trgm` yaratishga huquq bo'lmasa, bot baribir ishga tushadi, qidiruv indekssiz ishlaydi. Takroriy unique indekslarga tegilmadi.
