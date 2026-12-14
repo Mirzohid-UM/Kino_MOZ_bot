@@ -1,7 +1,11 @@
 import logging
 import time
 
-from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+)
 from fastapi import (
     APIRouter,
     Depends,
@@ -42,6 +46,11 @@ router = APIRouter()
 WATCH_COOLDOWN_SEC = 10
 _LAST_WATCH: dict[int, float] = {}
 _LAST_WATCH_MAX = 5000
+
+_OPEN_BOT_HINT = (
+    "Bot bilan shaxsiy chatni oching va "
+    "/start buyrug‘ini yuboring."
+)
 
 
 
@@ -292,10 +301,24 @@ async def watch_movie(
     except TelegramForbiddenError:
         raise HTTPException(
             status_code=403,
-            detail=(
-                "Bot bilan shaxsiy chatni oching va "
-                "/start buyrug‘ini yuboring."
-            ),
+            detail=_OPEN_BOT_HINT,
+        )
+
+    except TelegramBadRequest as exc:
+        # Foydalanuvchi botni hali ochmagan: Telegram "chat not found" deydi.
+        if "chat not found" not in str(exc).lower():
+            logger.exception(
+                "Failed to send movie: user=%s movie=%s",
+                user_id,
+                movie_id,
+            )
+            raise HTTPException(
+                status_code=502,
+                detail="Telegram orqali kino yuborilmadi.",
+            )
+        raise HTTPException(
+            status_code=403,
+            detail=_OPEN_BOT_HINT,
         )
 
     except TelegramAPIError:
