@@ -54,7 +54,7 @@ from service.subscription_request_notifications import (
 from utils.copy import safe_copy_with_ttl
 from config import ADMIN_IDS
 from db.admin_delete import get_movie as get_movie_row
-from db.movie_meta import poster_file_id
+from db.movie_meta import poster_file_id, set_manual_poster
 from db.catalog import get_new_movies
 from service.movie_delete import ChannelDeleteError, remove_movie
 
@@ -302,6 +302,55 @@ async def admin_delete_movie(
         raise HTTPException(status_code=502,
                             detail=f"Kanaldan o'chmadi: {e}") from e
     return {"ok": True, "channel_already_gone": gone}
+
+
+POSTER_MAX_BYTES = 5 * 1024 * 1024
+_IMAGE_MAGIC = (b"\xff\xd8\xff", b"\x89PNG", b"RIFF")  # jpeg, png, webp
+
+
+@router.post("/api/movies/{movie_id}/poster")
+async def admin_set_poster(
+    movie_id: int,
+    request: Request,
+    user: dict = Depends(get_current_user),
+):
+    """Faqat admin: rasm (raw body) kino posteri bo'ladi, hamma sifatlariga.
+
+    Rasm adminning bot chatiga ovozsiz yuboriladi: Telegram file_id olinadi
+    va /api/posters/<id> orqali ko'rsatiladi.
+    """
+    from aiogram.types import BufferedInputFile
+
+    user_id = int(user["id"])
+    if user_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Faqat admin uchun.")
+    movie = await get_movie_row(movie_id)
+    if not movie:
+        raise HTTPException(status_code=404, detail="Kino topilmadi.")
+
+    data = await request.body()
+    if not data or len(data) > POSTER_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Rasm 5 MB dan oshmasin.")
+    if not data.startswith(_IMAGE_MAGIC):
+        raise HTTPException(status_code=415, detail="Faqat JPG, PNG yoki WEBP rasm.")
+
+    try:
+        msg = await request.app.state.bot.send_photo(
+            chat_id=user_id,
+            photo=BufferedInputFile(data, filename="poster.jpg"),
+            caption=f"🖼 Poster yangilandi: {(movie['title'] or '')[:80]}",
+            disable_notification=True,
+        )
+    except TelegramAPIError as e:
+        logger.warning("poster upload failed movie=%s: %s", movie_id, e)
+        raise HTTPException(status_code=502,
+                            detail="Rasm Telegram'ga yuklanmadi. Botga /start bosilganmi?") from e
+
+    ids = await set_manual_poster(movie_id, msg.photo[-1].file_id, user_id)
+    for mid in ids:
+        _POSTER_CACHE.pop(mid, None)
+    meta = await get_catalog_movie(movie_id)
+    return {"ok": True, "poster_url": (meta or {}).get("poster_url"), "ids": ids}
 
 
 @router.get("/api/catalog/new")

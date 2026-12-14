@@ -63,3 +63,11 @@ export function deleteMovie(movieId, initData, fromChannel) {
 export function getNewMovies(initData) {
   return apiRequest('/api/catalog/new', initData)
 }
+
+export function uploadPoster(movieId, initData, blob) {
+  return apiRequest(`/api/movies/${movieId}/poster`, initData, {
+    method: 'POST',
+    headers: { 'Content-Type': blob.type || 'image/jpeg' },
+    body: blob,
+  })
+}

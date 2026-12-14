@@ -528,6 +528,17 @@ function App() {
         onWatch={handleWatch}
         initData={initData}
         isAdmin={Boolean(state.data?.user?.is_admin)}
+        onPosterChanged={(ids, posterUrl) => {
+          // Yangi poster: oyna, katalog va "Yangi" qatorida darhol ko'rinadi.
+          const changed = new Set(ids)
+          const apply = (list) =>
+            list.map((m) => (changed.has(m.id) ? { ...m, poster_url: posterUrl } : m))
+          setSelectedMovie((current) =>
+            current ? { ...current, poster_url: posterUrl } : current,
+          )
+          setMovies(apply)
+          setNewMovies(apply)
+        }}
         onDeleted={(deletedId) => {
           setSelectedMovieId(null)
           // Variant o'chsa, katalogdagi kartochka boshqa variant bilan qolishi

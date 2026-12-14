@@ -82,7 +82,9 @@ async def get_catalog_movies(
                     )
               )
             -- A-Z: sifat belgilari va emojisiz nom bo'yicha
-            ORDER BY {_SORT_KEY}, m.id DESC
+            -- raqam bilan boshlanadigan nomlar ("12 jahldor erkak") oxirida
+            -- ([[:alpha:]] emas: C locale'da kirill harflarini ham oxirga tushirardi)
+            ORDER BY ({_SORT_KEY} ~ '^[0-9]'), {_SORT_KEY}, m.id DESC
             LIMIT $1 OFFSET $2
             """,
             limit,

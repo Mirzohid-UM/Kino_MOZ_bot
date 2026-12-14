@@ -1189,3 +1189,28 @@
   background: rgba(0, 0, 0, 0.65);
   font-size: 11px;
 }
+
+/* Admin: poster almashtirish */
+.admin-poster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.admin-poster button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(169, 127, 255, 0.35);
+  background: rgba(129, 76, 220, 0.14);
+  color: #e6dcff;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.admin-poster button:disabled {
+  opacity: 0.6;
+}

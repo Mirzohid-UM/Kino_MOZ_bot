@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { getYouTubeEmbedUrl, isSafeHttpUrl } from '../utils/youtube'
 import MovieFeedback from './MovieFeedback'
 import AdminDelete from './AdminDelete'
+import AdminPoster from './AdminPoster'
 
 function MovieModal({
   selectedMovie,
@@ -16,6 +17,7 @@ function MovieModal({
   initData,
   isAdmin,
   onDeleted,
+  onPosterChanged,
 }) {
   // Sifat variantlari bo'lsa, standart - eng yuqori sifat (ro'yxatda birinchi).
   const variants = selectedMovie?.variants || []
@@ -166,6 +168,14 @@ function MovieModal({
               <p className="security-note">
                 🔒 Kino Telegram shaxsiy chatiga yuboriladi.
               </p>
+
+              {isAdmin && (
+                <AdminPoster
+                  movieId={selectedMovie.id}
+                  initData={initData}
+                  onChanged={onPosterChanged}
+                />
+              )}
 
               {isAdmin && (
                 <AdminDelete

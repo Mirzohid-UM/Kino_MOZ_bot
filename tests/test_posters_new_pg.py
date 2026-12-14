@@ -165,3 +165,46 @@ class PostersPgTest(PgTestCase):
         self.assertEqual(resp.body, b"JPEG")
         await r.manual_poster(a, req)                       # keshdan
         bot.get_file.assert_awaited_once_with("FID")
+
+
+class PosterUploadAndSortPgTest(PostersPgTest):
+
+    async def test_digits_sort_last(self):
+        from db.catalog import get_catalog_movies
+
+        n = await self._post(1, "12 Jahldor erkak")
+        b = await self._post(2, "Betman")
+        a = await self._post(3, "Avatar")
+        k = await self._post(4, "Шрек")
+        n2 = await self._post(5, "1+1")
+        self.assertEqual([x["id"] for x in await get_catalog_movies(10)],
+                         [a, b, k, n2, n])
+
+    async def test_api_upload_poster(self):
+        import webapp.api.routes as r
+        from fastapi import HTTPException
+
+        a = await self._post(1, "Avatar 480p")
+        a2 = await self._post(2, "Avatar 1080p")
+        sent = SimpleNamespace(photo=[SimpleNamespace(file_id="s"),
+                                      SimpleNamespace(file_id="BIG")])
+        bot = MagicMock(send_photo=AsyncMock(return_value=sent))
+
+        def req(body):
+            return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(bot=bot)),
+                                   body=AsyncMock(return_value=body))
+
+        jpeg = b"\xff\xd8\xff" + b"0" * 100
+        with patch.object(r, "ADMIN_IDS", {1}):
+            with self.assertRaises(HTTPException) as cm:
+                await r.admin_set_poster(a, req(jpeg), user={"id": 99})
+            self.assertEqual(cm.exception.status_code, 403)
+            with self.assertRaises(HTTPException) as cm:
+                await r.admin_set_poster(a, req(b"<html>"), user={"id": 1})
+            self.assertEqual(cm.exception.status_code, 415)
+
+            out = await r.admin_set_poster(a, req(jpeg), user={"id": 1})
+        self.assertEqual(sorted(out["ids"]), sorted([a, a2]))
+        self.assertTrue(out["poster_url"].startswith(f"/api/posters/{a}?v="))
+        self.assertTrue(bot.send_photo.call_args.kwargs["disable_notification"])
+        self.assertEqual((await self._meta(a2))["poster_file_id"], "BIG")
