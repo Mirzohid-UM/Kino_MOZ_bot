@@ -11,7 +11,7 @@ from utils.copy import safe_copy_with_ttl
 from db.movies import delete_movie_by_message_id
 from db.access import has_access
 from service.search import find_top_movies
-from service.kinds import KIND_SERIES, detect_kind, series_key_for
+from service.kinds import KIND_SERIES, detect_kind, number_in_title, series_key_for
 
 router = Router()
 logger: Logger = logging.getLogger(__name__)
@@ -51,8 +51,14 @@ def _episode_label(it: dict) -> str:
 def _item_text(it: dict) -> str:
     title = (it.get("title") or "").replace("\n", " ").strip()
     label = _episode_label(it)
-    if label and detect_kind(title).episode == it.get("episode"):
-        label = ""  # "S01E05" yoki "5-qism" nomda allaqachon bor
+    if label:
+        in_title = detect_kind(title)
+        if it.get("season") is None:
+            # "5-qism", "S01E05" yoki oxiridagi "5" nomda allaqachon bor
+            if number_in_title(title) == it.get("episode"):
+                label = ""
+        elif (in_title.season, in_title.episode) == (it.get("season"), it.get("episode")):
+            label = ""  # "S01E05" / "1-fasl 5-qism" nomda allaqachon bor
     if not title:
         return _btn_text(title)
     # Uzun nom kesilganda ham qism raqami ko'rinib tursin

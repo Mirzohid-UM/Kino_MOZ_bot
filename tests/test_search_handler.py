@@ -100,6 +100,18 @@ class SearchHandlerTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("kino topilmadi", text)
         self.assertEqual([t for t, _ in kb], ["📺 Seriallar (1)"])
 
+    def test_item_text_does_not_repeat_number(self):
+        cases = [
+            (item(1, "Biz barchamiz o'likmiz 1", "series", None, 1), "Biz barchamiz o'likmiz 1"),
+            (item(1, "Biz barchamiz o'likmiz", "series", 1, 8), "Biz barchamiz o'likmiz (1-fasl 8-qism)"),
+            (item(1, "Wonder Man - S01E03 - X.mkv", "series", 1, 3), "Wonder Man - S01E03 - X.mkv"),
+            (item(1, "Ivan va Bo'ri 6-qism", "series", None, 6), "Ivan va Bo'ri 6-qism"),
+            (item(1, "Jigar", "series", None, 2), "Jigar (2-qism)"),
+            (item(1, "Jigar 2", "film", None, 2), "Jigar 2"),
+        ]
+        for it, text in cases:
+            self.assertEqual(hs._item_text(it), text)
+
     async def test_nothing(self):
         msg, _ = await self.run_search([])
         self.assertIn("topilmadi", msg.answer.call_args.args[0])
