@@ -4,7 +4,7 @@ from logging import Logger
 
 from aiogram import Router, F, types
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 
 from utils.search_cache import SEARCH_CACHE
 from utils.copy import safe_copy_with_ttl
@@ -19,6 +19,7 @@ PAGE_SIZE = 5
 CACHE_TTL = 10 * 60
 TTL = 6 * 60 * 60  # 6 soat
 TTL_HOURS = TTL // 3600
+SEND_FAILED_TEXT = "⚠️ Kinoni yuborib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring."
 
 def _cleanup_cache():
     now = time.time()
@@ -99,15 +100,21 @@ async def search_movie(message: types.Message):
     # agar bitta bo‘lsa darrov yuboramiz
     if len(items) == 1:
         it = items[0]
-        ok = await safe_copy_with_ttl(
-            bot=message.bot,
-            chat_id=message.from_user.id,
-            from_chat_id=int(it["channel_id"]),
-            message_id=int(it["message_id"]),
-            ttl_sec=TTL,
-            protect=True,
-            disable_notification=True,
-        )
+        try:
+            ok = await safe_copy_with_ttl(
+                bot=message.bot,
+                chat_id=message.from_user.id,
+                from_chat_id=int(it["channel_id"]),
+                message_id=int(it["message_id"]),
+                ttl_sec=TTL,
+                protect=True,
+                disable_notification=True,
+            )
+        except TelegramAPIError:
+            # Avval xato foydalanuvchiga javobsiz yutilib ketardi.
+            logger.exception("search: copy failed msg=%s", it["message_id"])
+            await message.answer(SEND_FAILED_TEXT)
+            return
 
         if ok:
             await message.answer(
@@ -211,15 +218,21 @@ async def movie_callback(call: types.CallbackQuery):
     item = data["items"][index]
     msg_id = int(item["message_id"])
 
-    ok = await safe_copy_with_ttl(
-        bot=call.message.bot,
-        chat_id=call.from_user.id,
-        from_chat_id=int(item["channel_id"]),
-        message_id=msg_id,
-        ttl_sec=6 * 60 * 60,
-        protect=True,
-        disable_notification=True,
-    )
+    try:
+        ok = await safe_copy_with_ttl(
+            bot=call.message.bot,
+            chat_id=call.from_user.id,
+            from_chat_id=int(item["channel_id"]),
+            message_id=msg_id,
+            ttl_sec=6 * 60 * 60,
+            protect=True,
+            disable_notification=True,
+        )
+    except TelegramAPIError:
+        # Avval xato foydalanuvchiga javobsiz yutilib ketardi.
+        logger.exception("movie_callback: copy failed msg=%s", msg_id)
+        await call.answer(SEND_FAILED_TEXT, show_alert=True)
+        return
 
     if ok:
         await call.answer()
