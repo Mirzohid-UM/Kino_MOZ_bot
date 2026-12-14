@@ -447,8 +447,15 @@ async def count_active_subs() -> int:
     now = int(time.time())
 
     async with pool.acquire() as conn:
+        # Ban qilinganlar faol obunachi hisoblanmaydi (has_access bilan bir xil).
         val = await conn.fetchval(
-            "SELECT COUNT(*) FROM user_access WHERE expires_at > $1",
+            """
+            SELECT COUNT(*)
+            FROM user_access AS ua
+            LEFT JOIN users AS u ON u.user_id = ua.user_id
+            WHERE ua.expires_at > $1
+              AND COALESCE(u.is_banned, 0) = 0
+            """,
             now
         )
         return int(val or 0)
