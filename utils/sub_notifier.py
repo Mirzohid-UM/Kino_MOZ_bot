@@ -56,13 +56,19 @@ async def run_sub_expiry_notifier(bot, *, admin_url: str, interval_sec: int = 60
         try:
             now = int(time.time())
 
-            # d3: 72 soat +/- 30 daqiqa
-            d3_start = now + 3 * 86400 - 1800
-            d3_end = now + 3 * 86400 + 1800
+            # Avval faqat +/- 30 daqiqalik oyna tekshirilardi: bot shu paytda
+            # o'chiq bo'lsa, eslatma umuman ketmasdi. Endi oyna "qolgan vaqt
+            # shu chegaradan kam" bo'yicha; takrorni was_notified to'xtatadi.
+            # Chegaralar db/access.py dagi _skip_immediate_reminders bilan bir xil.
+            slack = 1800
 
-            # d1: 24 soat +/- 30 daqiqa
-            d1_start = now + 1 * 86400 - 1800
-            d1_end = now + 1 * 86400 + 1800
+            # d1: 1 kun (+30 daqiqa) yoki undan kam qoldi
+            d1_start = now + 1
+            d1_end = now + 1 * 86400 + slack + 1
+
+            # d3: 1 kundan ko'p, 3 kun (+30 daqiqa) yoki undan kam qoldi
+            d3_start = d1_end
+            d3_end = now + 3 * 86400 + slack + 1
 
             for kind, start_ts, end_ts in (("d3", d3_start, d3_end), ("d1", d1_start, d1_end)):
                 rows = await get_expiring_between(start_ts, end_ts, limit=2000) # ✅ await
