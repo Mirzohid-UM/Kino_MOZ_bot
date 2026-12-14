@@ -331,6 +331,18 @@ function App() {
 
     const result = await response.json()
 
+    if (response.status === 404) {
+      // Post kanalda yo'q edi: server kinoni bazadan o'chirdi.
+      // Kartochkani ro'yxatdan olib tashlaymiz.
+      const goneId = variantId || selectedMovieId
+      setMovies((current) => current.filter((m) => m.id !== goneId))
+      setNewMovies((current) => current.filter((m) => m.id !== goneId))
+      setCatalogRetry((value) => value + 1)
+      throw new Error(
+        'Bu kino kanaldan o‘chib ketgan ekan, ro‘yxatdan olib tashlandi.'
+      )
+    }
+
     if (!response.ok) {
       throw new Error(
         result.detail || 'Kinoni yuborishda xatolik.'
@@ -521,6 +533,7 @@ function App() {
           // Variant o'chsa, katalogdagi kartochka boshqa variant bilan qolishi
           // mumkin: ro'yxatni qayta yuklaymiz.
           setMovies((current) => current.filter((m) => m.id !== deletedId))
+          setNewMovies((current) => current.filter((m) => m.id !== deletedId))
           setCatalogRetry((value) => value + 1)
         }}
        />)}

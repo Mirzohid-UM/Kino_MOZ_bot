@@ -14,6 +14,11 @@ function AdminDelete({ movieId, label, initData, onDeleted }) {
     try {
       const response = await deleteMovie(movieId, initData, confirm === 'channel')
       const result = await response.json().catch(() => ({}))
+      if (response.status === 404) {
+        // Allaqachon o'chirilgan (masalan, post kanalda yo'q edi).
+        onDeleted(movieId)
+        return
+      }
       if (!response.ok) {
         throw new Error(result.detail || 'O‘chirib bo‘lmadi.')
       }
