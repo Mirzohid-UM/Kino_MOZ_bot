@@ -677,8 +677,13 @@ async def migrate_search_indexes(conn) -> None:
 _MIGRATION_LOCK_KEY = 728_311_905
 
 
-async def init_db() -> None:
-    pool = get_pool()
+async def init_db(pool=None) -> None:
+    """Idempotent migratsiyalar. Bot ham, API ham ishga tushganda chaqiradi.
+
+    pg_advisory_xact_lock bir vaqtda faqat bitta jarayon migratsiya qilishini
+    ta'minlaydi; qolganlari kutadi va keyin hech narsa o'zgartirmaydi.
+    """
+    pool = pool or get_pool()
 
     async with pool.acquire() as conn:
         async with conn.transaction():

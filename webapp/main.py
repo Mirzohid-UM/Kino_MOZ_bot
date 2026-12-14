@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from config import TOKEN
 from db.core import init_pool, get_pool
+from db.migrations import init_db
 from webapp.api.routes import router as api_router
 
 logging.basicConfig(
@@ -29,8 +30,17 @@ DIST_DIR = Path(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Migratsiyalarni bot service bajaradi (bot.py -> init_db()).
     pool = await init_pool(min_size=1, max_size=5)
+
+    # Bot ham, API ham bir xil idempotent migratsiyani bajaradi. init_db()
+    # pg_advisory_xact_lock ostida ishlaydi: ikkalasi bir vaqtda tursa,
+    # ikkinchisi kutadi va keyin hech narsa o'zgartirmaydi. Shuning uchun
+    # deploy tartibi muhim emas.
+    try:
+        await init_db()
+    except BaseException:
+        await pool.close()
+        raise
 
     bot = Bot(token=TOKEN)
     app.state.bot = bot
