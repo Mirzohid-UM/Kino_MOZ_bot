@@ -304,6 +304,42 @@ async def admin_delete_movie(
     return {"ok": True, "channel_already_gone": gone}
 
 
+class MovieEditIn(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=150)
+    description: str | None = Field(default=None, max_length=2000)
+    release_year: int | None = Field(default=None, ge=1888, le=2100)
+    genres: list[str] | None = Field(default=None, max_length=6)
+
+
+@router.patch("/api/movies/{movie_id}")
+async def admin_edit_movie(
+    movie_id: int,
+    payload: MovieEditIn,
+    user: dict = Depends(get_current_user),
+):
+    """Faqat admin: nom, tavsif, yil, janr (kinoning hamma sifatlariga)."""
+    from db.movie_meta import update_movie_info
+    from utils.search_cache import SEARCH_CACHE
+
+    user_id = int(user["id"])
+    if user_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Faqat admin uchun.")
+    if not await get_movie_row(movie_id):
+        raise HTTPException(status_code=404, detail="Kino topilmadi.")
+
+    changes = {k: getattr(payload, k) for k in payload.model_fields_set}
+    if "title" in changes and not (changes["title"] or "").strip():
+        raise HTTPException(status_code=422, detail="Nom bo'sh bo'lmasin.")
+    if any(len(g) > 40 for g in changes.get("genres") or []):
+        raise HTTPException(status_code=422, detail="Janr nomi juda uzun.")
+    try:
+        ids = await update_movie_info(movie_id, actor_id=user_id, **changes)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    SEARCH_CACHE.clear()
+    return {"ok": True, "ids": ids, "movie": await get_catalog_movie(movie_id)}
+
+
 POSTER_MAX_BYTES = 5 * 1024 * 1024
 _IMAGE_MAGIC = (b"\xff\xd8\xff", b"\x89PNG", b"RIFF")  # jpeg, png, webp
 

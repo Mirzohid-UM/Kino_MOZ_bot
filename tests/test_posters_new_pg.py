@@ -208,3 +208,54 @@ class PosterUploadAndSortPgTest(PostersPgTest):
         self.assertTrue(out["poster_url"].startswith(f"/api/posters/{a}?v="))
         self.assertTrue(bot.send_photo.call_args.kwargs["disable_notification"])
         self.assertEqual((await self._meta(a2))["poster_file_id"], "BIG")
+
+
+class AdminEditPgTest(PgTestCase):
+
+    async def _post(self, mid, title):
+        from db.movies import add_movie_with_aliases
+
+        await add_movie_with_aliases(title=title, aliases=[title], message_id=mid,
+                                     channel_id=-100, kind="film")
+        async with self.pool.acquire() as conn:
+            return await conn.fetchval(
+                "SELECT id FROM movies WHERE channel_id=-100 AND message_id=$1", mid)
+
+    async def test_edit_movie_api(self):
+        import webapp.api.routes as r
+        from db.movie_meta import set_manual_poster
+        from fastapi import HTTPException
+        from service.search import find_top_movies
+
+        a = await self._post(1, "Avatr 480p")
+        a2 = await self._post(2, "Avatr 1080p")
+        await set_manual_poster(a, "FID", 1)
+
+        with patch.object(r, "ADMIN_IDS", {1}):
+            with self.assertRaises(HTTPException) as cm:
+                await r.admin_edit_movie(a, r.MovieEditIn(title="X"), user={"id": 9})
+            self.assertEqual(cm.exception.status_code, 403)
+
+            out = await r.admin_edit_movie(
+                a, r.MovieEditIn(title="Avatar", description="Pandora",
+                                 release_year=2009, genres=["Fentezi", "Jangari"]),
+                user={"id": 1})
+        self.assertEqual(sorted(out["ids"]), sorted([a, a2]))
+        m = out["movie"]
+        self.assertEqual((m["title"], m["description"], m["release_year"], m["genres"]),
+                         ("Avatar", "Pandora", 2009, ["Fentezi", "Jangari"]))
+        self.assertTrue(m["poster_url"].startswith(f"/api/posters/{a}"))   # poster qoldi
+
+        async with self.pool.acquire() as conn:
+            keys = await conn.fetch("SELECT DISTINCT variant_key FROM movies")
+        self.assertEqual([k["variant_key"] for k in keys], ["avatar"])
+        # eski va yangi nom bilan ham topiladi
+        for q in ("avatr", "avatar"):
+            self.assertTrue(await find_top_movies(q, limit=5), q)
+
+        # faqat yil o'zgarsa, qolgani o'zgarmaydi
+        with patch.object(r, "ADMIN_IDS", {1}):
+            out = await r.admin_edit_movie(a2, r.MovieEditIn(release_year=None),
+                                           user={"id": 1})
+        self.assertEqual((out["movie"]["description"], out["movie"]["release_year"]),
+                         ("Pandora", None))

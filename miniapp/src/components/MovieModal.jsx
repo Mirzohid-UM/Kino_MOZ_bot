@@ -5,6 +5,7 @@ import { getYouTubeEmbedUrl, isSafeHttpUrl } from '../utils/youtube'
 import MovieFeedback from './MovieFeedback'
 import AdminDelete from './AdminDelete'
 import AdminPoster from './AdminPoster'
+import AdminEdit from './AdminEdit'
 
 function MovieModal({
   selectedMovie,
@@ -18,6 +19,7 @@ function MovieModal({
   isAdmin,
   onDeleted,
   onPosterChanged,
+  onEdited,
 }) {
   // Sifat variantlari bo'lsa, standart - eng yuqori sifat (ro'yxatda birinchi).
   const variants = selectedMovie?.variants || []
@@ -168,6 +170,15 @@ function MovieModal({
               <p className="security-note">
                 🔒 Kino Telegram shaxsiy chatiga yuboriladi.
               </p>
+
+              {isAdmin && (
+                <AdminEdit
+                  key={`edit-${selectedMovie.id}`}
+                  movie={selectedMovie}
+                  initData={initData}
+                  onSaved={onEdited}
+                />
+              )}
 
               {isAdmin && (
                 <AdminPoster

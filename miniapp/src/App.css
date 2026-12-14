@@ -1214,3 +1214,87 @@
 .admin-poster button:disabled {
   opacity: 0.6;
 }
+
+/* Admin: tahrirlash */
+.admin-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.admin-edit > button,
+.admin-edit-actions button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(169, 127, 255, 0.35);
+  background: rgba(129, 76, 220, 0.14);
+  color: #e6dcff;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.admin-edit-actions button.primary {
+  background: linear-gradient(110deg, #8747ed, #6331c3);
+  border-color: transparent;
+  color: #fff;
+}
+
+.admin-edit-form {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed rgba(169, 127, 255, 0.35);
+  border-radius: 14px;
+}
+
+.admin-edit-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #c9afff;
+}
+
+.admin-edit-form input,
+.admin-edit-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(169, 127, 255, 0.25);
+  background: rgba(10, 6, 20, 0.6);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.admin-edit-genres {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #c9afff;
+}
+
+.admin-edit-genres > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-edit-form p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.admin-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+button:disabled {
+  opacity: 0.6;
+}

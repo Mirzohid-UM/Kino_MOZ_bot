@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 
 from db.core import get_pool
@@ -143,3 +144,119 @@ async def poster_file_id(movie_id: int) -> str | None:
             "WHERE movie_id = $1 AND review_status = 'approved'",
             int(movie_id),
         )
+
+
+_UNSET = object()
+
+
+async def update_movie_info(
+    movie_id: int,
+    *,
+    actor_id: int,
+    title=_UNSET,
+    description=_UNSET,
+    release_year=_UNSET,
+    genres=_UNSET,
+) -> list[int]:
+    """Admin tahriri: kinoning barcha sifatdagi postlariga yoziladi.
+
+    - title: bot bazasidagi nom (qidiruv uchun eski nom alias bo'lib qoladi);
+      kanaldagi post matni o'zgarmaydi.
+    - description / release_year / genres: movie_metadata, manba 'manual'
+      (TMDB skripti endi ustidan yozmaydi). Berilmagan maydon o'zgarmaydi.
+    """
+    from db.utils import normalize
+    from service.quality import variant_key
+
+    ids = await group_ids(movie_id)
+    if not ids:
+        return []
+    now = int(time.time())
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            if title is not _UNSET:
+                raw = (title or "").strip()[:150]
+                norm = normalize(raw)
+                if not norm:
+                    raise ValueError("Nom bo'sh bo'lmasin.")
+                # Eski nom qidiruvda topilishi uchun alias bo'lib qoladi.
+                await conn.execute(
+                    """
+                    INSERT INTO movie_aliases (channel_id, message_id, alias_raw,
+                                               alias_norm, created_at)
+                    SELECT m.channel_id, m.message_id, v.raw, v.norm, $3
+                    FROM movies m,
+                         LATERAL (VALUES (COALESCE(m.title_raw, m.title), m.title_norm),
+                                         ($2::text, $4::text)) AS v(raw, norm)
+                    WHERE m.id = ANY($1::bigint[]) AND v.norm IS NOT NULL AND v.norm <> ''
+                      AND NOT EXISTS (
+                          SELECT 1 FROM movie_aliases a
+                          WHERE a.channel_id = m.channel_id
+                            AND a.message_id = m.message_id
+                            AND a.alias_norm = v.norm)
+                    """,
+                    ids, raw, now, norm,
+                )
+                await conn.execute(
+                    """
+                    UPDATE movies
+                    SET title = $2, title_raw = $2, title_norm = $3,
+                        variant_key = $4
+                    WHERE id = ANY($1::bigint[])
+                    """,
+                    ids, raw, norm, variant_key(raw),
+                )
+
+            fields = {}
+            if description is not _UNSET:
+                fields["description"] = (description or "").strip()[:2000] or None
+            if release_year is not _UNSET:
+                fields["release_year"] = int(release_year) if release_year else None
+            if genres is not _UNSET:
+                clean = []
+                for g in genres or []:
+                    g = str(g).strip()[:40]
+                    if g and g not in clean:
+                        clean.append(g)
+                fields["genres"] = clean[:6]
+
+            if fields:
+                cols = list(fields)
+                sets = ", ".join(f"{c} = EXCLUDED.{c}" for c in cols)
+                for mid in ids:
+                    await conn.execute(
+                        f"""
+                        INSERT INTO movie_metadata (
+                            movie_id, {", ".join(cols)}, metadata_source,
+                            review_status, reviewed_by, reviewed_at,
+                            created_at, updated_at
+                        )
+                        VALUES ($1, {", ".join(f"${i + 2}" for i in range(len(cols)))},
+                                'manual', 'approved', ${len(cols) + 2},
+                                ${len(cols) + 3}, ${len(cols) + 3}, ${len(cols) + 3})
+                        ON CONFLICT (movie_id) DO UPDATE SET
+                            {sets},
+                            metadata_source = 'manual',
+                            review_status = 'approved',
+                            reviewed_by = EXCLUDED.reviewed_by,
+                            reviewed_at = EXCLUDED.reviewed_at,
+                            updated_at = EXCLUDED.updated_at
+                        """,
+                        mid, *fields.values(), int(actor_id), now,
+                    )
+
+            await conn.execute(
+                """
+                INSERT INTO audit_log (actor_id, action, target_id, meta, created_at)
+                VALUES ($1, 'movie_edit', $2, $3::jsonb, $4)
+                """,
+                int(actor_id), int(movie_id),
+                json.dumps({
+                    "ids": ids,
+                    "title": None if title is _UNSET else title,
+                    **{k: v for k, v in fields.items()},
+                }, ensure_ascii=False),
+                now,
+            )
+    return ids

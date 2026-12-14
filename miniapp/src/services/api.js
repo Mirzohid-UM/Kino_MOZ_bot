@@ -71,3 +71,11 @@ export function uploadPoster(movieId, initData, blob) {
     body: blob,
   })
 }
+
+export function editMovie(movieId, initData, changes) {
+  return apiRequest(`/api/movies/${movieId}`, initData, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
+}

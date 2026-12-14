@@ -528,6 +528,23 @@ function App() {
         onWatch={handleWatch}
         initData={initData}
         isAdmin={Boolean(state.data?.user?.is_admin)}
+        onEdited={(ids, updated) => {
+          if (!updated) return
+          // Oyna, katalog va "Yangi" qatorida darhol yangilanadi.
+          const changed = new Set(ids)
+          const fields = {
+            title: updated.title,
+            release_year: updated.release_year,
+            genres: updated.genres,
+          }
+          const apply = (list) =>
+            list.map((m) => (changed.has(m.id) ? { ...m, ...fields } : m))
+          setSelectedMovie((current) =>
+            current ? { ...current, ...fields, description: updated.description } : current,
+          )
+          setMovies(apply)
+          setNewMovies(apply)
+        }}
         onPosterChanged={(ids, posterUrl) => {
           // Yangi poster: oyna, katalog va "Yangi" qatorida darhol ko'rinadi.
           const changed = new Set(ids)
