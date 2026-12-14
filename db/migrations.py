@@ -164,6 +164,84 @@ async def migrate_movies_table(conn) -> None:
     )
 
 
+MOVIE_KINDS = ("film", "series", "junk")
+KIND_SOURCES = ("auto", "manual")
+
+
+async def _constraint_exists(conn, table: str, name: str) -> bool:
+    return bool(await conn.fetchval(
+        """
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_constraint c
+            JOIN pg_class t ON t.oid = c.conrelid
+            JOIN pg_namespace ns ON ns.oid = t.relnamespace
+            WHERE ns.nspname = 'public'
+              AND t.relname = $1
+              AND c.conname = $2
+        )
+        """,
+        table, name,
+    ))
+
+
+async def migrate_movie_kind(conn) -> None:
+    """
+    Kino turi: film / series / junk. Hech narsa o'chirilmaydi, faqat belgilanadi.
+
+    - kind: standart 'film' (mavjud qatorlar ham film bo'lib qoladi);
+    - kind_source: 'auto' (qoida yoki parser) yoki 'manual' (admin tanlagan);
+      manual qiymatni avtomatik qoidalar hech qachon o'zgartirmaydi;
+    - series_key: guruhlash kaliti (qism/fasl raqamlarisiz nom);
+    - season, episode: aniqlangan bo'lsa fasl va qism raqami.
+
+    Doimiy DEFAULT bilan ADD COLUMN PostgreSQL 11+ da jadvalni qayta
+    yozmaydi, shuning uchun katta jadvalda ham tez.
+    """
+    await conn.execute(
+        """
+        ALTER TABLE movies
+        ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'film',
+        ADD COLUMN IF NOT EXISTS kind_source TEXT NOT NULL DEFAULT 'auto',
+        ADD COLUMN IF NOT EXISTS series_key TEXT,
+        ADD COLUMN IF NOT EXISTS season INTEGER,
+        ADD COLUMN IF NOT EXISTS episode INTEGER
+        """
+    )
+
+    if not await _constraint_exists(conn, "movies", "movies_kind_check"):
+        await conn.execute(
+            """
+            ALTER TABLE movies ADD CONSTRAINT movies_kind_check
+            CHECK (kind IN ('film', 'series', 'junk'))
+            """
+        )
+
+    if not await _constraint_exists(conn, "movies", "movies_kind_source_check"):
+        await conn.execute(
+            """
+            ALTER TABLE movies ADD CONSTRAINT movies_kind_source_check
+            CHECK (kind_source IN ('auto', 'manual'))
+            """
+        )
+
+    # Mini App katalogi: WHERE kind = 'film' ORDER BY created_at DESC, id DESC
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_movies_kind_created
+        ON movies(kind, created_at DESC, id DESC)
+        """
+    )
+    # Serial qismlarini guruhlash va "Seriallar (N)" uchun
+    await conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_movies_series_key
+        ON movies(channel_id, series_key)
+        WHERE series_key IS NOT NULL
+        """
+    )
+
+
 async def migrate_aliases_table(conn) -> None:
     await conn.execute(
         """
@@ -608,6 +686,7 @@ async def init_db() -> None:
                 "SELECT pg_advisory_xact_lock($1)", _MIGRATION_LOCK_KEY
             )
             await migrate_movies_table(conn)
+            await migrate_movie_kind(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_aliases_table(conn)
             await migrate_users_table(conn)
