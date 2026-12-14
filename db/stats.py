@@ -56,13 +56,15 @@ async def get_today_stats():
             """
         )
 
+        # Faqat bugun ALLAQACHON tugaganlar: kun oxirigacha tugaydiganlar
+        # "tugagan" deb sanalmaydi (yuqori chegara - hozirgi vaqt).
         expired = await conn.fetchval(
             """
             SELECT COUNT(*)
             FROM user_access
-            WHERE expires_at >= $1 AND expires_at < $2
+            WHERE expires_at >= $1 AND expires_at <= $2
             """,
-            today_start, tomorrow_start
+            today_start, int(now.timestamp())
         )
 
         grants = await conn.fetchval(
