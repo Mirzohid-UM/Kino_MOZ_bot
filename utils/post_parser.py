@@ -34,6 +34,11 @@ _NOISE_PATTERNS = [
     r"\bt\.me/\S+",
     r"\btelegram\.me/\S+",
     r"@\w+",
+]
+
+# So'zga asoslangan reklama belgilari. "Multik: Shrek" yoki "Janri: Multik"
+# kabi maydon satrlariga qo'llanmaydi, aks holda kino nomi/janri yo'qolardi.
+_NOISE_WORDS = [
     r"\bgold\s+kinolar\b",
     r"\bkinolar\b",
     r"\bmultik\b",
@@ -62,6 +67,14 @@ def _strip_quotes(s: str) -> str:
     return (s or "").strip().strip('"“”„‟’‘‹›«»')
 
 
+# Title yoki Tili/Janri maydoni bo'lgan satr ("Multik: ...", "Janri: ...")
+_FIELD_LINE = re.compile(
+    r"^\s*(?:kino|film|serial|multfilm|multik|nomi|film\s*nomi|kino\s*nomi|"
+    r"name|title|tili?|janri?)\s*[:：]",
+    re.I,
+)
+
+
 def _is_noise_line(line: str) -> bool:
     s = (line or "").strip()
     if not s:
@@ -82,6 +95,13 @@ def _is_noise_line(line: str) -> bool:
         return True
 
     for p in _NOISE_PATTERNS:
+        if re.search(p, low):
+            return True
+
+    if _FIELD_LINE.match(_LEADING_DECOR.sub("", s)):
+        return False
+
+    for p in _NOISE_WORDS:
         if re.search(p, low):
             return True
 

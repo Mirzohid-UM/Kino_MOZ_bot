@@ -155,3 +155,13 @@ shaxsiy chatda. Deploy uchun: `DEPLOY.md`, `Dockerfile.api`, `.dockerignore`,
 - **Mini App qidiruvi imlo xatosini kechirmasdi.** Bot "avatr" ni topardi, Mini App esa "Kino topilmadi" derdi. Endi Mini App ham botdagi `find_top_movies` ni ishlatadi.
 - **2-3 harfli qidiruv alias bo'yicha topilgan kinoni tashlab yuborardi** (masalan "It" aliasi bilan "Ono"). Endi DB qaysi nom yoki alias bo'yicha topganini qaytaradi va tekshiruv shunga qaraydi.
 - **1 kunlik obuna berilgan zahoti "1 kun qoldi, uzaytirasizmi?" xabari ketardi.** Endi berish paytida tushib qolgan eslatmalar yuborilgan deb belgilanadi.
+
+### /start matni va boshqa auditlar bo‘yicha tuzatishlar (2026-12-14)
+
+- `/start`: ID satri olib tashlandi, foydalanuvchi ismi (HTML-escape qilingan) bilan salomlashadi; ruxsat bor/yo‘q holatlari uchun yangi matn.
+- Admin callback'larida `callback.answer()` yetishmasdi (tugma "loading"da qolardi) — qo‘shildi.
+- Broadcast rejimi 10 daqiqadan keyin o‘zi bekor bo‘ladi va `/cancel` bilan bekor qilinadi (oldin admin keyinroq tasodifan reply qilsa ham hammaga ketardi).
+- Post parser: "Multik: Shrek 2" satri reklama deb tashlanib, kino nomi "Tili: O'zbek" bo‘lib qolardi; "Janri: Multik" ham yo‘qolardi. Maydon satrlariga so‘z-filtr endi qo‘llanmaydi.
+- Mini App: `trailer_url` faqat http(s) bo‘lsa havola qilinadi (`javascript:` havolalar bloklandi).
+- API: `_LAST_WATCH` lug‘ati 5000 yozuvdan oshsa eski yozuvlar tozalanadi.
+- README: SQLAlchemy emas, asyncpg ishlatiladi.

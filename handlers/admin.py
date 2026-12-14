@@ -1,5 +1,6 @@
 # handlers/admin.py
 import logging
+import time
 
 from db.stats import get_today_stats
 
@@ -21,7 +22,21 @@ from db.broadcast import list_all_users, list_unsubscribed_users
 # ----------------------------
 router = Router()
 logger = logging.getLogger(__name__)
-broadcast_mode: dict[int, str] = {}  # user_id -> broadcast mode
+# user_id -> (broadcast mode, tanlangan vaqt)
+broadcast_mode: dict[int, tuple[str, float]] = {}
+# Rejim tanlangandan keyin shuncha vaqt ichida reply qilinmasa, bekor bo'ladi.
+# Aks holda admin keyinroq tasodifan reply qilsa, xabar hammaga ketib qolardi.
+BROADCAST_MODE_TTL_SEC = 10 * 60
+
+
+def _broadcast_active(uid: int) -> bool:
+    item = broadcast_mode.get(uid)
+    if not item:
+        return False
+    if time.monotonic() - item[1] > BROADCAST_MODE_TTL_SEC:
+        broadcast_mode.pop(uid, None)
+        return False
+    return True
 
 
 # ----------------------------
@@ -77,22 +92,26 @@ async def admin_panel(message: types.Message):
 @router.callback_query(F.data == "admin_bc")
 async def admin_bc(callback: types.CallbackQuery):
     if callback.from_user.id not in ADMIN_IDS:
+        await callback.answer()
         return
 
     await callback.message.edit_text(
         "📡 Qaysi guruhga yuborasiz?",
         reply_markup=bc_kb()
     )
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("bc_"))
 async def set_mode(callback: types.CallbackQuery):
     if callback.from_user.id not in ADMIN_IDS:
+        await callback.answer()
         return
 
-    broadcast_mode[callback.from_user.id] = callback.data
+    broadcast_mode[callback.from_user.id] = (callback.data, time.monotonic())
     await callback.message.edit_text(
-        "📨 Endi yubormoqchi bo‘lgan postingizga reply qiling."
+        "📨 Endi yubormoqchi bo‘lgan postingizga reply qiling.\n"
+        "Bekor qilish uchun: /cancel (10 daqiqadan keyin o‘zi bekor bo‘ladi)."
     )
     await callback.answer()  # loadingni yopadi
 
@@ -100,6 +119,7 @@ async def set_mode(callback: types.CallbackQuery):
 @router.callback_query(F.data == "admin_back")
 async def admin_back(callback: types.CallbackQuery):
     if callback.from_user.id not in ADMIN_IDS:
+        await callback.answer()
         return
 
     users = await count_users()
@@ -113,6 +133,17 @@ async def admin_back(callback: types.CallbackQuery):
         f"⏳ No sub: {no_expired}",
         reply_markup=admin_kb()
     )
+    await callback.answer()
+
+
+@router.message(
+    F.text == "/cancel",
+    F.from_user.id.in_(ADMIN_IDS),
+    F.from_user.id.func(_broadcast_active),
+)
+async def cancel_broadcast(message: types.Message):
+    broadcast_mode.pop(message.from_user.id, None)
+    await message.answer("❎ Broadcast bekor qilindi.")
 
 
 # ----------------------------
@@ -124,12 +155,13 @@ async def admin_back(callback: types.CallbackQuery):
 @router.message(
     F.reply_to_message,
     F.from_user.id.in_(ADMIN_IDS),
-    F.from_user.id.func(lambda uid: uid in broadcast_mode),
+    F.from_user.id.func(_broadcast_active),
 )
 async def handle_broadcast(message: types.Message):
-    mode = broadcast_mode.pop(message.from_user.id, None)
-    if not mode:
+    item = broadcast_mode.pop(message.from_user.id, None)
+    if not item:
         return
+    mode = item[0]
 
     if mode == "bc_all":
         user_ids = await list_all_users()
@@ -175,6 +207,7 @@ async def cache_info_cmd(message: types.Message):
 @router.callback_query(F.data == "admin_stats")
 async def admin_stats(callback: types.CallbackQuery):
     if callback.from_user.id not in ADMIN_IDS:
+        await callback.answer()
         return
 
     users = await count_users()
@@ -186,11 +219,13 @@ async def admin_stats(callback: types.CallbackQuery):
         f"💎 Active: {active}\n"
         f"⚠️ No sub: {users - active}"
     )
+    await callback.answer()
 
 
 @router.callback_query(F.data == "admin_users")
 async def admin_users(callback: types.CallbackQuery):
     if callback.from_user.id not in ADMIN_IDS:
+        await callback.answer()
         return
 
     users = await count_users()
@@ -200,6 +235,7 @@ async def admin_users(callback: types.CallbackQuery):
 @router.callback_query(F.data == "admin_clear_cache")
 async def clear_cache_cb(callback: types.CallbackQuery):
     if callback.from_user.id not in ADMIN_IDS:
+        await callback.answer()
         return
 
     SEARCH_CACHE.clear()
@@ -210,6 +246,7 @@ async def clear_cache_cb(callback: types.CallbackQuery):
 @router.callback_query(F.data == "admin_stats_full")
 async def full_stats(callback: types.CallbackQuery):
     if callback.from_user.id not in ADMIN_IDS:
+        await callback.answer()
         return
 
     stats = await get_today_stats()

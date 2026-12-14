@@ -41,6 +41,7 @@ router = APIRouter()
 
 WATCH_COOLDOWN_SEC = 10
 _LAST_WATCH: dict[int, float] = {}
+_LAST_WATCH_MAX = 5000
 
 
 
@@ -249,6 +250,11 @@ async def watch_movie(
             detail="Biroz kuting va qayta urinib ko‘ring.",
         )
     _LAST_WATCH[user_id] = now
+    if len(_LAST_WATCH) > _LAST_WATCH_MAX:
+        # Eski yozuvlarni tozalaymiz, aks holda lug'at cheksiz o'sadi.
+        for uid, ts in list(_LAST_WATCH.items()):
+            if now - ts >= WATCH_COOLDOWN_SEC:
+                _LAST_WATCH.pop(uid, None)
 
     # Obunani qayta tekshirish
     await require_active_subscription(user_id)

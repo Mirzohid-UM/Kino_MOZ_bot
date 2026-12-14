@@ -13,9 +13,9 @@ Telegram bot for searching and watching movies inside Telegram channels.
 ## 🛠 Tech stack
 - Python 3.11+
 - aiogram
-- PostgreSQL
-- SQLAlchemy
+- PostgreSQL (asyncpg, pg_trgm)
 - RapidFuzz
+- FastAPI + React/Vite Mini App (`Dockerfile.api`)
 
 ## ⚙️ Setup
 

@@ -1,4 +1,4 @@
-
+import html
 import logging
 
 from aiogram import Router, types
@@ -38,6 +38,14 @@ def catalog_kb() -> types.InlineKeyboardMarkup | None:
     return kb.as_markup()
 
 
+def _display_name(user: types.User) -> str:
+    """Foydalanuvchi ismi (HTML uchun xavfsiz, juda uzun bo'lsa qisqartiriladi)."""
+    name = (user.first_name or user.full_name or "").strip() or "do‘stim"
+    if len(name) > 40:
+        name = name[:40].rstrip() + "…"
+    return html.escape(name)
+
+
 @router.message(CommandStart())
 async def start_cmd(message: types.Message):
     user = message.from_user
@@ -57,9 +65,9 @@ async def start_cmd(message: types.Message):
     except Exception:
         logger.exception("clear_blocked_notifications failed")
 
-    base_text = (
-        "🎬 Kino botga xush kelib xush kelibsiz!\n\n"
-        f"🆔 Sizning ID: {user_id}\n\n"
+    greeting = (
+        f"👋 Assalomu alaykum, <b>{_display_name(user)}</b>!\n\n"
+        "🎬 Kino botimizga xush kelibsiz.\n\n"
     )
 
     try:
@@ -69,18 +77,22 @@ async def start_cmd(message: types.Message):
         allowed = False
 
     if allowed:
-        await message.answer(
-            base_text
-            + "✅ Sizda ruxsat bor.\n"
-            + "Kino nomini yozing (masalan: Avatar 2)",
-            reply_markup=catalog_kb(),
+        text = (
+            greeting
+            + "✅ Obunangiz faol.\n"
+            + "Kino nomini yozing, men topib beraman.\n"
+            + "Masalan: <i>Avatar 2</i>"
         )
+        if WEBAPP_URL:
+            text += "\n\nYoki «🎬 Kino katalogi» tugmasi orqali tanlang."
+        await message.answer(text, reply_markup=catalog_kb(), parse_mode="HTML")
         return
 
     await message.answer(
-        base_text
-        + "⛔ Sizda ruxsat yo‘q.\n"
-        + "Admin ruxsat bergandan keyin qidirish ishlaydi.\n\n"
-        + "Quyidagi tugma orqali ruxsat so‘rashingiz mumkin:",
+        greeting
+        + "🔒 Kinolarni ko‘rish uchun ruxsat kerak.\n"
+        + "Pastdagi «🔐 Ruxsat so‘rash» tugmasini bosing. "
+        + "Admin tasdiqlagach, kino nomini yozib qidirishingiz mumkin.",
         reply_markup=request_access_kb(),
+        parse_mode="HTML",
     )

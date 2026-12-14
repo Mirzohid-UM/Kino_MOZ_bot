@@ -29,3 +29,14 @@ export function getYouTubeEmbedUrl(rawUrl) {
     return null
   }
 }
+
+// Faqat http(s) havolalarni ochamiz: "javascript:" kabi havolalar
+// Mini App ichida kod ishga tushirib yuborishi mumkin.
+export function isSafeHttpUrl(rawUrl) {
+  try {
+    const url = new URL(String(rawUrl || '').trim())
+    return url.protocol === 'https:' || url.protocol === 'http:'
+  } catch {
+    return false
+  }
+}

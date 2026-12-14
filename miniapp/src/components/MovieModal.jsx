@@ -1,5 +1,5 @@
 
-import { getYouTubeEmbedUrl } from '../utils/youtube'
+import { getYouTubeEmbedUrl, isSafeHttpUrl } from '../utils/youtube'
 
 function MovieModal({
   selectedMovie,
@@ -87,7 +87,9 @@ function MovieModal({
                   'Bu kino haqida tavsif hozircha mavjud emas.'}
               </p>
 
-              {selectedMovie.trailer_url && (
+              {selectedMovie.trailer_url &&
+                (getYouTubeEmbedUrl(selectedMovie.trailer_url) ||
+                  isSafeHttpUrl(selectedMovie.trailer_url)) && (
                 <div className="trailer-section">
                   <h3>🎞️ Kino tizeri</h3>
 
@@ -100,7 +102,7 @@ function MovieModal({
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                     />
-                  ) : (
+                  ) : isSafeHttpUrl(selectedMovie.trailer_url) ? (
                     <a
                       href={selectedMovie.trailer_url}
                       target="_blank"
@@ -109,7 +111,7 @@ function MovieModal({
                     >
                       ▶️ Tizerni ochish
                     </a>
-                  )}
+                  ) : null}
                 </div>
               )}
 
