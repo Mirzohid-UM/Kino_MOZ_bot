@@ -97,12 +97,15 @@ class KindInfo:
     reason: str = ""            # "SxxEyy", "fasl", "seriya", "serial", "qism"
 
 
-def detect_kind(text: str | None) -> KindInfo:
+def detect_kind(text: str | None, *, series_word: bool = True) -> KindInfo:
     """Matndan (nom yoki caption) serial belgilarini topadi.
 
     "N-qism" yolg'iz kelsa serial deb hisoblanmaydi ("Qora Telefon 2 qism"
     filmning davomi), lekin qism raqami saqlanadi va guruh ko'rib
     chiqishga tushadi (R2).
+
+    series_word=False: "serial" so'zi hisobga olinmaydi (caption tavsifida
+    "serial qotil" kabi iboralar bo'lishi mumkin).
     """
     t = text or ""
     if not t.strip():
@@ -123,7 +126,7 @@ def detect_kind(text: str | None) -> KindInfo:
     if ep_n is not None:
         return KindInfo(KIND_SERIES, None, ep_n, True, "seriya")
 
-    if _SERIES_WORD.search(t):
+    if series_word and _SERIES_WORD.search(t):
         return KindInfo(KIND_SERIES, None, qism_n, True, "serial")
 
     if qism_n is not None:

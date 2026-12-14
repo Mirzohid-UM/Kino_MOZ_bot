@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
 from db.utils import normalize
+from service.kinds import KIND_FILM, KIND_JUNK, detect_kind, is_junk_title, series_key_for
 
 
 @dataclass
@@ -14,6 +15,12 @@ class ParsedPost:
     janri: str
     aliases: List[str]
     clean_text: str
+    # Tur nom tozalanishidan ("5-qism", "1-fasl", "S01E05" kesilishidan) OLDIN
+    # xom satrlardan aniqlanadi.
+    kind: str = KIND_FILM
+    season: Optional[int] = None
+    episode: Optional[int] = None
+    series_key: str = ""
 
 
 # ------------------------------
@@ -207,6 +214,11 @@ def _looks_like_bad_title(s: str) -> bool:
 
 
 def _extract_title(lines: List[str]) -> str:
+    return _extract_title_and_line(lines)[0]
+
+
+def _extract_title_and_line(lines: List[str]) -> Tuple[str, str]:
+    """Nom va u olingan xom satr (serial belgilarini aniqlash uchun)."""
     # 1) Avval "Nomi: ..." / "Film nomi: ..." bor satrlarni qidiramiz
     for ln in lines:
         if _is_noise_line(ln):
@@ -217,7 +229,7 @@ def _extract_title(lines: List[str]) -> str:
         # agar prefiks mavjud bo'lsa
         if _TITLE_PREFIX.search(_LEADING_DECOR.sub("", ln.strip())):
             if not _looks_like_bad_title(cand):
-                return cand
+                return cand, ln
 
     # 2) Keyin birinchi “real” satr (noise emas)
     for ln in lines:
@@ -231,9 +243,9 @@ def _extract_title(lines: List[str]) -> str:
         if _looks_like_bad_title(cand):
             continue
 
-        return cand
+        return cand, ln
 
-    return ""
+    return "", ""
 
 
 # ------------------------------
@@ -333,7 +345,7 @@ def parse_movie_post(text: str) -> ParsedPost:
     # bo‘sh satrlarni tashlaymiz, lekin tartib saqlansin
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
 
-    title = _extract_title(lines)
+    title, title_line = _extract_title_and_line(lines)
 
     tili = ""
     janri = ""
@@ -384,10 +396,44 @@ def parse_movie_post(text: str) -> ParsedPost:
         out.append("\n".join(meta))
     clean_text = "\n\n".join(out).strip()
 
+    kind, season, episode = _detect_post_kind(lines, title, title_line)
+
     return ParsedPost(
         title=title,
         tili=tili,
         janri=janri,
         aliases=aliases,
         clean_text=clean_text,
+        kind=kind,
+        season=season,
+        episode=episode,
+        series_key=series_key_for(title) if title else "",
     )
+
+
+def _detect_post_kind(
+    lines: List[str], title: str, title_line: str
+) -> Tuple[str, Optional[int], Optional[int]]:
+    """Post turi (film / series / junk), fasl va qism raqami.
+
+    - Kuchli belgilar (S01E05, "1-fasl", "5-seriya") caption'ning reklama
+      bo'lmagan barcha satrlaridan qidiriladi: ular ko'pincha alohida
+      satrda turadi ("📂 1-fasl 8-qism").
+    - "serial" so'zi faqat nom satrida va "Janri:", "Serial:" kabi maydon
+      satrlarida hisobga olinadi: tavsifdagi "serial qotil" serial emas.
+    - "N-qism" yolg'iz bo'lsa film qoladi, raqami saqlanadi (admin ko'radi).
+    """
+    if title and is_junk_title(title):
+        return KIND_JUNK, None, None
+
+    real = [ln for ln in lines if not _is_noise_line(ln)]
+    strong = detect_kind("\n".join(real), series_word=False)
+    if strong.sure:
+        return strong.kind, strong.season, strong.episode
+
+    fields = [ln for ln in real if _FIELD_LINE.match(_LEADING_DECOR.sub("", ln))]
+    word = detect_kind("\n".join([title_line, *fields]))
+    if word.sure:
+        return word.kind, word.season, word.episode or strong.episode
+
+    return KIND_FILM, None, strong.episode

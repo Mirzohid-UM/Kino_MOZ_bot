@@ -142,5 +142,53 @@ class DeterministicAliasesTest(unittest.TestCase):
         self.assertIn("['Qora pantera']", outputs.pop())
 
 
+
+class PostKindTest(unittest.TestCase):
+    """Tur, fasl va qism nom tozalanishidan oldin aniqlanadi."""
+
+    def check(self, caption, title, kind, season, episode, key):
+        p = parse_movie_post(caption)
+        self.assertEqual(
+            (p.title, p.kind, p.season, p.episode, p.series_key),
+            (title, kind, season, episode, key),
+            caption,
+        )
+
+    def test_season_on_separate_line(self):
+        self.check("🎬 Biz barchamiz o'likmiz\n📂 1-fasl 8-qism\nTili: O'zbek",
+                   "Biz barchamiz o'likmiz", "series", 1, 8, "biz barchamiz olikmiz")
+
+    def test_sxxeyy(self):
+        self.check("Wonder Man - S01E03 - Pacoima.mkv",
+                   "Wonder Man - S01E03 - Pacoima.mkv", "series", 1, 3, "wonder man")
+
+    def test_cyrillic(self):
+        self.check("Игра престолов\nСезон 2 серия 5",
+                   "Игра престолов", "series", 2, 5, "igra prestolov")
+
+    def test_serial_in_genre_field(self):
+        self.check("Wednesday\nJanri: Serial, Komediya",
+                   "Wednesday", "series", None, None, "wednesday")
+
+    def test_serial_word_in_description_is_ignored(self):
+        self.check("Zodiak\nTavsif: serial qotil haqida film",
+                   "Zodiak", "film", None, None, "zodiak")
+
+    def test_qism_keeps_number_but_stays_film(self):
+        # "2 qism" nomdan kesiladi, lekin raqam saqlanadi.
+        self.check("Qora Telefon 2 qism\nJanri: Ujas",
+                   "Qora Telefon", "film", None, 2, "qora telefon")
+
+    def test_plain_film(self):
+        self.check("Avatar 3 (2025)\nJanri: Fantastika",
+                   "Avatar 3", "film", None, None, "avatar")
+
+    def test_junk(self):
+        self.check("random", "random", "junk", None, None, "random")
+
+    def test_promo_line_is_not_series(self):
+        self.check("Shrek 2\nBarcha seriallar: @kanal\nYangi 1-fasl tez orada t.me/x",
+                   "Shrek 2", "film", None, None, "shrek")
+
 if __name__ == "__main__":
     unittest.main()

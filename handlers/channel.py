@@ -80,6 +80,10 @@ async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
         message_id=message.message_id,
         channel_id=message.chat.id,
         replace_aliases=edited,
+        kind=parsed.kind,
+        season=parsed.season,
+        episode=parsed.episode,
+        series_key=parsed.series_key,
     )
     SEARCH_CACHE.clear()
 
@@ -95,15 +99,19 @@ async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
                 "title": parsed.title,
                 "aliases": parsed.aliases[:10],
                 "clean_text": parsed.clean_text[:300],
+                "kind": parsed.kind,
+                "season": parsed.season,
+                "episode": parsed.episode,
             },
         )
     except Exception:
         logger.exception("audit %s failed", action)
 
     logger.info(
-        "%s movie: %r aliases=%r (channel=%s msg=%s)",
+        "%s movie: %r kind=%s s=%s e=%s aliases=%r (channel=%s msg=%s)",
         "Updated" if edited else "Added",
-        parsed.title, parsed.aliases, message.chat.id, message.message_id
+        parsed.title, parsed.kind, parsed.season, parsed.episode,
+        parsed.aliases, message.chat.id, message.message_id
     )
 
 

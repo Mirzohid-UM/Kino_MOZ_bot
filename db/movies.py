@@ -108,9 +108,22 @@ async def add_movie_with_aliases(
     message_id: int,
     channel_id: int,
     replace_aliases: bool = False,
+    kind: str = "film",
+    season: int | None = None,
+    episode: int | None = None,
+    series_key: str | None = None,
 ) -> None:
     """Kinoni saqlaydi. replace_aliases=True bo'lsa (post tahrirlanganda)
-    shu postning eski aliaslari o'chirilib, yangilari yoziladi."""
+    shu postning eski aliaslari o'chirilib, yangilari yoziladi.
+
+    kind/season/episode/series_key parser aniqlagan qiymatlar
+    (kind_source='auto'). Admin qo'lda belgilagan (kind_source='manual')
+    qator tahrirlansa, turi o'zgarmaydi. Shu kanalda shu series_key bilan
+    admin "serial" deb tasdiqlagan guruh bo'lsa, yangi qism ham serial bo'ladi.
+    """
+    if kind not in ("film", "series", "junk"):
+        kind = "film"
+    series_key = (series_key or "").strip() or None
     raw_title = (title or "").strip()[:150]
 
     if not raw_title:
@@ -146,17 +159,44 @@ async def add_movie_with_aliases(
     async with pool.acquire() as conn:
         async with conn.transaction():
 
+            if kind == "film" and series_key:
+                inherited = await conn.fetchval(
+                    """
+                    SELECT kind
+                    FROM movies
+                    WHERE channel_id = $1
+                      AND series_key = $2
+                      AND kind_source = 'manual'
+                      AND message_id <> $3
+                    ORDER BY message_id DESC
+                    LIMIT 1
+                    """,
+                    int(channel_id),
+                    series_key,
+                    int(message_id),
+                )
+                if inherited == "series":
+                    kind = "series"
+
             await conn.execute(
                 """
                 INSERT INTO movies (
                     channel_id, message_id, title,
-                    title_raw, title_norm, created_at
+                    title_raw, title_norm, created_at,
+                    kind, kind_source, season, episode, series_key
                 )
-                VALUES ($1, $2, $3, $4, $5, $6)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, 'auto', $8, $9, $10)
                 ON CONFLICT (channel_id, message_id) DO UPDATE SET
                     title = EXCLUDED.title,
                     title_raw = EXCLUDED.title_raw,
-                    title_norm = EXCLUDED.title_norm
+                    title_norm = EXCLUDED.title_norm,
+                    series_key = EXCLUDED.series_key,
+                    kind = CASE WHEN movies.kind_source = 'manual'
+                                THEN movies.kind ELSE EXCLUDED.kind END,
+                    season = CASE WHEN movies.kind_source = 'manual'
+                                  THEN movies.season ELSE EXCLUDED.season END,
+                    episode = CASE WHEN movies.kind_source = 'manual'
+                                   THEN movies.episode ELSE EXCLUDED.episode END
                 """,
                 int(channel_id),
                 int(message_id),
@@ -164,6 +204,10 @@ async def add_movie_with_aliases(
                 raw_title,
                 norm_title,
                 now,
+                kind,
+                season,
+                episode,
+                series_key,
             )
 
             if replace_aliases:
