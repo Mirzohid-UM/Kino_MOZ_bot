@@ -371,6 +371,10 @@ def _subscription_request_kb(request_type: str):
 
 
 async def _build_subscription_info(user_id: int):
+    # Ban qilinganga "obuna tugagan" deb uzaytirish tugmasini ko'rsatmaymiz.
+    if await is_user_banned(user_id):
+        return "⛔ Siz admin tomonidan bloklangansiz.", None
+
     info = await get_access_info(user_id)
 
     if not info:
