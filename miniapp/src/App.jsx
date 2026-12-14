@@ -34,6 +34,7 @@ function App() {
   const [catalogLoading, setCatalogLoading] = useState(false)
   const [catalogError, setCatalogError] = useState('')
   const [hasMore, setHasMore] = useState(true)
+  const [catalogRetry, setCatalogRetry] = useState(0)
   const [selectedMovieId, setSelectedMovieId] = useState(null)
   const [selectedMovie, setSelectedMovie] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -103,22 +104,24 @@ function App() {
     }
   }, [initData])
 
- useEffect(() => {
-
-
+  // Birinchi yuklash bir marta.
+  useEffect(() => {
     const initialTimer = window.setTimeout(() => {
       void loadMe()
     }, 0)
+    return () => window.clearTimeout(initialTimer)
+  }, [loadMe])
 
+  // Polling faqat obuna kutilayotganda (gate) va 30 soniyada bir.
+  // Avval har 15 soniyada barcha foydalanuvchilar bazaga yozardi.
+  const isGate = state.kind === 'gate'
+  useEffect(() => {
+    if (!isGate) return
     const pollingTimer = window.setInterval(() => {
       void loadMe()
-    }, 15000)
-
-    return () => {
-      window.clearTimeout(initialTimer)
-      window.clearInterval(pollingTimer)
-    }
-  }, [loadMe])
+    }, 30000)
+    return () => window.clearInterval(pollingTimer)
+  }, [isGate, loadMe])
  useEffect(() => {
   if (state.kind !== 'active' || !initData) return
 
@@ -170,13 +173,19 @@ function App() {
 
       if (cancelled) return
 
-      setMovies((current) =>
-        catalogOffset === 0
-          ? result.items
-          : [...current, ...result.items]
-      )
+      setMovies((current) => {
+        if (catalogOffset === 0) return result.items
+        // Takroriy kinolarni (bir xil id) qayta qo'shmaymiz.
+        const seen = new Set(current.map((movie) => movie.id))
+        return [
+          ...current,
+          ...result.items.filter((movie) => !seen.has(movie.id)),
+        ]
+      })
 
-      setHasMore(result.items.length === 24)
+      // Qidiruv API offset'ni qo'llamaydi (bitta sahifa qaytaradi),
+      // shuning uchun qidiruvda "Yana" tugmasi bo'lmaydi.
+      setHasMore(!catalogQuery && result.items.length === 24)
     } catch (error) {
       if (!cancelled && error.name !== 'AbortError') {
         setCatalogError(error.message)
@@ -193,7 +202,7 @@ function App() {
     window.clearTimeout(timer)
     controller.abort()
   }
-}, [state.kind, initData, catalogQuery, catalogOffset])
+}, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry])
 
   async function handleRequest() {
     if (sending) return
@@ -435,7 +444,7 @@ function App() {
     <div className="notice-message">
       {catalogError}
       <button
-        onClick={() => setCatalogOffset((value) => value)}>
+        onClick={() => setCatalogRetry((value) => value + 1)}>
         Qayta urinish
       </button>
     </div>

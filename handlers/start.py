@@ -5,6 +5,7 @@ from aiogram import Router, types
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.filters import CommandStart
 
+from config import WEBAPP_URL
 from db.access import has_access, clear_blocked_notifications
 from db.users import upsert_user
 
@@ -12,9 +13,28 @@ router = Router()
 logger = logging.getLogger(__name__)
 
 
+def _add_catalog_button(kb: InlineKeyboardBuilder) -> None:
+    # Mini App faqat shu tugmadan ochiladi (pastki menyu tugmasi ishlatilmaydi).
+    if WEBAPP_URL:
+        kb.button(
+            text="🎬 Kino katalogi",
+            web_app=types.WebAppInfo(url=WEBAPP_URL),
+        )
+
+
 def request_access_kb() -> types.InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text="🔐 Ruxsat so‘rash", callback_data="subscription:request:new")
+    _add_catalog_button(kb)
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def catalog_kb() -> types.InlineKeyboardMarkup | None:
+    if not WEBAPP_URL:
+        return None
+    kb = InlineKeyboardBuilder()
+    _add_catalog_button(kb)
     return kb.as_markup()
 
 
@@ -52,7 +72,8 @@ async def start_cmd(message: types.Message):
         await message.answer(
             base_text
             + "✅ Sizda ruxsat bor.\n"
-            + "Kino nomini yozing (masalan: Avatar 2)"
+            + "Kino nomini yozing (masalan: Avatar 2)",
+            reply_markup=catalog_kb(),
         )
         return
 

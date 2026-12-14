@@ -13,14 +13,11 @@ from db.access import (
     save_access_request_message,
     get_access_request_messages,
     approve_access_request,
-    reject_access_request,
 )
 from db.users import upsert_user, get_user_profile
 
-from service.subscription_request_service import (
-    after_request_approved,
-    after_request_rejected,
-)
+from service.subscription_request_service import after_request_approved
+from db.subscription_requests import reject_request_atomic
 router = Router()
 logger = logging.getLogger(__name__)
 
@@ -212,13 +209,14 @@ async def access_reject(call: types.CallbackQuery):
         return
 
     try:
-        user_id = await reject_access_request(
+        # Rad etish va rad hisoblagichi bitta tranzaksiyada.
+        reject_result = await reject_request_atomic(
             request_id=request_id,
             admin_id=admin_id,
         )
     except Exception:
         logger.exception(
-            "reject_access_request failed: request=%s",
+            "reject_request_atomic failed: request=%s",
             request_id,
         )
         await call.answer(
@@ -227,7 +225,7 @@ async def access_reject(call: types.CallbackQuery):
         )
         return
 
-    if user_id is None:
+    if reject_result is None:
         await remove_request_buttons(call.bot, request_id)
         await call.answer(
             "⚠️ Bu so‘rov bo‘yicha boshqa admin qaror qilgan.",
@@ -235,16 +233,8 @@ async def access_reject(call: types.CallbackQuery):
         )
         return
 
+    user_id = reject_result["user_id"]
     user_name = await get_user_name(user_id)
-
-    try:
-        reject_result = await after_request_rejected(user_id)
-    except Exception:
-        logger.exception(
-            "Failed to update rejection limits: user=%s",
-            user_id,
-        )
-        reject_result = {"blocked": False}
 
     await remove_request_buttons(call.bot, request_id)
 

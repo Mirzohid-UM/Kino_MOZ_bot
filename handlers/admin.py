@@ -118,11 +118,15 @@ async def admin_back(callback: types.CallbackQuery):
 # ----------------------------
 # BROADCAST REPLY HANDLER
 # ----------------------------
-@router.message(F.reply_to_message)
+# Filtr faqat broadcast rejimini tanlagan admin uchun ishlaydi.
+# Avval bu handler HAR QANDAY reply xabarni "yutib" yuborardi va
+# oddiy foydalanuvchining reply qilib yozgan qidiruvi ishlamasdi.
+@router.message(
+    F.reply_to_message,
+    F.from_user.id.in_(ADMIN_IDS),
+    F.from_user.id.func(lambda uid: uid in broadcast_mode),
+)
 async def handle_broadcast(message: types.Message):
-    if message.from_user.id not in ADMIN_IDS:
-        return
-
     mode = broadcast_mode.pop(message.from_user.id, None)
     if not mode:
         return

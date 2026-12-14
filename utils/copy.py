@@ -7,6 +7,10 @@ from utils.ttl import delete_later
 
 logger = logging.getLogger(__name__)
 
+# Fon vazifalariga havolani saqlaymiz: aks holda Python ularni
+# garbage collector orqali bekor qilib yuborishi mumkin.
+_BACKGROUND_TASKS: set[asyncio.Task] = set()
+
 _MISSING_SRC_MARKERS = (
     "message to copy not found",
     "message_id_invalid",
@@ -75,9 +79,11 @@ async def safe_copy_with_ttl(
 
     # 3) TTL delete -> background task (MUHIM!)
     try:
-        asyncio.create_task(
+        task = asyncio.create_task(
             delete_later(bot, chat_id, sent.message_id, seconds=ttl_sec)
         )
+        _BACKGROUND_TASKS.add(task)
+        task.add_done_callback(_BACKGROUND_TASKS.discard)
     except Exception:
         logger.exception("delete_later scheduling failed (non-fatal)")
 

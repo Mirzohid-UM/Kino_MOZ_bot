@@ -1,0 +1,25 @@
+# Kino MOZ API + Mini App (bitta service, bitta HTTPS domen).
+# Faqat API service'da ishlatiladi: Railway'da RAILWAY_DOCKERFILE_PATH=Dockerfile.api
+# Bot service bu faylni ko'rmaydi (nomi "Dockerfile" emas).
+
+# 1) React build
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY miniapp/package.json miniapp/package-lock.json ./
+RUN npm ci
+COPY miniapp/ ./
+RUN npm run build
+
+# 2) Python runtime
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    MINIAPP_DIST=/app/miniapp/dist
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+COPY --from=web /web/dist /app/miniapp/dist
+
+# Railway PORT ni o'zi beradi
+CMD ["sh", "-c", "uvicorn webapp.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

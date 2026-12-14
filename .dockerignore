@@ -1,0 +1,11 @@
+.git
+.env
+.venv
+venv
+__pycache__
+*.pyc
+*.log
+*.db
+miniapp/node_modules
+miniapp/dist
+.idea

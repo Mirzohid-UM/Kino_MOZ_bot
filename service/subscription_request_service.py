@@ -8,6 +8,7 @@ from db.subscription_requests import (
     create_or_retry_request,
     record_request_rejection,
     reset_request_limits,
+    clear_request_wait,
 )
 
 ALLOWED_REQUEST_TYPES = {"new", "renewal"}
@@ -51,15 +52,8 @@ async def submit_request(
     if request_type not in ALLOWED_REQUEST_TYPES:
         raise ValueError("request_type 'new' yoki 'renewal' bo'lishi kerak")
 
-    # Boshqa turdagi pending so'rovni qayta yubormaslik.
-    pending = await get_pending_request(user_id)
-
-    if pending and pending["request_type"] != request_type:
-        return {
-            "status": "pending_other_type",
-            "request_id": pending["id"],
-            "request_type": pending["request_type"],
-        }
+    # Turni DB qatlami obuna holatiga qarab o'zi aniqlaydi,
+    # shuning uchun bu yerda tugmadan kelgan turni solishtirmaymiz.
 
     result = await create_or_retry_request(
         user_id=user_id,
@@ -145,3 +139,8 @@ async def after_request_approved(user_id: int) -> None:
     Barcha so'rov cheklovlarini tozalaydi.
     """
     await reset_request_limits(user_id)
+
+
+async def after_admin_notify_failed(user_id: int) -> None:
+    """Adminlarga xabar yuborilmadi: 10 daqiqalik kutishni bekor qilamiz."""
+    await clear_request_wait(user_id)

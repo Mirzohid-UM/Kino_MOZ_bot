@@ -9,6 +9,7 @@ from db.users import upsert_user
 from service.subscription_request_service import (
     submit_request,
     format_duration,
+    after_admin_notify_failed,
 )
 
 router = Router()
@@ -92,7 +93,8 @@ async def _handle_request(
             user_id=user_id,
             full_name=user.full_name or "Obunachi",
             username=user.username or None,
-            request_type=request_type,
+            # Haqiqiy tur DB'dan keladi (tugmadagi tur emas).
+            request_type=result.get("request_type", request_type),
             is_retry=is_retry,
         )
     except Exception:
@@ -103,6 +105,10 @@ async def _handle_request(
         sent_count = 0
 
     if sent_count == 0:
+        try:
+            await after_admin_notify_failed(user_id)
+        except Exception:
+            logger.exception("clear_request_wait failed: user=%s", user_id)
         await call.answer(
             "❌ Adminlarga xabar yuborilmadi. "
             "Keyinroq qayta urinib ko‘ring.",

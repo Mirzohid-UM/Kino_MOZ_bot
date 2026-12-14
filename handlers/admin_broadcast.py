@@ -3,7 +3,11 @@ import asyncio
 import logging
 
 from aiogram import Router, F, types
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
 
 from config import ADMIN_IDS
 from db.access import list_active_user_ids
@@ -35,11 +39,21 @@ async def run_broadcast(
 
     for i, uid in enumerate(user_ids, start=1):
         try:
-            await message.bot.copy_message(
-                chat_id=uid,
-                from_chat_id=src.chat.id,
-                message_id=src.message_id,
-            )
+            try:
+                await message.bot.copy_message(
+                    chat_id=uid,
+                    from_chat_id=src.chat.id,
+                    message_id=src.message_id,
+                )
+            except TelegramRetryAfter as e:
+                # Telegram "sekinroq" desa, kutib, xuddi shu userga qayta yuboramiz.
+                log.warning("Broadcast flood wait %ss", e.retry_after)
+                await asyncio.sleep(e.retry_after + 1)
+                await message.bot.copy_message(
+                    chat_id=uid,
+                    from_chat_id=src.chat.id,
+                    message_id=src.message_id,
+                )
             sent += 1
 
         except TelegramForbiddenError as e:
@@ -63,8 +77,8 @@ async def run_broadcast(
             failed += 1
             log.exception("Broadcast error uid=%s", uid)
 
-        if i % 20 == 0:
-            await asyncio.sleep(1)
+        # ~20 xabar/soniya: Telegram limiti (30/s) ostida qolamiz.
+        await asyncio.sleep(0.05)
 
         if i % 50 == 0 or i == len(user_ids):
             try:

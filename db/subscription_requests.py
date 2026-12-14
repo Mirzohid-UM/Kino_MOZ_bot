@@ -207,6 +207,24 @@ async def create_or_retry_request(
                     now,
                 )
 
+            # So'rov turini tugmadan emas, haqiqiy obuna holatidan olamiz.
+            # Aks holda obunasi tugagan foydalanuvchi "Obunani uzaytirish"
+            # tugmasini bossa, so'rov umuman yaratilmay qoladi.
+            access_row = await conn.fetchrow(
+                """
+                SELECT expires_at
+                FROM user_access
+                WHERE user_id = $1
+                """,
+                user_id,
+            )
+
+            has_active_access = bool(
+                access_row
+                and int(access_row["expires_at"]) > now
+            )
+            request_type = "renewal" if has_active_access else "new"
+
             pending = await conn.fetchrow(
                 """
                 SELECT id, request_type, created_at
@@ -219,13 +237,7 @@ async def create_or_retry_request(
             )
 
             if pending:
-                if pending["request_type"] != request_type:
-                    return {
-                        "status": "pending_other_type",
-                        "request_id": pending["id"],
-                        "request_type": pending["request_type"],
-                    }
-
+                # Ochiq so'rov turi qanday bo'lmasin, o'shani qayta eslatamiz.
                 no_response_until = limits["no_response_until"]
 
                 if no_response_until and no_response_until > now:
@@ -259,31 +271,6 @@ async def create_or_retry_request(
                     "request_type": pending["request_type"],
                     "attempts": attempts,
                     "next_wait": next_wait,
-                }
-            # Haqiqiy obuna holatiga qarab so'rov turini tekshirish
-            access_row = await conn.fetchrow(
-                """
-                SELECT expires_at
-                FROM user_access
-                WHERE user_id = $1
-                FOR UPDATE
-                """,
-                user_id,
-            )
-
-            has_active_access = bool(
-                access_row
-                and int(access_row["expires_at"]) > now
-            )
-
-            expected_type = (
-                "renewal" if has_active_access else "new"
-            )
-
-            if request_type != expected_type:
-                return {
-                    "status": "wrong_request_type",
-                    "expected_request_type": expected_type,
                 }
             request_id = await conn.fetchval(
                 """
@@ -329,79 +316,126 @@ async def create_or_retry_request(
             }
 
 
-async def record_request_rejection(user_id: int) -> dict:
-    """
-    Muvaffaqiyatli rad javobidan keyin chaqiriladi.
+async def _apply_rejection(conn, user_id: int, now: int) -> dict:
+    """Rad hisoblagichi va 2 soatlik blokni berilgan tranzaksiya ichida yangilaydi."""
+    await _ensure_limits(conn, user_id)
+    await _reset_old_rejections(conn, user_id, now)
 
-    24 soat ichidagi ikkinchi rad javobidan boshlab
-    2 soatlik blok qo'yadi.
-    """
+    limits = await conn.fetchrow(
+        """
+        SELECT reject_count
+        FROM subscription_request_limits
+        WHERE user_id = $1
+        FOR UPDATE
+        """,
+        user_id,
+    )
+
+    reject_count = limits["reject_count"] + 1
+
+    if reject_count >= 2:
+        cooldown_until = now + REJECTION_COOLDOWN
+
+        await conn.execute(
+            """
+            UPDATE subscription_request_limits
+            SET reject_count = 2,
+                cooldown_until = $2,
+                no_response_until = NULL,
+                no_response_attempts = 0,
+                last_rejected_at = $3,
+                updated_at = $3
+            WHERE user_id = $1
+            """,
+            user_id,
+            cooldown_until,
+            now,
+        )
+
+        return {
+            "blocked": True,
+            "reject_count": 2,
+            "cooldown_until": cooldown_until,
+            "remaining": REJECTION_COOLDOWN,
+        }
+
+    await conn.execute(
+        """
+        UPDATE subscription_request_limits
+        SET reject_count = $2,
+            no_response_until = NULL,
+            no_response_attempts = 0,
+            last_rejected_at = $3,
+            updated_at = $3
+        WHERE user_id = $1
+        """,
+        user_id,
+        reject_count,
+        now,
+    )
+
+    return {"blocked": False, "reject_count": reject_count}
+
+
+async def record_request_rejection(user_id: int) -> dict:
+    """Eski chaqiruvlar uchun qoldirilgan (alohida tranzaksiya)."""
     pool = get_pool()
     now = int(time.time())
-    user_id = int(user_id)
 
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await _ensure_limits(conn, user_id)
-            await _reset_old_rejections(conn, user_id, now)
+            return await _apply_rejection(conn, int(user_id), now)
 
-            limits = await conn.fetchrow(
+
+async def reject_request_atomic(request_id: int, admin_id: int) -> dict | None:
+    """So'rovni rad etadi VA rad hisoblagichini BITTA tranzaksiyada yangilaydi.
+
+    None -> so'rov allaqachon hal qilingan (boshqa admin bosgan).
+    """
+    pool = get_pool()
+    now = int(time.time())
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            user_id = await conn.fetchval(
                 """
-                SELECT reject_count
-                FROM subscription_request_limits
-                WHERE user_id = $1
-                FOR UPDATE
+                UPDATE access_requests
+                SET status = 'rejected',
+                    decided_at = $2,
+                    decided_by = $3
+                WHERE id = $1 AND status = 'pending'
+                RETURNING user_id
                 """,
-                user_id,
-            )
-
-            reject_count = limits["reject_count"] + 1
-
-            if reject_count >= 2:
-                cooldown_until = now + REJECTION_COOLDOWN
-
-                await conn.execute(
-                    """
-                    UPDATE subscription_request_limits
-                    SET reject_count = 2,
-                        cooldown_until = $2,
-                        no_response_until = NULL,
-                        no_response_attempts = 0,
-                        last_rejected_at = $3,
-                        updated_at = $3
-                    WHERE user_id = $1
-                    """,
-                    user_id,
-                    cooldown_until,
-                    now,
-                )
-
-                return {
-                    "blocked": True,
-                    "reject_count": 2,
-                    "cooldown_until": cooldown_until,
-                    "remaining": REJECTION_COOLDOWN,
-                }
-
-            await conn.execute(
-                """
-                UPDATE subscription_request_limits
-                SET reject_count = $2,
-                    no_response_until = NULL,
-                    no_response_attempts = 0,
-                    last_rejected_at = $3,
-                    updated_at = $3
-                WHERE user_id = $1
-                """,
-                user_id,
-                reject_count,
+                int(request_id),
                 now,
+                int(admin_id),
             )
 
-            return {
-                "blocked": False,
-                "reject_count": reject_count,
-            }
+            if user_id is None:
+                return None
+
+            result = await _apply_rejection(conn, int(user_id), now)
+            result["user_id"] = int(user_id)
+            return result
+
+
+async def clear_request_wait(user_id: int) -> None:
+    """Adminlarga xabar yetmagan bo'lsa, foydalanuvchini kutishga qo'ymaymiz."""
+    pool = get_pool()
+    now = int(time.time())
+
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            UPDATE subscription_request_limits
+            SET no_response_until = NULL,
+                no_response_attempts = GREATEST(no_response_attempts - 1, 0),
+                updated_at = $2
+            WHERE user_id = $1
+            """,
+            int(user_id),
+            now,
+        )
 
 
 async def reset_request_limits(user_id: int) -> None:

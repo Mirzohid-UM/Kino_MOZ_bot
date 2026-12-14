@@ -1,5 +1,8 @@
 aiogram==3.24.0
 python-dotenv==1.2.1
 rapidfuzz==3.14.3
-SQLAlchemy==2.0.36
 asyncpg==0.30.0
+# webapp/ (Mini App API) uchun kerak, aks holda Railway'da ishga tushmaydi.
+# Versiyalarni o'zingizdagi ishlayotgan versiyaga moslang.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0

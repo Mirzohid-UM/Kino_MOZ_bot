@@ -1,4 +1,5 @@
 import logging
+import time
 
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
 from fastapi import (
@@ -11,7 +12,7 @@ from fastapi import (
 
 from webapp.api.dependencies import get_current_user
 
-from db.users import upsert_user
+from db.users import upsert_user_profile
 from db.access import get_access_info
 from db.movies import delete_movie_by_message_id
 from db.catalog import (
@@ -25,6 +26,7 @@ from service.subscription_request_service import (
     get_request_status,
     submit_request,
     format_duration,
+    after_admin_notify_failed,
 )
 
 from service.subscription_request_notifications import (
@@ -37,13 +39,16 @@ from utils.copy import safe_copy_with_ttl
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+WATCH_COOLDOWN_SEC = 10
+_LAST_WATCH: dict[int, float] = {}
+
 
 
 @router.get("/api/me")
 async def get_me(user: dict = Depends(get_current_user)):
     user_id = int(user["id"])
 
-    await upsert_user(
+    await upsert_user_profile(
         user_id,
         user.get("username"),
         " ".join(
@@ -102,7 +107,7 @@ async def request_subscription(
     ) or "Obunachi"
 
     # Foydalanuvchi profilini yangilash
-    await upsert_user(
+    await upsert_user_profile(
         user_id,
         user.get("username"),
         full_name,
@@ -164,11 +169,15 @@ async def request_subscription(
         user_id=user_id,
         full_name=full_name,
         username=user.get("username"),
-        request_type="new",
+        request_type=result.get("request_type", "new"),
         is_retry=(status == "retry_pending"),
     )
 
     if sent_count == 0:
+        try:
+            await after_admin_notify_failed(user_id)
+        except Exception:
+            logger.exception("clear_request_wait failed: user=%s", user_id)
         return {
             "status": "notification_failed",
             "message": (
@@ -231,6 +240,15 @@ async def watch_movie(
     user: dict = Depends(get_current_user),
 ):
     user_id = int(user["id"])
+
+    # Oddiy cheklov: bitta foydalanuvchi 10 soniyada 1 ta kino.
+    now = time.monotonic()
+    if now - _LAST_WATCH.get(user_id, 0.0) < WATCH_COOLDOWN_SEC:
+        raise HTTPException(
+            status_code=429,
+            detail="Biroz kuting va qayta urinib ko‘ring.",
+        )
+    _LAST_WATCH[user_id] = now
 
     # Obunani qayta tekshirish
     await require_active_subscription(user_id)

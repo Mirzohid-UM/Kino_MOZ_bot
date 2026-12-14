@@ -58,7 +58,7 @@ def build_keyboard(token: str, page: int, items: list[dict]) -> types.InlineKeyb
     return builder.as_markup()
 
 
-@router.message(F.text & ~F.text.startswith("/"))
+@router.message(F.chat.type == "private", F.text & ~F.text.startswith("/"))
 async def search_movie(message: types.Message):
     if not await has_access(message.from_user.id):
         await message.answer("⛔ Sizda ruxsat yo‘q. Admin bilan bog‘laning.")
@@ -155,7 +155,7 @@ async def nav_callback(call: types.CallbackQuery):
     try:
         _, token, page_s = call.data.split(":")
         page = int(page_s)
-    except:
+    except Exception:
         await call.answer("Xatolik", show_alert=True)
         return
 
@@ -195,7 +195,7 @@ async def movie_callback(call: types.CallbackQuery):
     try:
         _, token, index_s = call.data.split(":")
         index = int(index_s)
-    except:
+    except Exception:
         await call.answer("Xatolik", show_alert=True)
         return
 
@@ -231,13 +231,14 @@ async def movie_callback(call: types.CallbackQuery):
             message_id=msg_id,
             channel_id=int(item["channel_id"])
         )
-    except:
+    except Exception:
         logger.exception("delete failed")
 
     # cache update
+    ch_id = int(item["channel_id"])
     data["items"] = [
         it for it in data["items"]
-        if int(it["message_id"]) != msg_id
+        if (int(it["channel_id"]), int(it["message_id"])) != (ch_id, msg_id)
     ]
 
     if not data["items"]:

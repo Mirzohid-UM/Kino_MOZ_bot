@@ -77,25 +77,27 @@ async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -
     if not qn:
         return []
 
-    # ✅ DB async
-    candidates = await get_movies_like(qn, limit=120)
-    logger.info("SEARCH candidates=%d", len(candidates))
+    tokens = qn.split()
 
-    if not candidates:
+    # 1) DB qidiruvi (aniq so'z / so'z boshi / substring).
+    # Bu yerda topilganlar allaqachon mos keladi: ularni fuzzy bilan
+    # qayta FILTRLAMAYMIZ, faqat tartiblaymiz.
+    db_rows = await get_movies_like(qn, limit=120)
+    logger.info("SEARCH query=%r qn=%r db_rows=%d", query, qn, len(db_rows))
+
+    if db_rows:
+        candidates = db_rows
+        cutoff = 0
+    else:
+        # 2) DB hech narsa topmadi -> imlo xatolari uchun fuzzy fallback.
         if len(qn) < 4:
             return []
-        candidates = await get_movies_limit(300)
-        logger.info("Fallback fuzzy used for query=%r", query)
-    if not candidates:
-        logger.warning("SEARCH db_like empty -> fallback_limit=300 query=%r qn=%r", query, qn)
-        candidates = await get_movies_limit(300)
-        logger.info("SEARCH fallback_limit: rows=%d", len(candidates))
+        candidates = await get_movies_limit(1000)
+        cutoff = score_cutoff
+        logger.info("SEARCH fuzzy fallback rows=%d", len(candidates))
 
-    logger.info("SEARCH in: query=%r", query)
-    qn = normalize(query).strip()
-    logger.info("SEARCH norm: qn=%r len=%d", qn, len(qn))
-    tokens = qn.split()
-    logger.info("SEARCH tokens: %s", tokens)
+    if not candidates:
+        return []
 
     # --- SHORT QUERY GUARD ---
     if len(tokens) == 1 and len(tokens[0]) < 4:
@@ -112,8 +114,6 @@ async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -
                 word_prefix.append(row)
 
         ordered = exact + word_prefix
-
-        # ✅ MUHIM: hech narsa topilmasa, oxirgilarni qaytarmaymiz
         if not ordered:
             return []
 
@@ -126,25 +126,28 @@ async def find_top_movies(query: str, limit: int = 30, score_cutoff: int = 70) -
             }
             for row in ordered[:limit]
         ]
-    titles = [_row_title(r) for r in candidates]
-    scorer = fuzz.token_set_ratio if len(tokens) > 1 else fuzz.QRatio
 
-    # ✅ CPU ishni threadga chiqaramiz (event loop bloklanmasin)
+    # Sarlavhalarni ham so'rov kabi normalize qilamiz: rapidfuzz 3.x
+    # process.extract matnni o'zi kichik harfga o'tkazmaydi.
+    titles_norm = [normalize(_row_title(r)) for r in candidates]
+
+    # WRatio qisqa so'rov ("avatar") bilan uzun nom
+    # ("avatar suv yoli") ni ham yaxshi baholaydi; QRatio esa yo'q.
     results = await asyncio.to_thread(
         process.extract,
         qn,
-        titles,
-        scorer=scorer,
+        titles_norm,
+        scorer=fuzz.WRatio,
         limit=limit,
-        score_cutoff=score_cutoff,
+        score_cutoff=cutoff,
     )
 
     out: list[dict] = []
-    for title, score, idx in results:
+    for _norm_title, score, idx in results:
         row = candidates[idx]
         out.append(
             {
-                "title": title,
+                "title": _row_title(row),  # ko'rsatish uchun asl nom
                 "message_id": _row_mid(row),
                 "channel_id": _row_cid(row),
                 "score": int(score),

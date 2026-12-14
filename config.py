@@ -23,6 +23,12 @@ except ValueError as exc:
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 
+# Mini App manzili (masalan https://kino-moz-api.up.railway.app).
+# Bo'sh bo'lsa /start da katalog tugmasi ko'rsatilmaydi.
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")
+if WEBAPP_URL and not WEBAPP_URL.startswith("https://"):
+    raise RuntimeError("WEBAPP_URL https:// bilan boshlanishi kerak")
+
 # Barcha admin ID lar bitta joyda boshqariladi
 _admin_ids_raw = (
     os.getenv("ADMIN_IDS", "").strip()
