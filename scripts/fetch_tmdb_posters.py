@@ -1,7 +1,8 @@
 """TMDB'dan kinolar uchun poster, yil, janr va tavsif olish (movie_metadata).
 
 Faqat kind='film' qatorlar (Mini App faqat filmlarni ko'rsatadi).
-Har bir kino uchun TMDB'da nomi va aliaslari bo'yicha qidiriladi;
+Har bir kino uchun TMDB'da nomi, aliaslari va ruscha transliteratsiyasi
+("Renfild" -> "Ренфилд") bo'yicha, yil ma'lum bo'lsa yil bilan qidiriladi;
 scripts/tmdb_titles.json da inglizcha nom (yoki aniq tmdb_id) berilsa,
 avval o'sha ishlatiladi. Natija:
 
@@ -31,6 +32,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from service.caption_meta import GENRES_UZ, cyrillic_variants, plausible_year
+
 TITLES_FILE = Path(__file__).with_name("tmdb_titles.json")
 IMG_BASE = "https://image.tmdb.org/t/p/w500"
 API_BASE = "https://api.themoviedb.org/3"
@@ -39,14 +42,8 @@ APPROVE_SCORE = 90        # nomi bo'yicha (tarjimasiz)
 APPROVE_SCORE_EN = 80     # tmdb_titles.json dagi inglizcha nom bo'yicha
 PENDING_SCORE = 70
 MIN_VOTES = 200          # tarjimasiz tasdiqlash uchun TMDB ovozlari
-
-GENRES_UZ = {
-    28: "Jangari", 12: "Sarguzasht", 16: "Multfilm", 35: "Komediya",
-    80: "Kriminal", 99: "Hujjatli", 18: "Drama", 10751: "Oilaviy",
-    14: "Fentezi", 36: "Tarixiy", 27: "Qo'rqinchli", 10402: "Musiqiy",
-    9648: "Sirli", 10749: "Romantik", 878: "Ilmiy-fantastik",
-    10770: "TV film", 53: "Triller", 10752: "Urush", 37: "Vestern",
-}
+MIN_VOTES_YEAR = 20      # post matnidagi yil aynan mos kelsa, shuncha yetadi
+ALT_CANDIDATES = 3       # muqobil nomlari tekshiriladigan nomzodlar soni
 
 _PREFIX = re.compile(r"^\s*(?:film|kino|multfilm)?\s*nomi\s*[:\-]?\s*", re.I)
 _JUNK = re.compile(r"[^\w\s'’ʻʼ:\-&.,!?]", re.U)
@@ -58,14 +55,17 @@ def clean_query(title: str | None) -> str:
     s = _JUNK.sub(" ", title or "")
     s = s.replace("_", " ")
     s = _PREFIX.sub("", s)
-    s = _YEAR.sub(" ", s)
     s = re.sub(r"\s+", " ", s).strip(" .,:-")
-    return s
+    # Yil olib tashlanadi; nomning o'zi bo'lsa ("1917", "Blade Runner 2049") qoladi.
+    no_year = _YEAR.sub(lambda m: " " if plausible_year(int(m[1])) else m[0], s)
+    return re.sub(r"\s+", " ", no_year).strip(" .,:-") or s
 
 
 def year_in(title: str | None) -> int | None:
     m = _YEAR.search(title or "")
-    return int(m.group(1)) if m else None
+    if not m or not plausible_year(int(m.group(1))) or clean_query(title) == m.group(1):
+        return None
+    return int(m.group(1))
 
 
 def score(query: str, result: dict) -> int:
@@ -78,8 +78,9 @@ def score(query: str, result: dict) -> int:
     if not q:
         return 0
     best = 0
-    for key in ("title", "original_title"):
-        t = normalize(result.get(key) or "")
+    for name in (result.get("title"), result.get("original_title"),
+                 *result.get("alt_names", ())):
+        t = normalize(name or "")
         if t:
             best = max(best, int(fuzz.ratio(q, t)))
     return best
@@ -98,7 +99,7 @@ class Match:
     tmdb: dict | None = None
     score: int = 0
     status: str = "none"        # approved / pending / none
-    via: str = ""               # title / alias / en / tmdb_id
+    via: str = ""               # title / alias / en / translit / alt / tmdb_id
 
 
 def choose(results: list[dict], query: str, year: int | None,
@@ -111,7 +112,8 @@ def choose(results: list[dict], query: str, year: int | None,
         s = score(query, r)
         ry = result_year(r)
         if year and ry:
-            s += 5 if ry == year else -15
+            # 1 yil farq - boshqa davlatdagi premyera, jarima yo'q
+            s += {0: 5, 1: 0}.get(abs(ry - year), -15)
         s -= i            # TMDB tartibi: yuqoridagi biroz afzal
         if s > best_s:
             best, best_s = r, s
@@ -139,6 +141,8 @@ class Tmdb:
     async def _get(self, path: str, **params):
         import asyncio
 
+        import aiohttp
+
         if self.key:
             params["api_key"] = self.key
         ck = (path, tuple(sorted((k, v) for k, v in params.items() if k != "api_key")))
@@ -146,28 +150,48 @@ class Tmdb:
             return self._cache[ck]
         for attempt in range(4):
             self.calls += 1
-            async with self.s.get(API_BASE + path, params=params,
-                                  headers=self.headers) as r:
-                if r.status == 429:
-                    await asyncio.sleep(float(r.headers.get("Retry-After", 2)))
-                    continue
-                if r.status == 401:
-                    raise SystemExit("TMDB kaliti noto'g'ri (401).")
-                if r.status == 404:
-                    self._cache[ck] = None
-                    return None
-                r.raise_for_status()
-                data = await r.json()
-                self._cache[ck] = data
-                return data
+            # aiohttp xatolari matnida URL (api_key bilan) bo'ladi: logga tushmasin.
+            try:
+                async with self.s.get(API_BASE + path, params=params,
+                                      headers=self.headers) as r:
+                    status = r.status
+                    retry = r.headers.get("Retry-After", "2")
+                    data = await r.json() if status == 200 else None
+            except aiohttp.ClientError as e:
+                raise RuntimeError(f"TMDB: {type(e).__name__} ({path})") from None
+            if status == 429:
+                await asyncio.sleep(float(retry))
+                continue
+            if status == 401:
+                raise SystemExit("TMDB kaliti noto'g'ri (401).")
+            if status not in (200, 404):
+                raise RuntimeError(f"TMDB: HTTP {status} ({path})")
+            self._cache[ck] = data
+            return data
         raise RuntimeError(f"TMDB: ko'p urinishdan keyin ham 429 ({path})")
 
-    async def search(self, query: str, year: int | None = None) -> list[dict]:
-        params = {"query": query, "include_adult": "false", "language": "en-US"}
+    async def search(self, query: str, year: int | None = None,
+                     lang: str = "en-US") -> list[dict]:
+        params = {"query": query, "include_adult": "false", "language": lang}
         if year:
             params["year"] = str(year)
         data = await self._get("/search/movie", **params)
         return (data or {}).get("results", [])
+
+    async def multi(self, query: str) -> list[dict]:
+        """Umumiy qidiruv (/search/multi), faqat filmlar."""
+        data = await self._get("/search/multi", query=query, include_adult="false",
+                               language="en-US")
+        return [x for x in (data or {}).get("results", []) if x.get("media_type") == "movie"]
+
+    async def names(self, tmdb_id: int) -> list[str]:
+        """Filmning barcha nomlari: muqobil nomlar va tarjimalar (uz, ru, en...)."""
+        d = await self._get(f"/movie/{int(tmdb_id)}", language="en-US",
+                            append_to_response="alternative_titles,translations") or {}
+        out = [t.get("title") for t in (d.get("alternative_titles") or {}).get("titles", [])]
+        out += [(t.get("data") or {}).get("title")
+                for t in (d.get("translations") or {}).get("translations", [])]
+        return [t for t in out if t]
 
     async def movie(self, tmdb_id: int, lang: str = "en-US") -> dict | None:
         return await self._get(f"/movie/{int(tmdb_id)}", language=lang)
@@ -181,10 +205,40 @@ class Tmdb:
         return ""
 
 
+def _votes(d: dict) -> int:
+    return int(d.get("vote_count") or 0)
+
+
+def _decide(best: dict, status: str, via: str, year: int | None,
+            names: list[str]) -> str:
+    """Topilgan filmni avtomatik ulash mumkinmi (approved) yoki admin ko'rsin (pending)."""
+    if status != "approved" or via == "en":
+        return status
+    ry = result_year(best)
+    exact = bool(year and ry == year)
+    if year and ry and abs(ry - year) > 1:
+        return "pending"
+    # Transliteratsiya yoki muqobil nom tasodifan mos tushishi mumkin: "Ona" ->
+    # "Она" ("Her", 2013). Yil tasdiqlamasa, asl nomi ham o'xshash bo'lishi shart.
+    if via in ("translit", "alt") and not exact:
+        own = {k: best.get(k) for k in ("title", "original_title")}
+        latin = [v for v in own.values() if v and re.search(r"[a-z]", v, re.I)]
+        if not any(score(n, {"title": t}) >= APPROVE_SCORE for n in names for t in latin):
+            return "pending"
+    # O'zbekcha nom tasodifan kam taniqli filmga mos tushishi mumkin
+    # ("Tor 2" -> 1979 yilgi film): tarjimasiz moslik faqat taniqli
+    # (ovozi ko'p) film bo'lsa tasdiqlanadi.
+    need = MIN_VOTES_YEAR if exact and via in ("title", "alias") else MIN_VOTES
+    return "approved" if _votes(best) >= need else "pending"
+
+
+_RANK = {"none": 0, "pending": 1, "approved": 2}
+
+
 async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
     """Bitta kino uchun TMDB mosligi.
 
-    movie: id, title_raw, title_norm, aliases (list[str]).
+    movie: id, title_raw, title_norm, aliases (list[str]), year (post matnidan).
     titles: title_norm -> {"en": ..., "year": ..., "tmdb_id": ..., "skip": ...}
     """
     m = Match(movie_id=int(movie["id"]), title=movie["title_raw"] or "")
@@ -193,7 +247,10 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
         m.via = "skip"
         return m
 
-    year = hint.get("year") or year_in(m.title)
+    post_year = movie.get("year")
+    if post_year and hint.get("year") and abs(post_year - hint["year"]) > 1:
+        hint = {}         # lug'atdagi boshqa film: nomi bir xil, yili boshqa
+    year = hint.get("year") or post_year or year_in(m.title)
 
     if hint.get("tmdb_id"):
         d = await api.movie(int(hint["tmdb_id"]))
@@ -202,33 +259,66 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
             m.query = f"tmdb:{hint['tmdb_id']}"
         return m
 
+    names: list[str] = []
+    for raw in [m.title, *movie.get("aliases", [])]:
+        q = clean_query(raw)
+        if q and q.casefold() not in {n.casefold() for n in names}:
+            names.append(q)
+
     tries: list[tuple[str, int, str]] = []
     if hint.get("en"):
         tries.append((hint["en"], APPROVE_SCORE_EN, "en"))
-    seen = set()
-    for i, raw in enumerate([m.title, *movie.get("aliases", [])]):
-        q = clean_query(raw)
-        if q and q.casefold() not in seen:
-            seen.add(q.casefold())
-            tries.append((q, APPROVE_SCORE, "title" if i == 0 else "alias"))
+    title_q = clean_query(m.title)
+    tries += [(q, APPROVE_SCORE, "title" if q == title_q else "alias") for q in names]
+    cyr = dict.fromkeys(v for q in names for v in cyrillic_variants(q))
+    tries += [(q, APPROVE_SCORE, "translit") for q in cyr]
+
+    found: dict[int, dict] = {}       # ko'rilgan barcha nomzodlar
+
+    def consider(results: list[dict], q: str, approve: int, via: str) -> None:
+        best, s, status = choose(results, q, year, approve)
+        if best is None:
+            return
+        if via in ("translit", "alt") and status != "approved":
+            return        # taxminiy yozilish + taxminiy moslik = shovqin
+        status = _decide(best, status, via, year, names)
+        if (_RANK[status], s) > (_RANK[m.status], m.score):
+            m.tmdb, m.score, m.status, m.via, m.query = best, s, status, via, q
 
     for q, approve, via in tries:
-        results = await api.search(q, year)
+        lang = "ru-RU" if via == "translit" else "en-US"
+        results = await api.search(q, year, lang)
         if not results and year:
-            results = await api.search(q)
-        best, s, status = choose(results, q, year, approve)
-        # O'zbekcha nom tasodifan kam taniqli filmga mos tushishi mumkin
-        # ("Tor 2" -> 1979 yilgi film): tarjimasiz moslik faqat taniqli
-        # (ovozi ko'p) film bo'lsa tasdiqlanadi.
-        if (status == "approved" and via != "en"
-                and int((best or {}).get("vote_count") or 0) < MIN_VOTES):
-            status = "pending"
-        if best is not None and s > m.score:
-            m.tmdb, m.score, m.status, m.via, m.query = best, s, status, via, q
+            results = await api.search(q, None, lang)
+        for r in results:
+            found.setdefault(r["id"], r)
+        consider(results, q, approve, via)
         if m.status == "approved":
             break
+
+    if not found and names:
+        for r in await api.multi(names[0]):
+            found.setdefault(r["id"], r)
+        consider(list(found.values()), names[0], APPROVE_SCORE, "title")
+
+    if m.status != "approved" and found:
+        # TMDB muqobil / tarjima nomi bo'yicha topgan, lekin javobda boshqa nom.
+        def far(r):
+            ry = result_year(r)
+            return abs(ry - year) if year and ry else 0
+        top = sorted((r for r in found.values() if r.get("poster_path") and far(r) <= 1),
+                     key=lambda r: (far(r), -_votes(r)))[:ALT_CANDIDATES]
+        for r in top:
+            alt = {**r, "alt_names": await api.names(r["id"])}
+            for q in (*names, *cyr):
+                consider([alt], q, APPROVE_SCORE, "alt")
+
     if m.status == "none":
         m.tmdb = None
+        return m
+    # Qidiruv javobida davomiylik yo'q: to'liq kartadan olinadi.
+    details = await api.movie(int(m.tmdb["id"])) or {}
+    m.tmdb = {**m.tmdb, **{k: v for k, v in details.items() if v}}
     return m
 
 
@@ -257,14 +347,31 @@ VALUES ($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $9)
 ON CONFLICT (movie_id) DO UPDATE SET
     poster_url = EXCLUDED.poster_url,
     description = EXCLUDED.description,
-    release_year = EXCLUDED.release_year,
-    genres = EXCLUDED.genres,
+    release_year = COALESCE(EXCLUDED.release_year, movie_metadata.caption_year),
+    genres = CASE WHEN EXCLUDED.genres = '{}'
+                  THEN COALESCE(movie_metadata.caption_genres, '{}')
+                  ELSE EXCLUDED.genres END,
     duration_minutes = EXCLUDED.duration_minutes,
     metadata_source = EXCLUDED.metadata_source,
     review_status = EXCLUDED.review_status,
     updated_at = EXCLUDED.updated_at
-WHERE movie_metadata.metadata_source LIKE 'tmdb%'
+WHERE (movie_metadata.metadata_source LIKE 'tmdb%'
+       OR movie_metadata.metadata_source = 'caption')
   AND movie_metadata.review_status <> 'rejected'
+"""
+
+# Admin Mini App'da faqat matnni tahrirlagan, poster yo'q: poster qo'shiladi va
+# bo'sh maydonlar to'ldiriladi, admin yozganlari o'zgarmaydi.
+FILL_MANUAL_SQL = """
+UPDATE movie_metadata SET
+    poster_url = $2,
+    description = COALESCE(description, $3),
+    release_year = COALESCE(release_year, $4),
+    genres = CASE WHEN genres = '{}' THEN $5::text[] ELSE genres END,
+    duration_minutes = COALESCE(duration_minutes, $6),
+    updated_at = $7
+WHERE movie_id = $1 AND metadata_source = 'manual' AND review_status = 'approved'
+  AND poster_url IS NULL AND poster_file_id IS NULL
 """
 
 
@@ -277,11 +384,18 @@ async def write_rows(conn, rows: list[dict]) -> int:
              r["review_status"], now)
             for r in rows
         ])
+        await conn.executemany(FILL_MANUAL_SQL, [
+            (r["movie_id"], r["poster_url"], r["description"], r["release_year"],
+             r["genres"], r["duration_minutes"], now)
+            for r in rows if r["review_status"] == "approved"
+        ])
     return len(rows)
 
 
 FILMS_SQL = """
 SELECT m.id, COALESCE(m.title_raw, m.title) AS title_raw, m.title_norm,
+       COALESCE(md.caption_year, CASE WHEN md.metadata_source = 'manual'
+                                      THEN md.release_year END) AS year,
        COALESCE(array_agg(a.alias_raw ORDER BY a.id)
                 FILTER (WHERE a.alias_raw IS NOT NULL), '{}') AS aliases
 FROM movies m
@@ -290,9 +404,12 @@ LEFT JOIN movie_aliases a
 LEFT JOIN movie_metadata md ON md.movie_id = m.id
 WHERE m.kind = 'film'
   AND (md.movie_id IS NULL
+       OR md.metadata_source = 'caption'
+       OR (md.metadata_source = 'manual' AND md.review_status = 'approved'
+           AND md.poster_url IS NULL AND md.poster_file_id IS NULL)
        OR ($1 AND md.metadata_source LIKE 'tmdb%'
               AND md.review_status <> 'rejected'))
-GROUP BY m.id
+GROUP BY m.id, md.movie_id
 ORDER BY m.id
 """
 

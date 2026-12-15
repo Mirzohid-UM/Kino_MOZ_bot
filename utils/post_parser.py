@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
 from db.utils import normalize
+from service.caption_meta import extract_genres, extract_year
 from service.kinds import KIND_FILM, KIND_JUNK, detect_kind, is_junk_title, series_key_for
 
 
@@ -21,6 +22,9 @@ class ParsedPost:
     season: Optional[int] = None
     episode: Optional[int] = None
     series_key: str = ""
+    # Katalog va TMDB qidiruvi uchun: chiqish yili va filtrdagi nomli janrlar.
+    year: Optional[int] = None
+    genres: List[str] = field(default_factory=list)
 
 
 # ------------------------------
@@ -408,6 +412,8 @@ def parse_movie_post(text: str) -> ParsedPost:
         season=season,
         episode=episode,
         series_key=series_key_for(title) if title else "",
+        year=extract_year(text, title_line),
+        genres=extract_genres(text),
     )
 
 

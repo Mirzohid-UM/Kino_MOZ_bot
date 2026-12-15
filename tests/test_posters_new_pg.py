@@ -81,7 +81,107 @@ class PostersPgTest(PgTestCase):
             with patch.object(auto_meta, "_tmdb_match", AsyncMock(side_effect=SystemExit("401"))):
                 await auto_meta.run(bot, -100, 4)
             self.assertIsNone(await self._meta(x))
-            self.assertIn("Poster topilmadi", bot.send_message.call_args.args[1])
+            self.assertIn("TMDB ishlamadi", bot.send_message.call_args.args[1])
+
+            # 5) kalit umuman yo'q: jim qolmaydi, yil / janr baribir saqlanadi
+            y = await self._post(5, "Renfild")
+            with (patch.object(auto_meta, "_tmdb_credentials", lambda: ("", "")),
+                  self.assertLogs("service.auto_meta", "WARNING") as logs):
+                await auto_meta.run(bot, -100, 5, year=2023, genres=["Komediya"])
+            self.assertIn("TMDB_API_KEY", "".join(logs.output))
+            self.assertIn("TMDB ishlamadi", bot.send_message.call_args.args[1])
+            meta = await self._meta(y)
+            self.assertEqual((meta["release_year"], meta["genres"], meta["metadata_source"]),
+                             (2023, ["Komediya"], "caption"))
+
+    async def test_renfild_from_channel_post_to_catalog(self):
+        """Kanal posti -> TMDB (soxta) -> katalogda poster, yil, janr, davomiylik."""
+        import asyncio
+
+        import handlers.channel as ch
+        import scripts.fetch_tmdb_posters as tm
+        from db.catalog import get_catalog_movie, get_catalog_movies
+        from service import auto_meta
+        from tests.test_tmdb_posters import FakeTmdb, res
+
+        class Fake(FakeTmdb):
+            async def overview(self, tmdb_id):
+                return "Drakulaning xizmatkori"
+
+        ru = res(649609, "Ренфилд", "2023", original="Renfield", genres=(35, 27))
+        api = Fake({"ренфилд": [ru]}, {649609: {"id": 649609, "title": "Renfield",
+                                                "runtime": 93}})
+        bot = MagicMock(send_message=AsyncMock(), send_photo=AsyncMock())
+
+        def post(mid, caption):
+            return SimpleNamespace(
+                chat=SimpleNamespace(id=-100), message_id=mid, caption=caption, bot=bot,
+                document=None, video=SimpleNamespace(width=1280, height=720, file_size=mid,
+                                                     file_unique_id=str(mid), duration=1))
+
+        with (patch.object(ch, "ALLOWED_CHANNEL_IDS", {-100}),
+              patch.object(auto_meta, "ADMIN_IDS", {1}),
+              patch.object(auto_meta, "_tmdb_credentials", lambda: ("k", "")),
+              patch.object(tm, "Tmdb", lambda *a, **k: api)):
+            await ch.channel_post_handler(post(
+                1, "🎬 Renfild (2023)\nJanri: #Ujas #Komediya #Fentezi #Jangari"))
+            await ch.channel_post_handler(post(
+                2, "🎬 Noma'lum kino\nYili: 2019\nJanri: Drama"))
+            await asyncio.gather(*auto_meta._TASKS)
+
+        cat = {m["title"]: m for m in await get_catalog_movies(10)}
+        r = await get_catalog_movie(cat["Renfild"]["id"])
+        self.assertEqual(
+            (r["poster_url"], r["release_year"], r["genres"], r["duration_minutes"],
+             r["description"]),
+            ("https://image.tmdb.org/t/p/w500/p.jpg", 2023, ["Komediya", "Qo'rqinchli"],
+             93, "Drakulaning xizmatkori"))
+        # TMDB topmadi: yil va janr baribir ko'rinadi, admindan rasm so'raladi
+        n = cat["Noma'lum kino"]
+        self.assertEqual((n["poster_url"], n["release_year"], n["genres"]),
+                         (None, 2019, ["Drama"]))
+        self.assertIn("Poster topilmadi", bot.send_message.call_args.args[1])
+
+    async def test_unconfirmed_tmdb_guess_shows_caption_only(self):
+        from db.catalog import get_catalog_facets, get_catalog_movie, get_catalog_movies
+        from db.movie_meta import review_meta, save_caption_meta, set_manual_poster
+        from service import auto_meta
+
+        a = await self._post(1, "Ona")
+        await save_caption_meta(a, 2019, ["Drama"])
+        await auto_meta.write_tmdb_row({
+            "movie_id": a, "poster_url": "u", "description": "Her", "release_year": 2013,
+            "genres": ["Romantik"], "duration_minutes": 126, "metadata_source": "tmdb:9",
+            "review_status": "pending"})
+
+        async def visible():
+            m = await get_catalog_movie(a)
+            return (m["release_year"], m["genres"], m["description"], m["duration_minutes"])
+
+        self.assertEqual(await visible(), (2019, ["Drama"], None, None))
+        self.assertIsNone((await get_catalog_movie(a))["poster_url"])
+        self.assertEqual([m["id"] for m in await get_catalog_movies(10, genre="Drama")], [a])
+        self.assertEqual((await get_catalog_facets())["genres"], [{"name": "Drama", "count": 1}])
+
+        # rad etib o'z rasmini yuklasa, boshqa filmning ma'lumoti chiqib qolmaydi
+        await review_meta(a, "rejected", 1)
+        await set_manual_poster(a, "FID", 1)
+        self.assertEqual(await visible(), (2019, ["Drama"], None, None))
+
+    async def test_sibling_of_another_year_is_not_copied(self):
+        from db.movie_meta import copy_from_sibling, save_caption_meta
+        from service import auto_meta
+
+        a = await self._post(1, "Dune 480p")
+        b = await self._post(2, "Dune 1080p")
+        await save_caption_meta(a, 2021, [])
+        self.assertFalse(await copy_from_sibling(b))        # faqat caption: nusxa emas
+        await auto_meta.write_tmdb_row({
+            "movie_id": a, "poster_url": "u", "description": None, "release_year": 2021,
+            "genres": [], "duration_minutes": None, "metadata_source": "tmdb:2",
+            "review_status": "approved"})
+        self.assertFalse(await copy_from_sibling(b, 1984))
+        self.assertTrue(await copy_from_sibling(b, 2021))
 
     async def test_admin_review_and_manual_poster(self):
         import handlers.admin_posters as ap

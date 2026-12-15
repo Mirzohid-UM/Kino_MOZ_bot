@@ -1,5 +1,6 @@
 """Kanalga yangi kino tushganda poster va ma'lumotni avtomatik topish.
 
+0. Post matnidagi yil va janrlar saqlanadi (TMDB topilmasa ham katalogda chiqadi).
 1. Shu kinoning boshqa sifatdagi postida ma'lumot bo'lsa - nusxa olinadi.
 2. Aks holda TMDB'dan qidiriladi (scripts/fetch_tmdb_posters.py qoidalari):
    - ishonchli topilsa: darhol ulanadi, adminlarga posteri bilan xabar;
@@ -19,7 +20,9 @@ import os
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import ADMIN_IDS
-from db.movie_meta import copy_from_sibling, film_for_meta, write_tmdb_row
+from db.movie_meta import (
+    copy_from_sibling, film_for_meta, save_caption_meta, write_tmdb_row,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +37,11 @@ def _tmdb_credentials() -> tuple[str, str]:
     return key, token
 
 
-def schedule(bot, channel_id: int, message_id: int) -> None:
+def schedule(bot, channel_id: int, message_id: int, *,
+             year: int | None = None, genres: list[str] | None = None) -> None:
     """Fon vazifasi: kanal handlerini kutdirmaydi."""
-    task = asyncio.create_task(run(bot, channel_id, message_id))
+    task = asyncio.create_task(
+        run(bot, channel_id, message_id, year=year, genres=genres))
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
 
@@ -73,8 +78,8 @@ async def _tmdb_match(movie: dict):
 
     key, token = _tmdb_credentials()
     if not (key or token):
-        return None, None
-    titles = json.loads(TITLES_FILE.read_text()) if TITLES_FILE.exists() else {}
+        raise RuntimeError("TMDB_API_KEY bot servisida berilmagan")
+    titles = json.loads(TITLES_FILE.read_text(encoding="utf-8")) if TITLES_FILE.exists() else {}
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as s:
         api = Tmdb(s, api_key=key, token=token)
         m = await match_movie(api, movie, titles)
@@ -84,36 +89,44 @@ async def _tmdb_match(movie: dict):
         return m, metadata_row(m, overview)
 
 
-async def run(bot, channel_id: int, message_id: int) -> None:
+async def run(bot, channel_id: int, message_id: int, *,
+              year: int | None = None, genres: list[str] | None = None) -> None:
     try:
         movie = await film_for_meta(channel_id, message_id)
         if not movie or movie["kind"] != "film" or movie["has_meta"]:
             return
-        if await copy_from_sibling(movie["id"]):
+        if await copy_from_sibling(movie["id"], year):
             return
+        await save_caption_meta(movie["id"], year, genres or [])
+        movie["year"] = year
 
         title = html.escape((movie["title_raw"] or "")[:80])
+        failed = False
         try:
             m, row = await _tmdb_match(movie)
         except (Exception, SystemExit):  # TMDB kaliti noto'g'ri bo'lsa SystemExit
             logger.warning("TMDB lookup failed for movie=%s", movie["id"], exc_info=True)
             m, row = None, None
+            failed = True
 
         if row:
             await write_tmdb_row(row)
-            year = row.get("release_year") or "?"
+            found_year = row.get("release_year") or "?"
             if row["review_status"] == "approved":
-                text = (f"🖼 Poster ulandi: <b>{title}</b> ({year})\n"
+                text = (f"🖼 Poster ulandi: <b>{title}</b> ({found_year})\n"
                         "Noto'g'ri bo'lsa, o'zingiz rasm yuklang.")
                 await _notify(bot, text, movie["id"], photo=row["poster_url"], pending=False)
             else:
                 text = (f"🤔 Poster topildi, lekin ishonch past: <b>{title}</b>\n"
-                        f"TMDB: {html.escape(str((m.tmdb or {}).get('title') or ''))} ({year})\n"
+                        f"TMDB: {html.escape(str((m.tmdb or {}).get('title') or ''))} ({found_year})\n"
                         "To'g'rimi?")
                 await _notify(bot, text, movie["id"], photo=row["poster_url"], pending=True)
             return
 
-        text = (f"🖼 Poster topilmadi: <b>{title}</b>\n"
+        # "Topilmadi" va "qidirib bo'lmadi" (kalit yo'q / TMDB xatosi) - boshqa narsa.
+        reason = ("⚠️ TMDB ishlamadi (kalit yoki ulanish, logga qarang)" if failed
+                  else "🖼 Poster topilmadi")
+        text = (f"{reason}: <b>{title}</b>\n"
                 "Rasm yuklash uchun tugmani bosing.")
         await _notify(bot, text, movie["id"], photo=None, pending=False)
     except asyncio.CancelledError:

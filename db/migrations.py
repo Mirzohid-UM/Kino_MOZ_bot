@@ -247,6 +247,15 @@ async def migrate_manual_posters(conn) -> None:
     await conn.execute(
         "ALTER TABLE movie_metadata ADD COLUMN IF NOT EXISTS poster_file_id TEXT"
     )
+    # Post matnidagi yil va janrlar. Alohida saqlanadi: TMDB taklifi hali
+    # tasdiqlanmagan yoki rad etilgan bo'lsa, katalogda shular ko'rinadi.
+    await conn.execute(
+        """
+        ALTER TABLE movie_metadata
+            ADD COLUMN IF NOT EXISTS caption_year SMALLINT,
+            ADD COLUMN IF NOT EXISTS caption_genres TEXT[]
+        """
+    )
     await conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_movies_created_at ON movies(created_at DESC)"
     )

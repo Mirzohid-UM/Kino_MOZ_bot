@@ -1,9 +1,11 @@
 """scripts/fetch_tmdb_posters: so'rovni tozalash, moslik, yozish."""
 
 import unittest
+from unittest.mock import patch
 
+import scripts.fetch_tmdb_posters as tmdb_mod
 from scripts.fetch_tmdb_posters import (
-    FILMS_SQL, Match, choose, clean_query, match_movie, metadata_row,
+    FILMS_SQL, Match, Tmdb, choose, clean_query, match_movie, metadata_row,
     write_rows, year_in,
 )
 from tests.pg_helpers import PgTestCase
@@ -17,14 +19,24 @@ def res(i, title, year="2010", poster="/p.jpg", original=None, genres=(28,),
 
 
 class FakeTmdb:
-    def __init__(self, by_query=None, by_id=None):
+    def __init__(self, by_query=None, by_id=None, by_multi=None, alt_names=None):
+        self.by_multi = by_multi or {}
+        self.alt_names = alt_names or {}
         self.by_query = by_query or {}
         self.by_id = by_id or {}
         self.queries = []
 
-    async def search(self, query, year=None):
+    async def search(self, query, year=None, lang="en-US"):
         self.queries.append((query, year))
-        return self.by_query.get(query.casefold(), [])
+        rs = self.by_query.get(query.casefold(), [])
+        return [r for r in rs if not year or r["release_date"][:4] == str(year)]
+
+    async def multi(self, query):
+        self.queries.append((query, "multi"))
+        return self.by_multi.get(query.casefold(), [])
+
+    async def names(self, tmdb_id):
+        return self.alt_names.get(tmdb_id, [])
 
     async def movie(self, tmdb_id, lang="en-US"):
         return self.by_id.get(tmdb_id)
@@ -97,6 +109,57 @@ class MatchMovieTest(unittest.IsolatedAsyncioTestCase):
                                            "title_norm": "yovuz ayol", "aliases": []}, {})
         self.assertEqual((m.status, m.tmdb), ("none", None))
 
+    async def _match(self, api, title, year=None, titles=None):
+        return await match_movie(api, {"id": 1, "title_raw": title, "year": year,
+                                       "title_norm": title.lower(), "aliases": []},
+                                 titles or {})
+
+    async def test_renfild_2023(self):
+        """O'zbekcha "Renfild" TMDB'da faqat ruscha tarjima nomi bilan topiladi."""
+        ru = res(649609, "Ренфилд", "2023", original="Renfield", genres=(35, 27), votes=1900)
+        full = {"id": 649609, "title": "Renfield", "release_date": "2023-04-07",
+                "poster_path": "/r.jpg", "runtime": 93, "vote_count": 1900}
+        api = FakeTmdb({"ренфилд": [ru]}, {649609: full})
+        m = await self._match(api, "Renfild", 2023)
+        self.assertEqual((m.status, m.via, m.tmdb["id"]), ("approved", "translit", 649609))
+        self.assertEqual(api.queries[0], ("Renfild", 2023))
+        row = metadata_row(m, "Drakulaning xizmatkori")
+        self.assertEqual((row["release_year"], row["genres"], row["duration_minutes"]),
+                         (2023, ["Komediya", "Qo'rqinchli"], 93))
+
+        # eski postlar (yil saqlanmagan): asl nomi o'xshash, baribir topiladi
+        self.assertEqual((await self._match(api, "Renfild")).status, "approved")
+
+    async def test_best_year_wins_and_wrong_year_not_approved(self):
+        dunes = [res(1, "Dune", "1984"), res(2, "Dune", "2021")]
+        m = await self._match(FakeTmdb({"dune": dunes}), "Dune", 2021)
+        self.assertEqual((m.status, m.tmdb["id"]), ("approved", 2))
+        m = await self._match(FakeTmdb({"dune": dunes[:1]}), "Dune", 2021)
+        self.assertEqual((m.status, m.tmdb["id"]), ("pending", 1))
+
+    async def test_translit_coincidence_is_pending(self):
+        api = FakeTmdb({"она": [res(152601, "Она", "2013", original="Her")]})
+        self.assertEqual((await self._match(api, "Ona")).status, "pending")
+        self.assertEqual((await self._match(api, "Ona", 2019)).status, "none")
+
+    async def test_alternative_title(self):
+        api = FakeTmdb({"qasoskorlar": [res(24428, "The Avengers", "2012")]},
+                       alt_names={24428: ["Qasoskorlar", "Мстители"]})
+        m = await self._match(api, "Qasoskorlar", 2012)
+        self.assertEqual((m.status, m.via, m.tmdb["id"]), ("approved", "alt", 24428))
+        self.assertEqual((await self._match(api, "Qasoskorlar")).status, "pending")
+
+    async def test_multi_search_is_last_resort(self):
+        api = FakeTmdb(by_multi={"morbius": [res(5, "Morbius", "2022")]})
+        m = await self._match(api, "Morbius", 2022)
+        self.assertEqual((m.status, m.tmdb["id"]), ("approved", 5))
+        self.assertEqual(api.queries[-1], ("Morbius", "multi"))
+
+    async def test_hint_for_another_year_is_ignored(self):
+        api = FakeTmdb({"dune": [res(1, "Dune", "1984"), res(2, "Dune", "2021")]})
+        m = await self._match(api, "Dune", 1984, {"dune": {"en": "Dune", "year": 2021}})
+        self.assertEqual((m.status, m.tmdb["id"]), ("approved", 1))
+
     def test_metadata_row(self):
         m = Match(movie_id=1, title="t", tmdb=res(620, "Ghostbusters", "1984",
                                                    genres=(35, 14, 999)),
@@ -105,6 +168,45 @@ class MatchMovieTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["poster_url"], "https://image.tmdb.org/t/p/w500/p.jpg")
         self.assertEqual(row["genres"], ["Komediya", "Fentezi"])
         self.assertEqual((row["release_year"], row["metadata_source"]), (1984, "tmdb:620"))
+
+
+class TmdbSecretTest(unittest.IsolatedAsyncioTestCase):
+
+    async def test_errors_never_contain_key(self):
+        """Server xatosi va ulanish xatosi matnida (traceback bilan) kalit yo'q."""
+        import traceback
+
+        import aiohttp
+        from aiohttp import web
+
+        async def boom(request):
+            return web.Response(status=int(request.query["query"]), text="x")
+
+        app = web.Application()
+        app.router.add_get("/search/movie", boom)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]
+        try:
+            async with aiohttp.ClientSession() as s:
+                api = Tmdb(s, api_key="SECRETKEY")
+                # 200 + noto'g'ri content-type ham URL'li xato beradi
+                with patch.object(tmdb_mod, "API_BASE", f"http://127.0.0.1:{port}"):
+                    for q in ("500", "403", "200"):
+                        with self.assertRaises(RuntimeError) as cm:
+                            await api.search(q)
+                        text = "".join(traceback.format_exception(cm.exception))
+                        self.assertNotIn("SECRETKEY", text)
+                await runner.cleanup()
+                with patch.object(tmdb_mod, "API_BASE", f"http://127.0.0.1:{port}"):
+                    with self.assertRaises(RuntimeError) as cm:
+                        await api.search("down")
+                self.assertNotIn("SECRETKEY",
+                                 "".join(traceback.format_exception(cm.exception)))
+        finally:
+            await runner.cleanup()
 
 
 class WriteRowsTest(PgTestCase):
@@ -149,6 +251,39 @@ class WriteRowsTest(PgTestCase):
         cat = {m["id"]: m["poster_url"] for m in await get_catalog_movies(10)}
         self.assertIsNone(cat[ids[1]])                # pending ko'rinmaydi
         self.assertEqual(cat[ids[2]], "manual.jpg")
+
+
+    async def test_backfill_covers_caption_and_manual_without_poster(self):
+        from db.movie_meta import save_caption_meta
+
+        async with self.pool.acquire() as conn:
+            for i, t in enumerate(["Renfild", "Morbius", "Dune"], 1):
+                await self.add(conn, i, t)
+            a, b, c = [r["id"] for r in await conn.fetch("SELECT id FROM movies ORDER BY id")]
+        await save_caption_meta(a, 2023, ["Komediya"])
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO movie_metadata (movie_id, description, release_year, genres,"
+                " metadata_source, review_status) VALUES"
+                " ($1, 'Admin matni', 2022, '{Drama}', 'manual', 'approved')", b)
+            todo = {r["id"]: r["year"] for r in await conn.fetch(FILMS_SQL, False)}
+            self.assertEqual(todo, {a: 2023, b: 2022, c: None})
+
+            def row(mid, status):
+                return {"movie_id": mid, "poster_url": "p.jpg", "description": "TMDB",
+                        "release_year": 2000, "genres": [], "duration_minutes": 93,
+                        "metadata_source": "tmdb:1", "review_status": status}
+
+            # ishonchsiz moslik admin yozuviga tegmaydi
+            await write_rows(conn, [row(b, "pending")])
+            self.assertIsNone(await conn.fetchval(
+                "SELECT poster_url FROM movie_metadata WHERE movie_id=$1", b))
+            await write_rows(conn, [row(a, "approved"), row(b, "approved")])
+            got = {r["movie_id"]: tuple(r)[1:] for r in await conn.fetch(
+                "SELECT movie_id, poster_url, description, release_year, genres,"
+                " duration_minutes, metadata_source FROM movie_metadata")}
+        self.assertEqual(got[a], ("p.jpg", "TMDB", 2000, ["Komediya"], 93, "tmdb:1"))
+        self.assertEqual(got[b], ("p.jpg", "Admin matni", 2022, ["Drama"], 93, "manual"))
 
 
 if __name__ == "__main__":

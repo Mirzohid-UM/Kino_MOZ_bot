@@ -21,8 +21,11 @@ async def film_for_meta(channel_id: int, message_id: int) -> dict | None:
                    COALESCE(m.title_raw, m.title) AS title_raw,
                    COALESCE(array_agg(a.alias_raw ORDER BY a.id)
                             FILTER (WHERE a.alias_raw IS NOT NULL), '{}') AS aliases,
+                   -- 'caption': faqat post matnidagi yil / janr, poster hali yo'q
                    EXISTS (SELECT 1 FROM movie_metadata md
-                           WHERE md.movie_id = m.id) AS has_meta
+                           WHERE md.movie_id = m.id
+                             AND md.metadata_source IS DISTINCT FROM 'caption'
+                          ) AS has_meta
             FROM movies m
             LEFT JOIN movie_aliases a
                    ON a.channel_id = m.channel_id AND a.message_id = m.message_id
@@ -57,8 +60,39 @@ async def group_ids(movie_id: int) -> list[int]:
     return [int(r["id"]) for r in rows]
 
 
-async def copy_from_sibling(movie_id: int) -> bool:
-    """Boshqa sifatdagi postda tasdiqlangan ma'lumot bo'lsa, shundan nusxa oladi."""
+async def save_caption_meta(movie_id: int, year: int | None, genres: list[str]) -> None:
+    """Post matnidagi yil / janrlar: TMDB topilmasa ham katalogda ko'rinadi.
+
+    Boshqa manbadagi (tmdb, manual) ma'lumotning ustidan yozmaydi.
+    """
+    if not (year or genres):
+        return
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO movie_metadata (
+                movie_id, release_year, genres, caption_year, caption_genres,
+                metadata_source, review_status, created_at, updated_at
+            )
+            VALUES ($1, $2, $3::text[], $2, $3::text[], 'caption', 'approved', $4, $4)
+            ON CONFLICT (movie_id) DO UPDATE SET
+                release_year = EXCLUDED.release_year,
+                genres = EXCLUDED.genres,
+                caption_year = EXCLUDED.caption_year,
+                caption_genres = EXCLUDED.caption_genres,
+                updated_at = EXCLUDED.updated_at
+            WHERE movie_metadata.metadata_source = 'caption'
+            """,
+            int(movie_id), year, list(genres), int(time.time()),
+        )
+
+
+async def copy_from_sibling(movie_id: int, year: int | None = None) -> bool:
+    """Boshqa sifatdagi postda tasdiqlangan ma'lumot bo'lsa, shundan nusxa oladi.
+
+    year (post matnidan) boshqa bo'lsa, bu shu nomli boshqa film: nusxa olinmaydi.
+    """
     ids = await group_ids(movie_id)
     others = [i for i in ids if i != int(movie_id)]
     if not others:
@@ -73,11 +107,14 @@ async def copy_from_sibling(movie_id: int) -> bool:
             SELECT $1, {cols}, 'approved', $3, $3
             FROM movie_metadata
             WHERE movie_id = ANY($2::bigint[]) AND review_status = 'approved'
+              AND metadata_source IS DISTINCT FROM 'caption'
+              AND ($4::int IS NULL OR release_year IS NULL
+                   OR abs(release_year - $4::int) <= 1)
             ORDER BY movie_id DESC
             LIMIT 1
             ON CONFLICT (movie_id) DO NOTHING
             """,
-            int(movie_id), others, int(time.time()),
+            int(movie_id), others, int(time.time()), year,
         )
     return status.endswith(" 1")
 
@@ -108,6 +145,18 @@ async def set_manual_poster(movie_id: int, file_id: str, actor_id: int) -> list[
                     ON CONFLICT (movie_id) DO UPDATE SET
                         poster_url = EXCLUDED.poster_url,
                         poster_file_id = EXCLUDED.poster_file_id,
+                        -- tasdiqlanmagan / rad etilgan TMDB taklifi boshqa film
+                        -- bo'lishi mumkin: uning ma'lumoti katalogga chiqmasin
+                        release_year = CASE WHEN movie_metadata.review_status = 'approved'
+                            THEN movie_metadata.release_year
+                            ELSE movie_metadata.caption_year END,
+                        genres = CASE WHEN movie_metadata.review_status = 'approved'
+                            THEN movie_metadata.genres
+                            ELSE COALESCE(movie_metadata.caption_genres, '{}') END,
+                        description = CASE WHEN movie_metadata.review_status = 'approved'
+                            THEN movie_metadata.description END,
+                        duration_minutes = CASE WHEN movie_metadata.review_status = 'approved'
+                            THEN movie_metadata.duration_minutes END,
                         metadata_source = 'manual',
                         review_status = 'approved',
                         reviewed_by = EXCLUDED.reviewed_by,

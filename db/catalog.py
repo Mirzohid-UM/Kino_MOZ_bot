@@ -7,7 +7,21 @@ def _safe_limit(limit: int) -> int:
     return max(1, min(int(limit), 50))
 
 
-# Janr / yil filtri: faqat tasdiqlangan (approved) metadata bo'yicha.
+# Katalogda ko'rinadigan ma'lumot. Tasdiqlanmagan (pending / rejected) yozuvda
+# TMDB taklifi yashirin, faqat post matnidagi yil va janrlar ko'rinadi.
+_META = """(
+                SELECT movie_id,
+                       CASE WHEN ok THEN poster_url END AS poster_url,
+                       CASE WHEN ok THEN trailer_url END AS trailer_url,
+                       CASE WHEN ok THEN description END AS description,
+                       CASE WHEN ok THEN release_year ELSE caption_year END AS release_year,
+                       CASE WHEN ok THEN genres ELSE caption_genres END AS genres,
+                       CASE WHEN ok THEN duration_minutes END AS duration_minutes
+                FROM (SELECT *, review_status = 'approved' AS ok FROM movie_metadata) x
+            )"""
+
+
+# Janr / yil filtri: katalogda ko'rinadigan metadata (_META) bo'yicha.
 # $G - janr (NULL = hammasi), $Y - o'n yillik boshi, masalan 2010 (NULL = hammasi).
 def _filter_sql(g: str, y: str) -> str:
     return f"""
@@ -38,7 +52,7 @@ async def get_catalog_movies(
     """Mini App uchun kinolar katalogini qaytaradi (faqat filmlar).
 
     genre / decade berilsa, faqat shu janr / o'n yillikdagi kinolar
-    (TMDB ma'lumoti tasdiqlanganlari).
+    (tasdiqlangan ma'lumot yoki post matni bo'yicha).
     """
 
     limit = _safe_limit(limit)
@@ -57,9 +71,7 @@ async def get_catalog_movies(
                 md.genres,
                 md.duration_minutes
             FROM movies m
-            LEFT JOIN movie_metadata md
-                ON md.movie_id = m.id
-                AND md.review_status = 'approved'
+            LEFT JOIN {_META} md ON md.movie_id = m.id
             WHERE m.kind = 'film'
               {_filter_sql("$3", "$4")}
               -- bitta kinoning boshqa sifatdagi postlari bitta kartochka
@@ -150,9 +162,7 @@ async def search_catalog_movies(
                 ON m.channel_id = requested.channel_id
                 AND m.message_id = requested.message_id
                 AND m.kind = 'film'
-            LEFT JOIN movie_metadata md
-                ON md.movie_id = m.id
-                AND md.review_status = 'approved'
+            LEFT JOIN {_META} md ON md.movie_id = m.id
             WHERE TRUE
               {_filter_sql("$3", "$4")}
             ORDER BY requested.position
@@ -173,7 +183,7 @@ async def get_catalog_movie(movie_id: int) -> dict | None:
 
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            """
+            f"""
             SELECT
                 m.id,
                 COALESCE(m.title_raw, m.title) AS title,
@@ -184,9 +194,7 @@ async def get_catalog_movie(movie_id: int) -> dict | None:
                 md.genres,
                 md.duration_minutes
             FROM movies m
-            LEFT JOIN movie_metadata md
-                ON md.movie_id = m.id
-                AND md.review_status = 'approved'
+            LEFT JOIN {_META} md ON md.movie_id = m.id
             WHERE m.id = $1
               AND m.kind <> 'junk'
             """,
@@ -238,11 +246,10 @@ async def get_catalog_facets() -> dict:
     pool = get_pool()
     async with pool.acquire() as conn:
         genres = await conn.fetch(
-            """
+            f"""
             SELECT g AS name, COUNT(*) AS n
             FROM movies m
-            JOIN movie_metadata md
-              ON md.movie_id = m.id AND md.review_status = 'approved'
+            JOIN {_META} md ON md.movie_id = m.id
             CROSS JOIN LATERAL unnest(md.genres) AS g
             WHERE m.kind = 'film'
             GROUP BY g
@@ -250,11 +257,10 @@ async def get_catalog_facets() -> dict:
             """
         )
         decades = await conn.fetch(
-            """
+            f"""
             SELECT (md.release_year / 10) * 10 AS decade, COUNT(*) AS n
             FROM movies m
-            JOIN movie_metadata md
-              ON md.movie_id = m.id AND md.review_status = 'approved'
+            JOIN {_META} md ON md.movie_id = m.id
             WHERE m.kind = 'film' AND md.release_year IS NOT NULL
             GROUP BY 1
             ORDER BY 1 DESC
@@ -272,7 +278,7 @@ async def get_new_movies(limit: int = 10) -> list[dict]:
     pool = get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            """
+            f"""
             SELECT id, title, poster_url, release_year, genres, duration_minutes
             FROM (
                 SELECT DISTINCT ON (COALESCE(m.variant_key, 'id:' || m.id))
@@ -284,8 +290,7 @@ async def get_new_movies(limit: int = 10) -> list[dict]:
                     md.duration_minutes,
                     m.created_at
                 FROM movies m
-                LEFT JOIN movie_metadata md
-                    ON md.movie_id = m.id AND md.review_status = 'approved'
+                LEFT JOIN {_META} md ON md.movie_id = m.id
                 WHERE m.kind = 'film'
                 ORDER BY COALESCE(m.variant_key, 'id:' || m.id),
                          m.created_at DESC, m.id DESC

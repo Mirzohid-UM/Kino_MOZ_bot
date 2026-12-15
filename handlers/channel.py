@@ -117,7 +117,8 @@ async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
     if not edited and parsed.kind == "film":
         from service import auto_meta
 
-        auto_meta.schedule(message.bot, message.chat.id, message.message_id)
+        auto_meta.schedule(message.bot, message.chat.id, message.message_id,
+                           year=parsed.year, genres=parsed.genres)
 
     action = "edit_movie" if edited else "add_movie"
     try:
@@ -134,6 +135,8 @@ async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
                 "kind": parsed.kind,
                 "season": parsed.season,
                 "episode": parsed.episode,
+                "year": parsed.year,
+                "genres": parsed.genres,
             },
         )
     except Exception:
