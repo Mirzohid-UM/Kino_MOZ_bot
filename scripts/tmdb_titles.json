@@ -283,7 +283,8 @@
  "arvoh kema": {
   "en": "Ghost Ship",
   "ru": "Корабль-призрак",
-  "year": 2002
+  "year": 2002,
+  "check": true
  },
  "arvoh ovchilari": {
   "en": "Ghostbusters",
@@ -3687,7 +3688,8 @@
  "sulton": {
   "en": "Sultan",
   "ru": "Султан",
-  "year": 2016
+  "year": 2016,
+  "check": true
  },
  "super 30": {
   "en": "Super 30",
