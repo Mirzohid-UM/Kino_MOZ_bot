@@ -168,8 +168,13 @@ async def set_manual_poster(movie_id: int, file_id: str, actor_id: int) -> list[
     return ids
 
 
-async def review_meta(movie_id: int, status: str, actor_id: int) -> bool:
-    """TMDB taklifini admin tasdiqlaydi (approved) yoki rad etadi (rejected)."""
+async def review_meta(movie_id: int, status: str, actor_id: int, *,
+                      only_pending: bool = False) -> bool:
+    """TMDB taklifini admin tasdiqlaydi (approved) yoki rad etadi (rejected).
+
+    only_pending: faqat hali ko'rilmagan taklif o'zgaradi (eski tugma yoki
+    ikkinchi admin boshqasining qarorini almashtirib yubormasin).
+    """
     if status not in ("approved", "rejected"):
         raise ValueError(status)
     pool = get_pool()
@@ -178,11 +183,38 @@ async def review_meta(movie_id: int, status: str, actor_id: int) -> bool:
             """
             UPDATE movie_metadata
             SET review_status = $2, reviewed_by = $3, reviewed_at = $4, updated_at = $4
-            WHERE movie_id = $1
+            WHERE movie_id = $1 AND (NOT $5 OR review_status = 'pending')
             """,
-            int(movie_id), status, int(actor_id), int(time.time()),
+            int(movie_id), status, int(actor_id), int(time.time()), bool(only_pending),
         )
     return res.endswith(" 1")
+
+
+_PENDING_WHERE = """
+    FROM movie_metadata md
+    JOIN movies m ON m.id = md.movie_id
+    WHERE md.review_status = 'pending' AND m.kind = 'film'
+"""
+
+
+async def next_pending_meta(after_id: int = 0) -> tuple[dict | None, int]:
+    """/pending uchun: movie_id > after_id bo'lgan keyingi taklif va jami soni."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        total = await conn.fetchval("SELECT count(*) " + _PENDING_WHERE)
+        row = await conn.fetchrow(
+            """
+            SELECT md.movie_id, md.poster_url, md.poster_file_id, md.description,
+                   md.release_year, md.genres, md.metadata_source, md.caption_year,
+                   m.message_id, COALESCE(m.title_raw, m.title) AS title
+            """ + _PENDING_WHERE + """
+              AND md.movie_id > $1
+            ORDER BY md.movie_id
+            LIMIT 1
+            """,
+            int(after_id),
+        )
+    return (dict(row) if row else None), int(total or 0)
 
 
 async def poster_file_id(movie_id: int) -> str | None:
