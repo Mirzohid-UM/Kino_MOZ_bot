@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import time
 
+from db.catalog import META_SQL
 from db.core import get_pool
 
 COMMENT_MAX_LEN = 500
@@ -90,8 +91,8 @@ def short_labels(variants: list[dict]) -> list[str]:
 async def collapse_variants(items: list[dict]) -> list[dict]:
     """Qidiruv natijasida bitta kinoning variantlarini bitta qatorga yig'adi.
 
-    Faqat tanlash tugmalari chiqadigan guruhlar yig'iladi; qolganlari
-    avvalgidek. Tartib saqlanadi, birinchi uchragan qoladi. Har bir qatorga
+    Tanlash tugmalari chiqadigan guruhlar va yili ham bir xil takrorlar
+    yig'iladi; qolganlari avvalgidek. Tartib saqlanadi, birinchi uchragan qoladi. Har bir qatorga
     movie_id, film_key va (bo'lsa) qualities (yorliqlar) qo'shiladi.
     """
     if not items:
@@ -100,10 +101,12 @@ async def collapse_variants(items: list[dict]) -> list[dict]:
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             f"""
-            SELECT m.id, m.channel_id, m.message_id, m.kind, {_FILM_KEY} AS fk
+            SELECT m.id, m.channel_id, m.message_id, m.kind, m.episode, {_FILM_KEY} AS fk,
+                   md.release_year AS year
             FROM UNNEST($1::BIGINT[], $2::BIGINT[]) AS r(channel_id, message_id)
             JOIN movies m
               ON m.channel_id = r.channel_id AND m.message_id = r.message_id
+            LEFT JOIN {META_SQL} md ON md.movie_id = m.id
             """,
             [int(i["channel_id"]) for i in items],
             [int(i["message_id"]) for i in items],
@@ -123,6 +126,7 @@ async def collapse_variants(items: list[dict]) -> list[dict]:
                 groups.setdefault(r["fk"], []).append(r)
 
     out, seen = [], set()
+    years: dict[tuple, set[int]] = {}
     for it in items:
         r = info.get((int(it["channel_id"]), int(it["message_id"])))
         if r is None:
@@ -135,6 +139,11 @@ async def collapse_variants(items: list[dict]) -> list[dict]:
                 continue
             seen.add(r["fk"])
             it["qualities"] = short_labels(variants)
+        elif r["kind"] == "film" and r["year"]:
+            known = years.setdefault((r["fk"], r["episode"]), set())
+            if any(abs(y - r["year"]) <= 1 for y in known):
+                continue
+            known.add(r["year"])
         out.append(it)
     return out
 

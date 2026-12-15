@@ -9,7 +9,7 @@ def _safe_limit(limit: int) -> int:
 
 # Katalogda ko'rinadigan ma'lumot. Tasdiqlanmagan (pending / rejected) yozuvda
 # TMDB taklifi yashirin, faqat post matnidagi yil va janrlar ko'rinadi.
-_META = """(
+META_SQL = """(
                 SELECT movie_id,
                        CASE WHEN ok THEN poster_url END AS poster_url,
                        CASE WHEN ok THEN trailer_url END AS trailer_url,
@@ -21,7 +21,7 @@ _META = """(
             )"""
 
 
-# Janr / yil filtri: katalogda ko'rinadigan metadata (_META) bo'yicha.
+# Janr / yil filtri: katalogda ko'rinadigan metadata (META_SQL) bo'yicha.
 # $G - janr (NULL = hammasi), $Y - o'n yillik boshi, masalan 2010 (NULL = hammasi).
 def _filter_sql(g: str, y: str) -> str:
     return f"""
@@ -71,7 +71,7 @@ async def get_catalog_movies(
                 md.genres,
                 md.duration_minutes
             FROM movies m
-            LEFT JOIN {_META} md ON md.movie_id = m.id
+            LEFT JOIN {META_SQL} md ON md.movie_id = m.id
             WHERE m.kind = 'film'
               {_filter_sql("$3", "$4")}
               -- bitta kinoning boshqa sifatdagi postlari bitta kartochka
@@ -91,6 +91,12 @@ async def get_catalog_movies(
                                    AND m2.file_size IS NOT NULL
                                    AND m3.file_unique_id IS DISTINCT FROM
                                        m2.file_unique_id))
+                        -- yoki nomi va yili bir xil: bu aniq bitta film
+                        UNION ALL
+                        SELECT 1 FROM {META_SQL} b
+                        WHERE b.movie_id = m2.id
+                          AND m2.episode IS NOT DISTINCT FROM m.episode
+                          AND abs(b.release_year - md.release_year) <= 1
                     )
               )
             -- A-Z: sifat belgilari va emojisiz nom bo'yicha
@@ -162,7 +168,7 @@ async def search_catalog_movies(
                 ON m.channel_id = requested.channel_id
                 AND m.message_id = requested.message_id
                 AND m.kind = 'film'
-            LEFT JOIN {_META} md ON md.movie_id = m.id
+            LEFT JOIN {META_SQL} md ON md.movie_id = m.id
             WHERE TRUE
               {_filter_sql("$3", "$4")}
             ORDER BY requested.position
@@ -194,7 +200,7 @@ async def get_catalog_movie(movie_id: int) -> dict | None:
                 md.genres,
                 md.duration_minutes
             FROM movies m
-            LEFT JOIN {_META} md ON md.movie_id = m.id
+            LEFT JOIN {META_SQL} md ON md.movie_id = m.id
             WHERE m.id = $1
               AND m.kind <> 'junk'
             """,
@@ -249,7 +255,7 @@ async def get_catalog_facets() -> dict:
             f"""
             SELECT g AS name, COUNT(*) AS n
             FROM movies m
-            JOIN {_META} md ON md.movie_id = m.id
+            JOIN {META_SQL} md ON md.movie_id = m.id
             CROSS JOIN LATERAL unnest(md.genres) AS g
             WHERE m.kind = 'film'
             GROUP BY g
@@ -260,7 +266,7 @@ async def get_catalog_facets() -> dict:
             f"""
             SELECT (md.release_year / 10) * 10 AS decade, COUNT(*) AS n
             FROM movies m
-            JOIN {_META} md ON md.movie_id = m.id
+            JOIN {META_SQL} md ON md.movie_id = m.id
             WHERE m.kind = 'film' AND md.release_year IS NOT NULL
             GROUP BY 1
             ORDER BY 1 DESC
@@ -290,7 +296,7 @@ async def get_new_movies(limit: int = 10) -> list[dict]:
                     md.duration_minutes,
                     m.created_at
                 FROM movies m
-                LEFT JOIN {_META} md ON md.movie_id = m.id
+                LEFT JOIN {META_SQL} md ON md.movie_id = m.id
                 WHERE m.kind = 'film'
                 ORDER BY COALESCE(m.variant_key, 'id:' || m.id),
                          m.created_at DESC, m.id DESC

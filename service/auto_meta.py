@@ -20,6 +20,7 @@ import os
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import ADMIN_IDS
+from db.film_groups import merge_same_tmdb, separate_other_film
 from db.movie_meta import (
     copy_from_sibling, film_for_meta, save_caption_meta, write_tmdb_row,
 )
@@ -95,6 +96,8 @@ async def run(bot, channel_id: int, message_id: int, *,
         movie = await film_for_meta(channel_id, message_id)
         if not movie or movie["kind"] != "film" or movie["has_meta"]:
             return
+        # Nomi bir xil, lekin yili boshqa film (remeyk) alohida kartochka bo'ladi.
+        await separate_other_film(movie["id"], year)
         if await copy_from_sibling(movie["id"], year):
             return
         await save_caption_meta(movie["id"], year, genres or [])
@@ -113,6 +116,7 @@ async def run(bot, channel_id: int, message_id: int, *,
             await write_tmdb_row(row)
             found_year = row.get("release_year") or "?"
             if row["review_status"] == "approved":
+                await merge_same_tmdb(movie["id"])
                 text = (f"🖼 Poster ulandi: <b>{title}</b> ({found_year})\n"
                         "Noto'g'ri bo'lsa, o'zingiz rasm yuklang.")
                 await _notify(bot, text, movie["id"], photo=row["poster_url"], pending=False)

@@ -167,8 +167,17 @@ _DANGLING_OPEN = re.compile(r"\s*[\(\[\{][^\)\]\}]*$")
 _ALT_SEP = re.compile(r"\s*\|\s*")
 
 
+# Ko'rinmas belgilar va boshidagi istalgan emoji / bezak ("👌 ", "✎ ")
+_INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\ufe0f]")
+_LEADING_SYMBOLS = re.compile(r"^[^\w(\[#+'’‘ʻʼ]+", re.UNICODE)
+# "b/f" (badiiy film), "(AQSH FILM)"
+_FILM_META = re.compile(r"\s+b\s*/\s*f\b\.?|\(\s*\w+\s+film\s*\)", re.I)
+
+
 def _clean_title_candidate(s: str) -> str:
+    s = _INVISIBLE.sub("", s or "").replace("''", "")
     s = _norm_spaces(s)
+    s = _LEADING_SYMBOLS.sub("", s)
     s = _strip_quotes(s)
 
     # dekor
@@ -183,6 +192,8 @@ def _clean_title_candidate(s: str) -> str:
     s = _EP_PARENS.sub("", s)
     s = _EP_INLINE.sub("", s)
     s = _QUALITY.sub("", s)
+    s = _FILM_META.sub("", s)
+    s = _strip_quotes(s)
 
     s = _TARJIMA_META.sub("", s)
     s = _LANG_META.sub("", s)

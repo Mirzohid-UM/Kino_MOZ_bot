@@ -214,6 +214,7 @@ async def update_movie_info(
     - description / release_year / genres: movie_metadata, manba 'manual'
       (TMDB skripti endi ustidan yozmaydi). Berilmagan maydon o'zgarmaydi.
     """
+    from db.film_groups import move_film_data, resolve_key
     from db.utils import normalize
     from service.quality import variant_key
 
@@ -247,6 +248,11 @@ async def update_movie_info(
                     """,
                     ids, raw, now, norm,
                 )
+                old_key = await conn.fetchval(
+                    "SELECT variant_key FROM movies WHERE id = $1", int(movie_id))
+                new_key = await resolve_key(conn, variant_key(raw))
+                if old_key and old_key.split("#")[0] == new_key:
+                    new_key = old_key      # alohida film ("kalit#2") alohida qoladi
                 await conn.execute(
                     """
                     UPDATE movies
@@ -254,8 +260,9 @@ async def update_movie_info(
                         variant_key = $4
                     WHERE id = ANY($1::bigint[])
                     """,
-                    ids, raw, norm, variant_key(raw),
+                    ids, raw, norm, new_key,
                 )
+                await move_film_data(conn, old_key, new_key)
 
             fields = {}
             if description is not _UNSET:

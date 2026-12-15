@@ -138,9 +138,13 @@ async def add_movie_with_aliases(
     if not norm_title:
         return
 
+    from db.film_groups import move_film_data, resolve_key
     from service.quality import parse_quality, variant_key
 
     vkey = variant_key(raw_title)
+    if vkey and kind == "film" and episode and str(episode) not in vkey.split():
+        # Parser "N-qism" ni nomdan oladi: har bir qism - alohida film.
+        vkey = f"{vkey} {int(episode)} qism"
     quality = quality or parse_quality(raw_title)
 
     now = int(time.time())
@@ -187,7 +191,12 @@ async def add_movie_with_aliases(
                 if inherited == "series":
                     kind = "series"
 
-            await conn.execute(
+            vkey = await resolve_key(conn, vkey)
+            old_key = await conn.fetchval(
+                "SELECT variant_key FROM movies WHERE channel_id = $1 AND message_id = $2",
+                int(channel_id), int(message_id))
+
+            new_key = await conn.fetchval(
                 """
                 INSERT INTO movies (
                     channel_id, message_id, title,
@@ -219,6 +228,7 @@ async def add_movie_with_aliases(
                                   THEN movies.season ELSE EXCLUDED.season END,
                     episode = CASE WHEN movies.kind_source = 'manual'
                                    THEN movies.episode ELSE EXCLUDED.episode END
+                RETURNING variant_key
                 """,
                 int(channel_id),
                 int(message_id),
@@ -236,6 +246,9 @@ async def add_movie_with_aliases(
                 file_unique_id,
                 duration,
             )
+
+            # Post nomi tahrirlansa, baho va fikrlar yangi nom bilan qoladi.
+            await move_film_data(conn, old_key, new_key)
 
             if replace_aliases:
                 await conn.execute(

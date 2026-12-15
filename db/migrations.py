@@ -378,6 +378,20 @@ async def migrate_quality_and_feedback(conn) -> None:
     )
 
 
+async def migrate_film_groups(conn) -> None:
+    """Birlashtirilgan filmlar: from_key nomi bilan kelgan post to_key filmiga tushadi."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS film_key_aliases (
+            from_key TEXT PRIMARY KEY,
+            to_key TEXT NOT NULL,
+            reason TEXT,
+            created_at BIGINT NOT NULL
+        )
+        """
+    )
+
+
 async def migrate_aliases_table(conn) -> None:
     await conn.execute(
         """
@@ -829,6 +843,7 @@ async def init_db(pool=None) -> None:
             await migrate_movies_table(conn)
             await migrate_movie_kind(conn)
             await migrate_quality_and_feedback(conn)
+            await migrate_film_groups(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_manual_posters(conn)
             await migrate_aliases_table(conn)

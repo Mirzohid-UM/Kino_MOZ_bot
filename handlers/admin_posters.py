@@ -22,6 +22,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import ADMIN_IDS
 from db.admin_delete import find_movies, get_movie
+from db.film_groups import merge_same_tmdb
 from db.movie_meta import review_meta, set_manual_poster
 
 router = Router()
@@ -69,6 +70,7 @@ async def poster_cb(call: types.CallbackQuery, state: FSMContext):
     except Exception:
         pass
     if status == "approved":
+        await merge_same_tmdb(movie_id)
         await call.answer("✅ Poster tasdiqlandi")
         return
     await call.answer("Rad etildi")
