@@ -20,6 +20,9 @@ Kalit hech qachon chop etilmaydi.
     python -m scripts.fetch_tmdb_posters --apply             # faqat localhost
     python -m scripts.fetch_tmdb_posters --apply --i-know-this-is-prod
 
+--overviews: faqat saqlangan ruscha tavsiflarni o'zbekcha / inglizchaga almashtiradi
+(poster, janr va qo'lda kiritilgan yozuvlarga tegmaydi); u ham odatda dry-run.
+
 Dry-run bazaga yozmaydi (ulanish read-only), lekin TMDB'ga so'rov yuboradi.
 --report fayliga har bir kino uchun natija CSV ko'rinishida yoziladi.
 """
@@ -197,7 +200,8 @@ class Tmdb:
         return await self._get(f"/movie/{int(tmdb_id)}", language=lang)
 
     async def overview(self, tmdb_id: int) -> str:
-        for lang in ("uz-UZ", "ru-RU", "en-US"):
+        """Tavsif: o'zbekcha, bo'lmasa inglizcha. Ruscha hech qachon olinmaydi."""
+        for lang in ("uz-UZ", "en-US"):
             d = await self.movie(tmdb_id, lang)
             text = ((d or {}).get("overview") or "").strip()
             if text:
@@ -414,6 +418,38 @@ ORDER BY m.id
 """
 
 
+RUSSIAN_SQL = """
+SELECT movie_id, description, split_part(metadata_source, ':', 2)::int AS tmdb_id
+FROM movie_metadata
+WHERE metadata_source ~ '^tmdb:[0-9]+$' AND review_status <> 'rejected'
+  AND description ~ '[а-яёА-ЯЁ]'
+ORDER BY movie_id
+"""
+
+
+async def fix_overviews(conn, api, *, apply: bool, concurrency: int = 4) -> dict:
+    """Ruscha tavsiflarni almashtiradi; uz / en matni yo'q bo'lsa eskisi qoladi."""
+    import asyncio
+
+    rows = await conn.fetch(RUSSIAN_SQL)
+    sem = asyncio.Semaphore(max(1, concurrency))
+
+    async def one(tmdb_id):
+        async with sem:
+            return tmdb_id, await api.overview(tmdb_id)
+
+    texts = dict(await asyncio.gather(*(one(t) for t in {r["tmdb_id"] for r in rows})))
+    new = [(r["movie_id"], texts[r["tmdb_id"]], r["description"], int(time.time()))
+           for r in rows if texts[r["tmdb_id"]]]
+    if apply and new:
+        async with conn.transaction():
+            # Shu orada admin tahrirlagan bo'lsa (tavsif boshqa), tegilmaydi.
+            await conn.executemany(
+                "UPDATE movie_metadata SET description = $2, updated_at = $4"
+                " WHERE movie_id = $1 AND description = $3", new)
+    return {"russian": len(rows), "replace": len(new), "no_text": len(rows) - len(new)}
+
+
 def main() -> None:
     import argparse
     import asyncio
@@ -428,6 +464,8 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0, help="faqat birinchi N ta kino")
     parser.add_argument("--redo", action="store_true",
                         help="TMDB'dan olingan yozuvlarni ham qayta tekshirish")
+    parser.add_argument("--overviews", action="store_true",
+                        help="faqat saqlangan ruscha tavsiflarni uz / en ga almashtirish")
     parser.add_argument("--report", type=Path, default=Path("tmdb_report.csv"))
     parser.add_argument("--concurrency", type=int, default=4)
     args = parser.parse_args()
@@ -463,6 +501,15 @@ def main() -> None:
         conn = await asyncpg.connect(dsn=dsn, command_timeout=120,
                                      server_settings=settings)
         try:
+            if args.overviews:
+                async with aiohttp.ClientSession(
+                    timeout=aiohttp.ClientTimeout(total=30)
+                ) as session:
+                    api = Tmdb(session, api_key=api_key, token=token)
+                    print(await fix_overviews(conn, api, apply=args.apply,
+                                              concurrency=args.concurrency))
+                print("Yozildi." if args.apply else "DRY-RUN: hech narsa yozilmadi.")
+                return
             films = [dict(r) for r in await conn.fetch(FILMS_SQL, args.redo)]
             if args.limit:
                 films = films[: args.limit]
