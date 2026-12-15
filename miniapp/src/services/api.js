@@ -80,6 +80,16 @@ export function getRecommended(initData) {
   return apiRequest('/api/catalog/recommended', initData)
 }
 
+export function getWatchLater(initData) {
+  return apiRequest('/api/watch-later', initData)
+}
+
+export function setWatchLater(movieId, initData, saved) {
+  return apiRequest(`/api/movies/${movieId}/watch-later`, initData, {
+    method: saved ? 'PUT' : 'DELETE',
+  })
+}
+
 export function uploadPoster(movieId, initData, blob) {
   return apiRequest(`/api/movies/${movieId}/poster`, initData, {
     method: 'POST',

@@ -6,6 +6,7 @@ import MovieFeedback from './MovieFeedback'
 import AdminDelete from './AdminDelete'
 import AdminPoster from './AdminPoster'
 import AdminEdit from './AdminEdit'
+import WatchLaterButton from './WatchLaterButton'
 
 function MovieModal({
   selectedMovie,
@@ -21,6 +22,7 @@ function MovieModal({
   onPosterChanged,
   onEdited,
   onRated,
+  onLaterChanged,
 }) {
   // Sifat variantlari bo'lsa, standart - eng yuqori sifat (ro'yxatda birinchi).
   const variants = selectedMovie?.variants || []
@@ -161,6 +163,15 @@ function MovieModal({
                   ? 'Kino yuborilmoqda...'
                   : '▶️ Telegram orqali kinoni ko‘rish'}
               </button>
+
+              {selectedMovie.in_watch_later != null && (
+                <WatchLaterButton
+                  key={`later-${selectedMovie.id}`}
+                  movie={selectedMovie}
+                  initData={initData}
+                  onChanged={onLaterChanged}
+                />
+              )}
 
               {watchNotice && (
                 <div className="notice-message">

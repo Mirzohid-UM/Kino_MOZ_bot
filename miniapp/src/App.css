@@ -1384,3 +1384,28 @@ button:disabled {
   border-left: 3px solid #ffc83d;
   background: rgba(255, 255, 255, 0.04);
 }
+
+/* Keyin ko'raman */
+.later-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 10px 16px;
+  border: 1px solid rgba(169, 127, 255, 0.3);
+  border-radius: 14px;
+  background: rgba(129, 76, 220, 0.1);
+  color: #d4c2ff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.later-button.saved {
+  border-color: rgba(255, 200, 61, 0.5);
+  color: #ffc83d;
+}
+
+.later-button:disabled {
+  opacity: 0.6;
+}

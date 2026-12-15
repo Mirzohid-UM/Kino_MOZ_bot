@@ -61,6 +61,7 @@ from db.admin_delete import get_movie as get_movie_row
 from db.movie_meta import poster_file_id, set_manual_poster
 from db.catalog import get_new_movies
 from db.recommend import recommendations, record_watch
+from db.watch_later import ListFull, is_saved, remove_from_later, save_for_later, saved_movies
 from service.movie_delete import ChannelDeleteError, remove_movie
 
 
@@ -413,6 +414,38 @@ async def catalog_recommended(user: dict = Depends(get_current_user)):
     return {"items": await _with_ratings(await recommendations(user_id))}
 
 
+@router.get("/api/watch-later")
+async def watch_later_list(user: dict = Depends(get_current_user)):
+    user_id = int(user["id"])
+    await require_active_subscription(user_id)
+    return {"items": await _with_ratings(await saved_movies(user_id))}
+
+
+async def _film_key_or_404(user_id: int, movie_id: int) -> str:
+    await require_active_subscription(user_id)
+    key = await film_key_of(movie_id)
+    if not key:
+        raise HTTPException(status_code=404, detail="Kino topilmadi.")
+    return key
+
+
+@router.put("/api/movies/{movie_id}/watch-later")
+async def watch_later_add(movie_id: int, user: dict = Depends(get_current_user)):
+    user_id = int(user["id"])
+    try:
+        await save_for_later(user_id, await _film_key_or_404(user_id, movie_id))
+    except ListFull as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"in_watch_later": True}
+
+
+@router.delete("/api/movies/{movie_id}/watch-later")
+async def watch_later_remove(movie_id: int, user: dict = Depends(get_current_user)):
+    user_id = int(user["id"])
+    await remove_from_later(user_id, await _film_key_or_404(user_id, movie_id))
+    return {"in_watch_later": False}
+
+
 # Admin qo'lda yuklagan poster (Telegram'dagi rasm). <img> sarlavha
 # yubora olmaydi, shuning uchun ochiq; bot tokeni tashqariga chiqmaydi.
 _POSTER_CACHE: dict[int, tuple[str, bytes]] = {}
@@ -587,13 +620,14 @@ async def catalog_movie_detail(
         movie["rating_avg"] = summary.get("avg")
         movie["rating_count"] = summary.get("count", 0)
         movie["my_rating"] = await my_rating(int(user["id"]), fk)
+        movie["in_watch_later"] = await is_saved(int(user["id"]), fk)
         mine = await my_comment(int(user["id"]), fk)
         movie["my_comment"] = mine and {"text": mine["text"], "status": mine["status"]}
         movie["comments"] = [_public_comment(c, int(user["id"]))
                              for c in await approved_comments(fk, limit=50)]
     else:
         movie.update(rating_avg=None, rating_count=0, my_rating=None,
-                     my_comment=None, comments=[])
+                     in_watch_later=None, my_comment=None, comments=[])
 
     return movie
 

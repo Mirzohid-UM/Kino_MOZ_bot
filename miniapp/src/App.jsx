@@ -11,6 +11,7 @@ import {
   getFacets,
   getNewMovies,
   getRecommended,
+  getWatchLater,
 } from './services/api'
 import Brand from './components/Brand'
 import MovieModal from './components/MovieModal'
@@ -49,6 +50,8 @@ function App() {
   const [facets, setFacets] = useState({ genres: [], decades: [] })
   const [newMovies, setNewMovies] = useState([])
   const [recommended, setRecommended] = useState([])
+  const [watchLater, setWatchLater] = useState([])
+  const [laterVersion, setLaterVersion] = useState(0)
   // Ko'rilgan yoki baholangan kinodan keyin tavsiyalar qayta olinadi.
   const [tasteVersion, setTasteVersion] = useState(0)
   const [selectedMovieId, setSelectedMovieId] = useState(null)
@@ -251,6 +254,21 @@ function App() {
       cancelled = true
     }
   }, [state.kind, initData, catalogRetry, tasteVersion])
+
+  // "Keyin ko'raman" ro'yxati: qo'shilsa yoki olinsa qayta yuklanadi.
+  useEffect(() => {
+    if (state.kind !== 'active' || !initData) return
+    let cancelled = false
+    getWatchLater(initData)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (!cancelled && result) setWatchLater(result.items || [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [state.kind, initData, catalogRetry, laterVersion])
 
   // Janr va yil tugmalari (bir marta yuklanadi; xato bo'lsa filtrlar chiqmaydi).
   useEffect(() => {
@@ -535,6 +553,11 @@ function App() {
         onOpen={openMovie}
       />
       <MovieRow
+        title="🔖 Keyin ko‘raman"
+        movies={watchLater}
+        onOpen={openMovie}
+      />
+      <MovieRow
         title="✨ Sizga yoqishi mumkin"
         hint="Siz ko‘rgan janrlar bo‘yicha"
         movies={recommended}
@@ -575,6 +598,7 @@ function App() {
         onWatch={handleWatch}
         initData={initData}
         isAdmin={Boolean(state.data?.user?.is_admin)}
+        onLaterChanged={() => setLaterVersion((value) => value + 1)}
         onRated={() => setTasteVersion((value) => value + 1)}
         onEdited={(ids, updated) => {
           if (!updated) return
@@ -593,6 +617,7 @@ function App() {
           setMovies(apply)
           setNewMovies(apply)
           setRecommended(apply)
+          setWatchLater(apply)
         }}
         onPosterChanged={(ids, posterUrl) => {
           // Yangi poster: oyna, katalog va "Yangi" qatorida darhol ko'rinadi.
@@ -605,6 +630,7 @@ function App() {
           setMovies(apply)
           setNewMovies(apply)
           setRecommended(apply)
+          setWatchLater(apply)
         }}
         onDeleted={(deletedId) => {
           setSelectedMovieId(null)
