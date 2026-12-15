@@ -1,5 +1,5 @@
 {
- "_izoh": "title_norm -> {\"en\": inglizcha nom, \"year\": yil, \"tmdb_id\": aniq id, \"skip\": true, \"check\": true (faqat /pending orqali)}",
+ "_izoh": "title_norm (yoki emoji/\"Nomi:\"/yilsiz tozalangan nom) -> {\"en\": inglizcha nom, \"ru\": ruscha nom, \"year\": yil, \"tmdb_id\": aniq id, \"skip\": true, \"check\": true (faqat /pending orqali)}",
  "12 jahldor erkak": {
   "en": "12 Angry Men",
   "year": 1957
@@ -7,6 +7,11 @@
  "12 yil qullikda": {
   "en": "12 Years a Slave",
   "year": 2013
+ },
+ "13 jeyson stetham": {
+  "en": "13",
+  "year": 2010,
+  "check": true
  },
  "13 minut": {
   "en": "13 Minutes",
@@ -20,31 +25,60 @@
   "en": "172 Days",
   "year": 2023
  },
+ "19 raqamli avtomobil": {
+  "ru": "Автомобиль номер 19",
+  "check": true
+ },
  "2067": {
   "en": "2067",
   "year": 2020
+ },
+ "234 ombor": {
+  "ru": "Склад 234",
+  "check": true
  },
  "28 yildan song": {
   "en": "28 Years Later",
   "year": 2025
  },
+ "3 soniya": {
+  "ru": "3 секунды",
+  "check": true
+ },
+ "30 mln dollarlik chaqaloq": {
+  "en": "Rob-B-Hood",
+  "year": 2006,
+  "check": true
+ },
+ "33 baxtsizlik": {
+  "ru": "33 несчастья",
+  "check": true
+ },
  "33 yer ostida qolganlar": {
   "en": "The 33",
   "year": 2015
+ },
+ "37 hudud": {
+  "ru": "Зона 37",
+  "check": true
  },
  "47 metr pastga 1": {
   "en": "47 Meters Down",
   "year": 2017
  },
+ "600 kilogramm oltin": {
+  "en": "600 kilos d'or pur",
+  "year": 2010
+ },
  "65": {
   "en": "65",
   "year": 2023
  },
- "777 charli laqabli it": {
-  "en": "777 Charlie",
-  "year": 2022
+ "72 soat": {
+  "ru": "72 часа",
+  "check": true
  },
- "charli laqabli it": {
+ "777 charli laqabli it": {
   "en": "777 Charlie",
   "year": 2022
  },
@@ -80,15 +114,15 @@
   "en": "Zack Snyder's Justice League",
   "year": 2021
  },
+ "ajal poyasi 2": {
+  "en": "Death Race 2",
+  "year": 2010
+ },
  "ajal poygasi": {
   "en": "Death Race",
   "year": 2008
  },
  "ajal poygasi 2": {
-  "en": "Death Race 2",
-  "year": 2010
- },
- "ajal poyasi 2": {
   "en": "Death Race 2",
   "year": 2010
  },
@@ -104,6 +138,10 @@
   "en": "Death Race: Beyond Anarchy",
   "year": 2018
  },
+ "ajal xonasi": {
+  "ru": "Комната смерти",
+  "check": true
+ },
  "ajdar orgatuvchilar": {
   "en": "How to Train Your Dragon"
  },
@@ -111,13 +149,60 @@
   "en": "Dragonheart",
   "year": 1996
  },
+ "ajdarlar jangi": {
+  "ru": "Битва драконов",
+  "check": true
+ },
+ "ajdarlar qiroli": {
+  "ru": "Король драконов",
+  "check": true
+ },
+ "ajdarning tugulishi": {
+  "en": "Birth of the Dragon",
+  "ru": "Рождение дракона",
+  "year": 2016
+ },
+ "ajdodlar chorlovi": {
+  "ru": "Зов предков",
+  "check": true
+ },
+ "ajralish": {
+  "en": "A Separation",
+  "year": 2011,
+  "check": true
+ },
+ "aka 1": {
+  "en": "Brother",
+  "ru": "Брат",
+  "year": 1997,
+  "check": true
+ },
+ "aka uka gremlar": {
+  "en": "The Brothers Grimm",
+  "ru": "Братья Гримм",
+  "year": 2005
+ },
  "akimbo quroli": {
   "en": "Guns Akimbo",
   "year": 2019
  },
+ "akula": {
+  "ru": "Акула",
+  "check": true
+ },
+ "akula hamlasi": {
+  "en": "Land Shark",
+  "year": 2020,
+  "check": true
+ },
  "akula koli": {
   "en": "Shark Lake",
   "year": 2015
+ },
+ "akula mavsumi": {
+  "en": "Shark Season",
+  "year": 2020,
+  "check": true
  },
  "akuliy tornado": {
   "en": "Sharknado",
@@ -131,13 +216,41 @@
   "en": "Aladdin",
   "year": 2019
  },
+ "alber kamyu janob kamyu": {
+  "ru": "Альбер Камю",
+  "check": true
+ },
+ "aldangan ayol qasosi": {
+  "ru": "Месть обманутой женщины",
+  "check": true,
+  "year": 2004
+ },
+ "aldoqchi": {
+  "ru": "Обманщик",
+  "check": true
+ },
  "alita": {
   "en": "Alita: Battle Angel",
   "year": 2019
  },
+ "alvido pekin": {
+  "ru": "Прощай, Пекин",
+  "check": true
+ },
+ "amerikada ishlab chiqarilgan": {
+  "en": "American Made",
+  "ru": "Сделано в Америке",
+  "year": 2017
+ },
  "amerikalik psixopat": {
   "en": "American Psycho",
   "year": 2000
+ },
+ "amerikalik qasoskor": {
+  "en": "American Assassin",
+  "ru": "Американский убийца",
+  "year": 2017,
+  "check": true
  },
  "amerikalik snayper": {
   "en": "American Sniper",
@@ -159,6 +272,19 @@
   "en": "Anna",
   "year": 2019
  },
+ "antiqa poyga": {
+  "ru": "Странная гонка",
+  "check": true
+ },
+ "antiqa sinov": {
+  "ru": "Странный эксперимент",
+  "check": true
+ },
+ "arvoh kema": {
+  "en": "Ghost Ship",
+  "ru": "Корабль-призрак",
+  "year": 2002
+ },
  "arvoh ovchilari": {
   "en": "Ghostbusters",
   "year": 1984
@@ -170,6 +296,40 @@
  "arvoh poygachi 2": {
   "en": "Ghost Rider: Spirit of Vengeance",
   "year": 2011
+ },
+ "arvoh urushi": {
+  "en": "Ghosts of War",
+  "ru": "Призраки войны",
+  "year": 2020,
+  "check": true
+ },
+ "arvohlar kulbasi": {
+  "ru": "Хижина призраков",
+  "check": true
+ },
+ "arvohli uy 1": {
+  "ru": "Дом с привидениями",
+  "check": true
+ },
+ "asir firibgarligi": {
+  "ru": "Афера пленника",
+  "check": true
+ },
+ "asir firibgarligi uzb tilida": {
+  "ru": "Афера пленника",
+  "check": true
+ },
+ "asira": {
+  "ru": "Пленница",
+  "check": true
+ },
+ "asiralar": {
+  "ru": "Пленницы",
+  "check": true
+ },
+ "asirlar": {
+  "ru": "Пленники",
+  "check": true
  },
  "astral": {
   "en": "Insidious",
@@ -183,6 +343,10 @@
   "en": "Avatar",
   "year": 2009
  },
+ "avatar 2 suv yoli": {
+  "en": "Avatar: The Way of Water",
+  "year": 2022
+ },
  "avatar 2025": {
   "en": "Avatar: Fire and Ash",
   "year": 2025
@@ -191,9 +355,29 @@
   "en": "Avatar: Fire and Ash",
   "year": 2025
  },
- "avatar 2 suv yoli": {
-  "en": "Avatar: The Way of Water",
-  "year": 2022
+ "avgust osej hududi": {
+  "en": "August: Osage County",
+  "year": 2013
+ },
+ "aybsiz aybdor": {
+  "ru": "Без вины виноватый",
+  "check": true
+ },
+ "aykut pochcha 1": {
+  "en": "Aykut Enişte",
+  "year": 2019
+ },
+ "aykut pochcha 2": {
+  "en": "Aykut Enişte 2",
+  "year": 2021
+ },
+ "ayol dardi": {
+  "ru": "Женская боль",
+  "check": true
+ },
+ "azobli sevgi": {
+  "ru": "Мучительная любовь",
+  "check": true
  },
  "bahubali 1": {
   "en": "Baahubali: The Beginning",
@@ -207,10 +391,6 @@
   "en": "Kill 'Em All",
   "year": 2017
  },
- "barchasi yoqotilsin barini yoq qil": {
-  "en": "Kill 'Em All",
-  "year": 2017
- },
  "barchasi yoqotilsin 2": {
   "en": "Kill 'Em All 2",
   "year": 2024
@@ -218,6 +398,14 @@
  "barchasi yoqotilsin 2 barini yoq qil 2": {
   "en": "Kill 'Em All 2",
   "year": 2024
+ },
+ "barchasi yoqotilsin barini yoq qil": {
+  "en": "Kill 'Em All",
+  "year": 2017
+ },
+ "bardosh": {
+  "ru": "Выдержка",
+  "check": true
  },
  "baster skrags balladasi": {
   "en": "The Ballad of Buster Scruggs",
@@ -227,6 +415,20 @@
   "en": "Batman Begins",
   "year": 2005
  },
+ "baxtsiz hodisa": {
+  "ru": "Несчастный случай",
+  "check": true
+ },
+ "baxtsiz hodisa 2": {
+  "ru": "Несчастный случай 2",
+  "check": true
+ },
+ "bayram uchun sherik": {
+  "en": "Holidate",
+  "ru": "Пара на праздники",
+  "year": 2020,
+  "check": true
+ },
  "baz yorqin yulduz": {
   "en": "Lightyear",
   "year": 2022
@@ -235,13 +437,21 @@
   "en": "Alien",
   "year": 1979
  },
+ "begona tirilish": {
+  "en": "Alien Resurrection",
+  "year": 1997
+ },
+ "begona yolovchi": {
+  "ru": "Незнакомый пассажир",
+  "check": true
+ },
  "begonalar": {
   "en": "Aliens",
   "year": 1986
  },
- "begona tirilish": {
-  "en": "Alien Resurrection",
-  "year": 1997
+ "berahm politsiyachi": {
+  "ru": "Беспощадный полицейский",
+  "check": true
  },
  "betman": {
   "en": "The Dark Knight",
@@ -251,13 +461,13 @@
   "en": "Batman v Superman: Dawn of Justice",
   "year": 2016
  },
- "film nomi betman supermenga qarshi": {
-  "en": "Batman v Superman: Dawn of Justice",
-  "year": 2016
- },
  "betmen afsonaning qaytishi": {
   "en": "The Dark Knight Rises",
   "year": 2012
+ },
+ "bezorilar 3": {
+  "ru": "Хулиганы 3",
+  "check": true
  },
  "bhavesh joshi": {
   "en": "Bhavesh Joshi Superhero",
@@ -267,6 +477,17 @@
   "en": "Bumblebee",
   "year": 2018
  },
+ "bir biri uchun yaralgan": {
+  "ru": "Созданные друг для друга",
+  "check": true
+ },
+ "bir kunda oqasan uyin kup azart pezdes bitta utmagan dan yonadi": {
+  "skip": true
+ },
+ "bir zamonlar mumbayda 2": {
+  "en": "Once Upon a Time in Mumbai Dobaara!",
+  "year": 2013
+ },
  "birinchi oyinchi tayyorlansin": {
   "en": "Ready Player One",
   "year": 2018
@@ -274,6 +495,18 @@
  "birinchi oyinga tayyor": {
   "en": "Ready Player One",
   "year": 2018
+ },
+ "bizlarning so ngimiz": {
+  "ru": "Последние из нас",
+  "check": true
+ },
+ "bizni eslab": {
+  "ru": "Помня нас",
+  "check": true
+ },
+ "bizni xotirla": {
+  "ru": "Помни нас",
+  "check": true
  },
  "bladshot": {
   "en": "Bloodshot",
@@ -286,6 +519,63 @@
  "bobbi z ning hayoti and olimi": {
   "en": "The Life and Death of Bobby Z",
   "year": 2007
+ },
+ "bogbon": {
+  "ru": "Садовник",
+  "check": true
+ },
+ "bogilish": {
+  "en": "Choked",
+  "year": 2020,
+  "check": true
+ },
+ "bolakay rulda": {
+  "en": "Baby Driver",
+  "ru": "Малыш на драйве",
+  "year": 2017,
+  "check": true
+ },
+ "bolinish": {
+  "en": "Split",
+  "ru": "Сплит",
+  "year": 2016,
+  "check": true
+ },
+ "bori odam": {
+  "ru": "Человек-волк",
+  "check": true
+ },
+ "bori ovi": {
+  "en": "Wolf Hunt",
+  "ru": "Охота на волков",
+  "year": 2022,
+  "check": true
+ },
+ "borilar jangi 1": {
+  "en": "Wolf Warrior",
+  "ru": "Волчий воин",
+  "year": 2015,
+  "check": true
+ },
+ "borilar jangi 2": {
+  "en": "Wolf Warrior 2",
+  "ru": "Волчий воин 2",
+  "year": 2017,
+  "check": true
+ },
+ "bosh qahramon": {
+  "en": "Free Guy",
+  "ru": "Главный герой",
+  "year": 2021,
+  "check": true
+ },
+ "boshpana": {
+  "ru": "Убежище",
+  "check": true
+ },
+ "bosqin": {
+  "ru": "Вторжение",
+  "check": true
  },
  "boyka": {
   "en": "Boyka: Undisputed",
@@ -303,17 +593,88 @@
   "en": "Boyka: Undisputed",
   "year": 2016
  },
+ "bu yerda qonunga orin yoq": {
+  "ru": "Здесь нет места закону",
+  "check": true
+ },
+ "bukilmas": {
+  "en": "Unbroken",
+  "ru": "Несломленный",
+  "year": 2014,
+  "check": true
+ },
+ "buni ishq derlar": {
+  "ru": "Это называется любовь",
+  "check": true
+ },
+ "buni ishq derlar 2": {
+  "ru": "Это называется любовь 2",
+  "check": true
+ },
+ "burgut": {
+  "ru": "Орёл",
+  "check": true
+ },
+ "burgut original kesilmagan": {
+  "ru": "Орёл",
+  "check": true
+ },
+ "burgut parvozi": {
+  "ru": "Полёт орла",
+  "check": true
+ },
+ "burgut uyasi": {
+  "ru": "Орлиное гнездо",
+  "check": true
+ },
+ "cartier hameleon ochki": {
+  "skip": true
+ },
  "chaplin": {
   "en": "Chaplin",
   "year": 1992
+ },
+ "chaqmoq kabi tez": {
+  "ru": "Быстрый как молния",
+  "check": true
+ },
+ "chaqmoq mabudi": {
+  "ru": "Бог молнии",
+  "check": true
  },
  "charli chaplin": {
   "en": "City Lights",
   "year": 1931
  },
+ "charli laqabli it": {
+  "en": "777 Charlie",
+  "year": 2022
+ },
  "charlining farishtalari": {
   "en": "Charlie's Angels",
   "year": 2000
+ },
+ "chegara qoriqchilari": {
+  "ru": "Пограничники",
+  "check": true
+ },
+ "chegarasiz 2": {
+  "ru": "Безграничный 2",
+  "check": true
+ },
+ "cheksizlik": {
+  "en": "Infinite",
+  "ru": "Бесконечность",
+  "year": 2021,
+  "check": true
+ },
+ "chink dumli izquvar": {
+  "ru": "Сыщик",
+  "check": true
+ },
+ "chopar": {
+  "ru": "Гонец",
+  "check": true
  },
  "choqintirgan ota": {
   "en": "The Godfather",
@@ -327,9 +688,17 @@
   "en": "The Godfather Part III",
   "year": 1990
  },
+ "choqqiga intilib": {
+  "ru": "Стремясь к вершине",
+  "check": true
+ },
  "chosin kolidagi jang 2": {
   "en": "The Battle at Lake Changjin II",
   "year": 2022
+ },
+ "chumoli bola 2": {
+  "ru": "Мальчик-муравей 2",
+  "check": true
  },
  "chumoli odam 1": {
   "en": "Ant-Man",
@@ -347,6 +716,49 @@
   "en": "Chupa",
   "year": 2023
  },
+ "dahlsiz hudud": {
+  "ru": "Неприкосновенная территория",
+  "check": true
+ },
+ "darbadar samuray 1": {
+  "en": "Rurouni Kenshin",
+  "ru": "Бродяга Кэнсин",
+  "year": 2012,
+  "check": true
+ },
+ "darbadar samuray 2": {
+  "en": "Rurouni Kenshin: Kyoto Inferno",
+  "year": 2014,
+  "check": true
+ },
+ "darbadar samuray 3": {
+  "en": "Rurouni Kenshin: The Legend Ends",
+  "year": 2014,
+  "check": true
+ },
+ "darbadar samuray 4": {
+  "en": "Rurouni Kenshin: The Final",
+  "year": 2021,
+  "check": true
+ },
+ "daxshatli masxaraboz": {
+  "en": "Terrifier",
+  "ru": "Ужасающий",
+  "year": 2016
+ },
+ "daxshatli masxaraboz 3": {
+  "en": "Terrifier 3",
+  "ru": "Ужасающий 3",
+  "year": 2024
+ },
+ "daxshatli o rmon": {
+  "ru": "Страшный лес",
+  "check": true
+ },
+ "daxshatli ormon": {
+  "ru": "Страшный лес",
+  "check": true
+ },
  "deadpool": {
   "en": "Deadpool",
   "year": 2016
@@ -358,6 +770,17 @@
  "dedpul and rosomaxa": {
   "en": "Deadpool & Wolverine",
   "year": 2024
+ },
+ "dengiz maxluqlari": {
+  "en": "The Sea Beast",
+  "ru": "Морской монстр",
+  "year": 2022,
+  "check": true
+ },
+ "dengiz piyodasi 6": {
+  "en": "The Marine 6: Close Quarters",
+  "ru": "Морской пехотинец 6",
+  "year": 2018
  },
  "devdas": {
   "en": "Devdas",
@@ -371,6 +794,14 @@
   "en": "The Dictator",
   "year": 2012
  },
+ "dinamit uyi dinamitdan qurilgan uy dinamit portlovchi uy": {
+  "en": "A House of Dynamite",
+  "year": 2025
+ },
+ "dinozavrlar olamiga sayohat": {
+  "ru": "Путешествие в мир динозавров",
+  "check": true
+ },
  "divergent": {
   "en": "Divergent",
   "year": 2014
@@ -382,6 +813,10 @@
  "divergent 3": {
   "en": "Allegiant",
   "year": 2016
+ },
+ "diversant taqdiri": {
+  "ru": "Судьба диверсанта",
+  "check": true
  },
  "doctor strang": {
   "en": "Doctor Strange in the Multiverse of Madness",
@@ -403,6 +838,21 @@
   "en": "Doctor Strange",
   "year": 2016
  },
+ "dovuldagi talonchilik": {
+  "en": "The Hurricane Heist",
+  "ru": "Ограбление в ураган",
+  "year": 2018
+ },
+ "dunyoning tugashi": {
+  "en": "The World's End",
+  "ru": "Армагеддец",
+  "year": 2013,
+  "check": true
+ },
+ "dushmanlar": {
+  "ru": "Враги",
+  "check": true
+ },
  "dyunkerk": {
   "en": "Dunkirk",
   "year": 2017
@@ -410,6 +860,10 @@
  "eddi burgut": {
   "en": "Eddie the Eagle",
   "year": 2016
+ },
+ "ehtimol u rozi bolar turkiya": {
+  "ru": "Может быть, она согласится",
+  "check": true
  },
  "ekzorsist": {
   "en": "The Exorcist",
@@ -423,6 +877,18 @@
   "en": "Elio",
   "year": 2025
  },
+ "eltuvchi meros": {
+  "ru": "Наследие",
+  "check": true
+ },
+ "eng og ir yil": {
+  "ru": "Самый тяжёлый год",
+  "check": true
+ },
+ "eng xavfli yolovchi": {
+  "ru": "Самый опасный пассажир",
+  "check": true
+ },
  "eragon": {
   "en": "Eragon",
   "year": 2006
@@ -430,6 +896,14 @@
  "eragon haloskor": {
   "en": "Eragon",
   "year": 2006
+ },
+ "erkak sozi": {
+  "ru": "Слово мужчины",
+  "check": true
+ },
+ "erkin tansoqchi": {
+  "ru": "Свободный телохранитель",
+  "check": true
  },
  "eslab kor memento": {
   "en": "Memento",
@@ -443,13 +917,34 @@
   "en": "Everest",
   "year": 2015
  },
+ "fake deb oylayotgan heytlar uchun": {
+  "skip": true
+ },
  "fantastik tortlik": {
   "en": "Fantastic Four",
   "year": 2005
  },
+ "farishtaning qulashi": {
+  "en": "Angel Has Fallen",
+  "ru": "Падение ангела",
+  "year": 2019
+ },
+ "farzand": {
+  "ru": "Дитя",
+  "check": true,
+  "year": 2023
+ },
  "filadelfiya": {
   "en": "Philadelphia",
   "year": 1993
+ },
+ "film nomi betman supermenga qarshi": {
+  "en": "Batman v Superman: Dawn of Justice",
+  "year": 2016
+ },
+ "film nomi moviy qongiz": {
+  "en": "Blue Beetle",
+  "year": 2023
  },
  "flesh 2023": {
   "en": "The Flash",
@@ -465,6 +960,10 @@
  "forsaj 1": {
   "en": "The Fast and the Furious",
   "year": 2001
+ },
+ "forsaj 10": {
+  "en": "Fast X",
+  "year": 2023
  },
  "forsaj 2": {
   "en": "2 Fast 2 Furious",
@@ -498,10 +997,6 @@
   "en": "F9",
   "year": 2021
  },
- "forsaj 10": {
-  "en": "Fast X",
-  "year": 2023
- },
  "fortuna operatsiyasi": {
   "en": "Operation Fortune: Ruse de Guerre",
   "year": 2023
@@ -526,13 +1021,43 @@
   "en": "Ghajini",
   "year": 2008
  },
+ "galaba tafti": {
+  "ru": "Жар победы",
+  "check": true
+ },
  "galaktika qoriqchilari": {
   "en": "Guardians of the Galaxy",
   "year": 2014
  },
+ "gangster mafiyoz": {
+  "ru": "Гангстер мафиози",
+  "check": true
+ },
+ "ganimlar dushmanlar": {
+  "ru": "Враги",
+  "check": true
+ },
+ "gansterlar ovchisi": {
+  "en": "Gangster Squad",
+  "ru": "Охотники на гангстеров",
+  "year": 2013,
+  "check": true
+ },
  "garbiy frontda ozgarish yoq": {
   "en": "All Quiet on the Western Front",
   "year": 2022
+ },
+ "garoyib afsonalar": {
+  "ru": "Удивительные легенды",
+  "check": true
+ },
+ "garoyib poyga": {
+  "ru": "Удивительная гонка",
+  "check": true
+ },
+ "garoyib sayohat": {
+  "ru": "Удивительное путешествие",
+  "check": true
  },
  "garri potter 1": {
   "en": "Harry Potter and the Philosopher's Stone",
@@ -566,6 +1091,14 @@
   "en": "Harry Potter and the Deathly Hallows: Part 2",
   "year": 2011
  },
+ "gavvos": {
+  "ru": "Водолаз",
+  "check": true
+ },
+ "gazab belgilari": {
+  "ru": "Признаки гнева",
+  "check": true
+ },
  "gemini loyihasi": {
   "en": "Gemini Man",
   "year": 2019
@@ -576,6 +1109,11 @@
  },
  "ghumer": {
   "en": "Ghoomer",
+  "year": 2023
+ },
+ "gisht teruvchi tosh yonuvchi": {
+  "en": "The Bricklayer",
+  "ru": "Каменщик",
   "year": 2023
  },
  "godzilla": {
@@ -598,6 +1136,10 @@
   "en": "Horizon Line",
   "year": 2020
  },
+ "gozal and xavfli": {
+  "ru": "Красивая и опасная",
+  "check": true
+ },
  "grenlandiya 2": {
   "en": "Greenland 2: Migration",
   "year": 2026
@@ -610,6 +1152,14 @@
   "en": "Gundala",
   "year": 2019
  },
+ "guvoh": {
+  "ru": "Свидетель",
+  "check": true
+ },
+ "guvoh izidan": {
+  "ru": "По следам свидетеля",
+  "check": true
+ },
  "hacker": {
   "en": "Hacker",
   "year": 2016
@@ -617,6 +1167,35 @@
  "halk": {
   "en": "Hulk",
   "year": 2003
+ },
+ "halovatsiz": {
+  "ru": "Беспокойный",
+  "check": true
+ },
+ "hameleon kozoynak uslub and qulaylik birlashuvi": {
+  "skip": true
+ },
+ "hamma joyda": {
+  "ru": "Везде",
+  "check": true
+ },
+ "hammasi biz bilan tugaydi": {
+  "en": "It Ends with Us",
+  "year": 2024
+ },
+ "haqiqatdan tashqari": {
+  "ru": "За гранью реальности",
+  "check": true
+ },
+ "haqiqiy jentelmen": {
+  "ru": "Настоящий джентльмен",
+  "check": true
+ },
+ "har qanday narxda": {
+  "en": "At Any Price",
+  "ru": "Любой ценой",
+  "year": 2012,
+  "check": true
  },
  "havaskor": {
   "en": "The Amateur",
@@ -630,6 +1209,14 @@
   "en": "The Amateur",
   "year": 2025
  },
+ "havfli sirlar": {
+  "ru": "Опасные тайны",
+  "check": true
+ },
+ "havo jangi": {
+  "ru": "Воздушный бой",
+  "check": true
+ },
  "havo marshali": {
   "en": "Non-Stop",
   "year": 2014
@@ -637,6 +1224,20 @@
  "hayollar oroli": {
   "en": "Fantasy Island",
   "year": 2020
+ },
+ "hayotbaxsh muhabbat": {
+  "ru": "Живительная любовь",
+  "check": true
+ },
+ "hayotni boricha yasha": {
+  "ru": "Живи жизнью как есть",
+  "check": true
+ },
+ "hayvonlar saltanati": {
+  "en": "The Animal Kingdom",
+  "ru": "Царство животных",
+  "year": 2023,
+  "check": true
  },
  "hayvonlar shahri": {
   "en": "Zootopia",
@@ -654,6 +1255,14 @@
   "en": "Hancock",
   "year": 2008
  },
+ "himoyachi": {
+  "ru": "Защитник",
+  "check": true
+ },
+ "hisob kitob vaqti": {
+  "ru": "Время расплаты",
+  "check": true
+ },
  "hobbit 1": {
   "en": "The Hobbit: An Unexpected Journey",
   "year": 2012
@@ -666,29 +1275,71 @@
   "en": "The Hobbit: The Battle of the Five Armies",
   "year": 2014
  },
+ "hokim": {
+  "ru": "Правитель",
+  "check": true
+ },
+ "hosiyatli yil": {
+  "ru": "Благодатный год",
+  "check": true
+ },
  "hulk": {
   "en": "Hulk",
   "year": 2003
+ },
+ "hur qizlar": {
+  "ru": "Свободные девушки",
+  "check": true
+ },
+ "iblis qutisi": {
+  "ru": "Шкатулка дьявола",
+  "check": true
+ },
+ "iblis qutisi premyera": {
+  "ru": "Шкатулка дьявола",
+  "check": true
+ },
+ "ideal uchrashuv": {
+  "ru": "Идеальная встреча",
+  "check": true
  },
  "ijtimoiy tarmoq": {
   "en": "The Social Network",
   "year": 2010
  },
+ "ikki kishilik tatil": {
+  "ru": "Отпуск на двоих",
+  "check": true
+ },
+ "ikki olam toqnashuvi": {
+  "ru": "Столкновение двух миров",
+  "check": true
+ },
+ "ikki tomonlama dunyo": {
+  "ru": "Двусторонний мир",
+  "check": true
+ },
+ "ikki yoqlama josus": {
+  "ru": "Двойной агент",
+  "check": true
+ },
+ "ikki yoqlama zarba": {
+  "en": "Double Impact",
+  "ru": "Двойной удар",
+  "year": 1991,
+  "check": true
+ },
  "illat shahri": {
   "en": "Sin City",
   "year": 2005
  },
+ "ilon ayol": {
+  "ru": "Женщина-змея",
+  "check": true
+ },
  "ilon koz": {
   "en": "Snake Eyes: G.I. Joe Origins",
   "year": 2021
- },
- "kino nomi kobra hamlasi snake eyes": {
-  "en": "Snake Eyes: G.I. Joe Origins",
-  "year": 2021
- },
- "ilonlar bilan parvoz": {
-  "en": "Snakes on a Plane",
-  "year": 2006
  },
  "ilon xamlasi 1": {
   "en": "G.I. Joe: The Rise of Cobra",
@@ -698,6 +1349,14 @@
   "en": "G.I. Joe: Retaliation",
   "year": 2013
  },
+ "ilonlar bilan parvoz": {
+  "en": "Snakes on a Plane",
+  "year": 2006
+ },
+ "imran borilar todasi": {
+  "en": "Illang: The Wolf Brigade",
+  "year": 2018
+ },
  "indiana jons 5": {
   "en": "Indiana Jones and the Dial of Destiny",
   "year": 2023
@@ -705,10 +1364,6 @@
  "indiana jons 5 taqdir gildiragi": {
   "en": "Indiana Jones and the Dial of Destiny",
   "year": 2023
- },
- "imran borilar todasi": {
-  "en": "Illang: The Wolf Brigade",
-  "year": 2018
  },
  "inran borilar brigadasi": {
   "en": "Illang: The Wolf Brigade",
@@ -718,6 +1373,22 @@
   "en": "Illang: The Wolf Brigade",
   "year": 2018
  },
+ "inson gazabi": {
+  "en": "Wrath of Man",
+  "ru": "Гнев человеческий",
+  "year": 2021
+ },
+ "inson qadri": {
+  "en": "The Fate of a Man",
+  "ru": "Судьба человека",
+  "year": 1959,
+  "check": true
+ },
+ "insonlar ikkiga ajraladi": {
+  "en": "İnsanlar İkiye Ayrılır",
+  "year": 2008,
+  "check": true
+ },
  "interstellar": {
   "en": "Interstellar",
   "year": 2014
@@ -725,6 +1396,17 @@
  "interstellar 2014": {
   "en": "Interstellar",
   "year": 2014
+ },
+ "intiho vaqti": {
+  "ru": "Время конца",
+  "check": true
+ },
+ "intiqom vaqti": {
+  "ru": "Время мести",
+  "check": true
+ },
+ "ios uchun maxsus": {
+  "skip": true
  },
  "ip man 1": {
   "en": "Ip Man",
@@ -734,9 +1416,22 @@
   "en": "Ip Man 4: The Finale",
   "year": 2019
  },
+ "ip man uygonish": {
+  "en": "Ip Man: The Awakening",
+  "ru": "Ип Ман: Пробуждение",
+  "year": 2021
+ },
  "irlandiyalik": {
   "en": "The Irishman",
   "year": 2019
+ },
+ "ishchi usta": {
+  "ru": "Рабочий мастер",
+  "check": true
+ },
+ "istilo": {
+  "ru": "Вторжение",
+  "check": true
  },
  "italyancha ish": {
   "en": "The Italian Job",
@@ -746,6 +1441,20 @@
   "en": "Ivan Tsarevich and the Gray Wolf 5",
   "year": 2022
  },
+ "jahongashta quyon": {
+  "ru": "Кролик-путешественник",
+  "check": true
+ },
+ "jang ustasi": {
+  "ru": "Мастер боя",
+  "check": true
+ },
+ "jangari fudbol": {
+  "en": "Shaolin Soccer",
+  "ru": "Убойный футбол",
+  "year": 2001,
+  "check": true
+ },
  "jangovar ot": {
   "en": "War Horse",
   "year": 2011
@@ -753,6 +1462,46 @@
  "jangovor ot": {
   "en": "War Horse",
   "year": 2011
+ },
+ "jannat onalar oyogi ostida": {
+  "ru": "Рай под ногами матерей",
+  "check": true
+ },
+ "jannat rangi": {
+  "en": "The Color of Paradise",
+  "ru": "Цвет рая",
+  "year": 1999,
+  "check": true
+ },
+ "janob bryuks": {
+  "en": "Mr. Brooks",
+  "ru": "Кто Вы, Мистер Брукс?",
+  "year": 2007
+ },
+ "janob daxshatbey": {
+  "ru": "Господин Ужас",
+  "check": true
+ },
+ "jasur farishta": {
+  "ru": "Храбрый ангел",
+  "check": true
+ },
+ "javan": {
+  "en": "Jawan",
+  "ru": "Джаван",
+  "year": 2023
+ },
+ "javohir politsiyachi": {
+  "ru": "Ювелирный полицейский",
+  "check": true
+ },
+ "jaxanamga yol": {
+  "ru": "Дорога в ад",
+  "check": true
+ },
+ "jaxannam bunkeri": {
+  "ru": "Адский бункер",
+  "check": true
  },
  "jaxldor qushlar": {
   "en": "The Angry Birds Movie",
@@ -762,6 +1511,10 @@
   "en": "The Angry Birds Movie 2",
   "year": 2019
  },
+ "jazolash": {
+  "ru": "Наказание",
+  "check": true
+ },
  "jek richer 1": {
   "en": "Jack Reacher",
   "year": 2012
@@ -769,6 +1522,10 @@
  "jek richer 2": {
   "en": "Jack Reacher: Never Go Back",
   "year": 2016
+ },
+ "jekpotni urish": {
+  "ru": "Сорвать джекпот",
+  "check": true
  },
  "jeyson born 1": {
   "en": "The Bourne Identity",
@@ -790,9 +1547,28 @@
   "en": "Jason Bourne",
   "year": 2016
  },
+ "jinlar bilan muloqot": {
+  "ru": "Общение с демонами",
+  "check": true
+ },
  "jinoyat izidan": {
   "en": "Bastille Day",
   "year": 2016
+ },
+ "jinoyat shahri 2": {
+  "en": "The Roundup",
+  "year": 2022,
+  "check": true
+ },
+ "jinoyatchi": {
+  "en": "Criminal",
+  "ru": "Преступник",
+  "year": 2016,
+  "check": true
+ },
+ "jinoyatchi 2": {
+  "ru": "Преступник 2",
+  "check": true
  },
  "jodu saltanati 3": {
   "en": "Fantastic Beasts: The Secrets of Dumbledore",
@@ -802,17 +1578,21 @@
   "en": "Fantastic Beasts: The Secrets of Dumbledore",
   "year": 2022
  },
- "joker": {
-  "en": "Joker",
-  "year": 2019
+ "jodugar davri": {
+  "ru": "Эпоха ведьм",
+  "check": true
  },
- "kino nomi joker": {
+ "joker": {
   "en": "Joker",
   "year": 2019
  },
  "joker 2": {
   "en": "Joker: Folie à Deux",
   "year": 2024
+ },
+ "jon uik 4": {
+  "en": "John Wick: Chapter 4",
+  "year": 2023
  },
  "joniga qasd qiluvchilar": {
   "en": "Suicide Squad",
@@ -826,15 +1606,21 @@
   "en": "Real Steel",
   "year": 2011
  },
- "jon uik 4": {
-  "en": "John Wick: Chapter 4",
-  "year": 2023
+ "josus": {
+  "en": "Spy",
+  "ru": "Шпион",
+  "year": 2015,
+  "check": true
+ },
+ "josus ayol": {
+  "ru": "Шпионка",
+  "check": true
+ },
+ "josus dostlar": {
+  "ru": "Друзья-шпионы",
+  "check": true
  },
  "jumanji": {
-  "en": "Jumanji",
-  "year": 1995
- },
- "jumanji djumandji": {
   "en": "Jumanji",
   "year": 1995
  },
@@ -842,13 +1628,17 @@
   "en": "Jumanji: Welcome to the Jungle",
   "year": 2017
  },
- "jumanji jungli chorlovi": {
-  "en": "Jumanji: Welcome to the Jungle",
-  "year": 2017
- },
  "jumanji 2": {
   "en": "Jumanji: The Next Level",
   "year": 2019
+ },
+ "jumanji djumandji": {
+  "en": "Jumanji",
+  "year": 1995
+ },
+ "jumanji jungli chorlovi": {
+  "en": "Jumanji: Welcome to the Jungle",
+  "year": 2017
  },
  "jumanji keyingi bosqich": {
   "en": "Jumanji: The Next Level",
@@ -862,9 +1652,21 @@
   "en": "Escape Room: Tournament of Champions",
   "year": 2021
  },
+ "kaddo koli": {
+  "ru": "Озеро Каддо",
+  "check": true
+ },
  "kalamush poygasi antiqa poyga b f": {
   "en": "Rat Race",
   "year": 2001
+ },
+ "kalla kesar qotillar": {
+  "ru": "Убийцы-головорезы",
+  "check": true
+ },
+ "kalla kesar qotillar 1": {
+  "ru": "Убийцы-головорезы",
+  "check": true
  },
  "kapernaum": {
   "en": "Capernaum",
@@ -874,15 +1676,7 @@
   "en": "Captain America: The First Avenger",
   "year": 2011
  },
- "kapitan amerika birinchi qasoskor": {
-  "en": "Captain America: The First Avenger",
-  "year": 2011
- },
  "kapitan amerika 2": {
-  "en": "Captain America: The Winter Soldier",
-  "year": 2014
- },
- "kapitan amerika qishki askar": {
   "en": "Captain America: The Winter Soldier",
   "year": 2014
  },
@@ -890,9 +1684,23 @@
   "en": "Captain America: Civil War",
   "year": 2016
  },
+ "kapitan amerika birinchi qasoskor": {
+  "en": "Captain America: The First Avenger",
+  "year": 2011
+ },
  "kapitan amerika fuqarolar urushi": {
   "en": "Captain America: Civil War",
   "year": 2016
+ },
+ "kapitan amerika qishki askar": {
+  "en": "Captain America: The Winter Soldier",
+  "year": 2014
+ },
+ "kapitan amerika uzbek tilida hd": {
+  "en": "Captain America: The First Avenger",
+  "ru": "Первый мститель",
+  "year": 2011,
+  "check": true
  },
  "kapitan huk": {
   "en": "Hook",
@@ -902,17 +1710,81 @@
   "en": "Hook",
   "year": 1991
  },
+ "katta olja": {
+  "ru": "Большая добыча",
+  "check": true
+ },
+ "katta oyin ozbek tilida": {
+  "en": "Molly's Game",
+  "ru": "Большая игра",
+  "year": 2017,
+  "check": true
+ },
+ "katta poyga": {
+  "ru": "Большая гонка",
+  "check": true
+ },
+ "kechki maktab": {
+  "en": "Night School",
+  "ru": "Вечерняя школа",
+  "year": 2018
+ },
+ "kel oynaymiz": {
+  "ru": "Давай поиграем",
+  "check": true
+ },
+ "kelajak sayyorasi": {
+  "ru": "Планета будущего",
+  "check": true
+ },
  "kelajak urushi": {
   "en": "The Tomorrow War",
   "year": 2021
  },
+ "kelgindilar": {
+  "en": "The Visitors",
+  "ru": "Пришельцы",
+  "year": 1993,
+  "check": true
+ },
+ "kelishuv": {
+  "ru": "Сделка",
+  "check": true,
+  "year": 2020
+ },
+ "kenguru zombi": {
+  "ru": "Кенгуру-зомби",
+  "check": true
+ },
+ "kerakli odam": {
+  "ru": "Нужный человек",
+  "check": true
+ },
+ "kichik askar": {
+  "ru": "Маленький солдат",
+  "check": true
+ },
+ "kichik askar ozbek tilida": {
+  "ru": "Маленький солдат",
+  "check": true,
+  "year": 2018
+ },
+ "kikboksyor qasos": {
+  "en": "Kickboxer: Vengeance",
+  "ru": "Кикбоксёр",
+  "year": 2016
+ },
+ "killerlar": {
+  "ru": "Киллеры",
+  "check": true
+ },
+ "kim bilan raqsga tushasan": {
+  "ru": "С кем ты танцуешь",
+  "check": true
+ },
  "king kong": {
   "en": "King Kong",
   "year": 2005
- },
- "kino orol qiroli kong king kong": {
-  "en": "Kong: Skull Island",
-  "year": 2017
  },
  "kingsman": {
   "en": "Kingsman: The Secret Service",
@@ -922,17 +1794,49 @@
   "en": "World War Z",
   "year": 2013
  },
- "kino maxluq ovchilari": {
-  "en": "Monster Hunter",
-  "year": 2020
+ "kino jaxanamga yol": {
+  "ru": "Дорога в ад",
+  "check": true
  },
- "maxluq ovchilari": {
+ "kino maxluq ovchilari": {
   "en": "Monster Hunter",
   "year": 2020
  },
  "kino nomi 12 yil qullikda b f": {
   "en": "12 Years a Slave",
   "year": 2013
+ },
+ "kino nomi joker": {
+  "en": "Joker",
+  "year": 2019
+ },
+ "kino nomi kobra hamlasi snake eyes": {
+  "en": "Snake Eyes: G.I. Joe Origins",
+  "year": 2021
+ },
+ "kino o qchi snayper": {
+  "ru": "Снайпер",
+  "check": true
+ },
+ "kino orol qiroli kong king kong": {
+  "en": "Kong: Skull Island",
+  "year": 2017
+ },
+ "kino osmon samo": {
+  "en": "Sky",
+  "ru": "Небо",
+  "year": 2021,
+  "check": true
+ },
+ "kino qopqon": {
+  "ru": "Капкан",
+  "check": true
+ },
+ "kino samo osmon": {
+  "en": "Sky",
+  "ru": "Небо",
+  "year": 2021,
+  "check": true
  },
  "kino yura davri dunyosi 1": {
   "en": "Jurassic World",
@@ -950,6 +1854,10 @@
   "en": "Klaus",
   "year": 2019
  },
+ "kocha jangchilari": {
+  "ru": "Уличные бойцы",
+  "check": true
+ },
  "koko siri": {
   "en": "Coco",
   "year": 2017
@@ -965,6 +1873,14 @@
  "kolibri effekti": {
   "en": "Redemption",
   "year": 2013
+ },
+ "kor korona qotillik": {
+  "ru": "Слепое убийство",
+  "check": true
+ },
+ "korkam yigit": {
+  "ru": "Красавчик",
+  "check": true
  },
  "kovboylar begonaga qarshi": {
   "en": "Cowboys & Aliens",
@@ -982,6 +1898,14 @@
   "en": "Jungle Cruise",
   "year": 2021
  },
+ "kuchli zarba": {
+  "ru": "Сильный удар",
+  "check": true
+ },
+ "kul": {
+  "ru": "Пепел",
+  "check": true
+ },
  "kung fu basketbol": {
   "en": "Kung Fu Dunk",
   "year": 2008
@@ -989,6 +1913,10 @@
  "kung fu fudbol": {
   "en": "Shaolin Soccer",
   "year": 2001
+ },
+ "kurshevelda onasiz 10 kun": {
+  "ru": "10 дней без мамы в Куршевеле",
+  "check": true
  },
  "labirint 1": {
   "en": "The Maze Runner",
@@ -1002,6 +1930,10 @@
   "en": "Maze Runner: The Death Cure",
   "year": 2018
  },
+ "labirintdan qochish": {
+  "ru": "Побег из лабиринта",
+  "check": true
+ },
  "lanatlangan anabel 1": {
   "en": "Annabelle",
   "year": 2014
@@ -1014,6 +1946,14 @@
   "en": "Annabelle Comes Home",
   "year": 2019
  },
+ "lanatlangan uy": {
+  "ru": "Проклятый дом",
+  "check": true
+ },
+ "lanatlanganlar oroli": {
+  "ru": "Остров проклятых",
+  "check": true
+ },
  "lev yashin": {
   "en": "Lev Yashin. The Dream Goalkeeper",
   "year": 2019
@@ -1025,6 +1965,10 @@
  "logan ozbek tilida": {
   "en": "Logan",
   "year": 2017
+ },
+ "londondagi talonchilik": {
+  "ru": "Ограбление в Лондоне",
+  "check": true
  },
  "londonning qulashi": {
   "en": "London Has Fallen",
@@ -1046,13 +1990,36 @@
   "en": "Luther: The Fallen Sun",
   "year": 2023
  },
- "misr afsonalari": {
-  "en": "Gods of Egypt",
-  "year": 2016
+ "mabudlar and ikki dunyo": {
+  "en": "Along with the Gods: The Two Worlds",
+  "ru": "С богами: Два мира",
+  "year": 2017
+ },
+ "mabudlar qissasi": {
+  "ru": "Сказание о богах",
+  "check": true
+ },
+ "mafia onasi": {
+  "en": "Mafia Mamma",
+  "ru": "Мама мафия",
+  "year": 2023
  },
  "maharaja": {
   "en": "Maharaja",
   "year": 2024
+ },
+ "majburiy sheriklar": {
+  "ru": "Вынужденные напарники",
+  "check": true
+ },
+ "maksimal yuk": {
+  "ru": "Максимальная нагрузка",
+  "check": true,
+  "year": 2024
+ },
+ "maksimal yuklanish": {
+  "ru": "Максимальная нагрузка",
+  "check": true
  },
  "malefisenta 1": {
   "en": "Maleficent",
@@ -1066,21 +2033,44 @@
   "en": "Maleficent: Mistress of Evil",
   "year": 2019
  },
+ "marhabo talantlar": {
+  "ru": "Добро пожаловать, таланты",
+  "check": true
+ },
  "mars arvohlari": {
   "en": "Ghosts of Mars",
   "year": 2001
+ },
+ "mars sayyorasi": {
+  "ru": "Планета Марс",
+  "check": true
  },
  "marsupilami izidan fransiya filmi": {
   "en": "HOUBA! On the Trail of the Marsupilami",
   "year": 2012
  },
+ "mashina ogrilari": {
+  "ru": "Угонщики",
+  "check": true
+ },
  "mat kilau": {
   "en": "Mat Kilau",
   "year": 2022
  },
+ "matchni topishda qiynalsangiz videoga qarab diqqat qilib izlang": {
+  "skip": true
+ },
+ "matematik mojizalar": {
+  "ru": "Математическое чудо",
+  "check": true
+ },
  "maugli": {
   "en": "Mowgli: Legend of the Jungle",
   "year": 2018
+ },
+ "maxluq ovchilari": {
+  "en": "Monster Hunter",
+  "year": 2020
  },
  "maxluqlar": {
   "en": "Monsters",
@@ -1093,6 +2083,14 @@
  "maxluqlar 2 qora qita": {
   "en": "Monsters: Dark Continent",
   "year": 2014
+ },
+ "maxluqlar dunyosi": {
+  "ru": "Мир монстров",
+  "check": true
+ },
+ "maxluqlar ovi ovchilari": {
+  "ru": "Охотники на монстров",
+  "check": true
  },
  "maxluqlar tatilda 1": {
   "en": "Hotel Transylvania",
@@ -1110,6 +2108,28 @@
   "en": "Hotel Transylvania: Transformania",
   "year": 2022
  },
+ "maxluqlar uyasi": {
+  "ru": "Логово монстров",
+  "check": true,
+  "year": 2022
+ },
+ "maxluqlar xujumi 1": {
+  "ru": "Атака монстров",
+  "check": true
+ },
+ "maxsus dars": {
+  "en": "Özel Ders",
+  "year": 2019,
+  "check": true
+ },
+ "maxsus gurux jangchisi": {
+  "ru": "Боец спецотряда",
+  "check": true
+ },
+ "maxsus qochoq": {
+  "ru": "Особый беглец",
+  "check": true
+ },
  "maymunlar sayyorasi": {
   "en": "Rise of the Planet of the Apes",
   "year": 2011
@@ -1118,6 +2138,9 @@
   "en": "Dawn of the Planet of the Apes",
   "year": 2014
  },
+ "mb kamroq versiyasi": {
+  "skip": true
+ },
  "megan 1": {
   "en": "M3GAN",
   "year": 2022
@@ -1125,6 +2148,26 @@
  "megan 2": {
   "en": "M3GAN 2.0",
   "year": 2025
+ },
+ "mehmon": {
+  "ru": "Гость",
+  "check": true
+ },
+ "men jazolovchiman": {
+  "ru": "Я каратель",
+  "check": true
+ },
+ "men yana qaytdim": {
+  "ru": "Я снова вернулся",
+  "check": true
+ },
+ "meni dadam yolbars": {
+  "ru": "Мой папа тигр",
+  "check": true
+ },
+ "meni yondirding": {
+  "ru": "Ты сжёг меня",
+  "check": true
  },
  "mening ismim xon": {
   "en": "My Name Is Khan",
@@ -1138,6 +2181,18 @@
   "en": "My Spy: The Eternal City",
   "year": 2024
  },
+ "mening yaratuvchim": {
+  "ru": "Мой создатель",
+  "check": true
+ },
+ "menotavr": {
+  "ru": "Минотавр",
+  "check": true
+ },
+ "mergan": {
+  "ru": "Стрелок",
+  "check": true
+ },
  "mexanik 1": {
   "en": "The Mechanic",
   "year": 2011
@@ -1149,6 +2204,34 @@
  "mikki 17": {
   "en": "Mickey 17",
   "year": 2025
+ },
+ "millerning qizi": {
+  "en": "Miller's Girl",
+  "year": 2024
+ },
+ "milliarderlar klubi": {
+  "en": "Billionaire Boys Club",
+  "ru": "Клуб миллиардеров",
+  "year": 2018
+ },
+ "miloddan avvalgi bobil": {
+  "en": "Babylon A.D.",
+  "ru": "Вавилон Н.Э.",
+  "year": 2008,
+  "check": true
+ },
+ "mingta soz": {
+  "en": "A Thousand Words",
+  "ru": "Тысяча слов",
+  "year": 2012
+ },
+ "misr afsonalari": {
+  "en": "Gods of Egypt",
+  "year": 2016
+ },
+ "moliya piramidasi": {
+  "ru": "Финансовая пирамида",
+  "check": true
  },
  "momiyo 1": {
   "en": "The Mummy",
@@ -1166,9 +2249,17 @@
   "en": "Blue Beetle",
   "year": 2023
  },
- "film nomi moviy qongiz": {
-  "en": "Blue Beetle",
-  "year": 2023
+ "muhabbat dastidan": {
+  "ru": "Из-за любви",
+  "check": true
+ },
+ "muhojir": {
+  "ru": "Мигрант",
+  "check": true
+ },
+ "muhr": {
+  "ru": "Печать",
+  "check": true
  },
  "mulan": {
   "en": "Mulan",
@@ -1178,9 +2269,30 @@
   "en": "Hotel Mumbai",
   "year": 2018
  },
+ "mumiyo 4": {
+  "ru": "Мумия 4",
+  "check": true
+ },
+ "murat gogebakan qalbim yarali": {
+  "en": "Kalbim Yaralı",
+  "year": 2018,
+  "check": true
+ },
+ "mushuk and it": {
+  "en": "Cats & Dogs",
+  "ru": "Кошки против собак",
+  "year": 2001,
+  "check": true
+ },
  "mustaqillik kuni": {
   "en": "Independence Day",
   "year": 1996
+ },
+ "muz odam otmishdan kelgan askar": {
+  "en": "Iceman",
+  "ru": "Ледяной человек",
+  "year": 2014,
+  "check": true
  },
  "nafas olma": {
   "en": "Don't Breathe",
@@ -1190,6 +2302,14 @@
   "en": "Don't Breathe 2",
   "year": 2021
  },
+ "nafrat and muhabbat": {
+  "ru": "Ненависть и любовь",
+  "check": true
+ },
+ "najotkor": {
+  "ru": "Спаситель",
+  "check": true
+ },
  "napaleon": {
   "en": "Napoleon",
   "year": 2023
@@ -1197,6 +2317,14 @@
  "napaleon 2023": {
   "en": "Napoleon",
   "year": 2023
+ },
+ "nasibadan qochib bolmas": {
+  "ru": "От судьбы не убежишь",
+  "check": true
+ },
+ "nazorat jangi": {
+  "ru": "Битва за контроль",
+  "check": true
  },
  "nildagi qotilik": {
   "en": "Death on the Nile",
@@ -1210,6 +2338,10 @@
   "en": "Nim's Island",
   "year": 2008
  },
+ "nindzya 1 b f": {
+  "ru": "Ниндзя",
+  "check": true
+ },
  "niqob": {
   "en": "The Mask",
   "year": 1994
@@ -1221,6 +2353,10 @@
  "niqob 2": {
   "en": "Son of the Mask",
   "year": 2005
+ },
+ "nishon": {
+  "ru": "Мишень",
+  "check": true
  },
  "nomi hamma joyda har qayerda birdaniga": {
   "en": "Everything Everywhere All at Once",
@@ -1242,6 +2378,10 @@
   "en": "Morbius",
   "year": 2022
  },
+ "nomi tunda aytilgan qorqinchili ertaklar": {
+  "en": "Scary Stories to Tell in the Dark",
+  "year": 2019
+ },
  "nomi yovuz oliklar qora kitob": {
   "en": "Evil Dead",
   "year": 2013
@@ -1262,21 +2402,173 @@
   "en": "Miss Peregrine's Home for Peculiar Children",
   "year": 2016
  },
+ "nyu york maxluqi": {
+  "ru": "Монстр Нью-Йорка",
+  "check": true
+ },
  "nyurnberg": {
   "en": "Nuremberg",
   "year": 2025
+ },
+ "o lja": {
+  "ru": "Добыча",
+  "check": true
+ },
+ "o qchi snayper": {
+  "ru": "Снайпер",
+  "check": true
+ },
+ "o yinda omon qolish": {
+  "en": "Survive the Game",
+  "ru": "Выжить в игре",
+  "year": 2021,
+  "check": true
+ },
+ "o zbek tilida": {
+  "skip": true
+ },
+ "odam ovi": {
+  "en": "Manhunt",
+  "ru": "Охота на человека",
+  "year": 2017,
+  "check": true
+ },
+ "odam yaratgan mahluqlar": {
+  "ru": "Монстры, созданные человеком",
+  "check": true
+ },
+ "ogir kun": {
+  "en": "A Hard Day",
+  "ru": "Тяжёлый день",
+  "year": 2014,
+  "check": true
+ },
+ "ogirlangan shaxsiyat": {
+  "en": "Identity Thief",
+  "year": 2013,
+  "check": true
+ },
+ "ogirlik": {
+  "ru": "Кража",
+  "check": true
+ },
+ "ogrilar ovi 2": {
+  "en": "Den of Thieves 2: Pantera",
+  "ru": "Охота на воров 2: Пантера",
+  "year": 2025
+ },
+ "ogufurush kuryer": {
+  "ru": "Наркокурьер",
+  "check": true
+ },
+ "ogufurushlar": {
+  "ru": "Наркоторговцы",
+  "check": true
+ },
+ "okeandagi qotillik": {
+  "ru": "Убийство в океане",
+  "check": true
+ },
+ "olamdan qochish": {
+  "ru": "Побег из мира",
+  "check": true
+ },
+ "olga hindiston": {
+  "en": "Chak De! India",
+  "year": 2007,
+  "check": true
  },
  "olik shoirlar jamiyati": {
   "en": "Dead Poets Society",
   "year": 1989
  },
+ "oliklar armiyasi": {
+  "en": "Army of the Dead",
+  "ru": "Армия мертвецов",
+  "year": 2021
+ },
+ "olim changalida": {
+  "ru": "В лапах смерти",
+  "check": true
+ },
  "olim kuni muborak 1": {
   "en": "Happy Death Day",
   "year": 2017
  },
+ "olim zonasi": {
+  "ru": "Зона смерти",
+  "check": true
+ },
  "olimpning qulashi": {
   "en": "Olympus Has Fallen",
   "year": 2013
+ },
+ "olmas": {
+  "ru": "Бессмертный",
+  "check": true
+ },
+ "olov": {
+  "ru": "Огонь",
+  "check": true
+ },
+ "olov ostida": {
+  "ru": "Под огнём",
+  "check": true
+ },
+ "olov saltanati": {
+  "en": "Reign of Fire",
+  "ru": "Власть огня",
+  "year": 2002
+ },
+ "olovli oyin": {
+  "ru": "Огненная игра",
+  "check": true
+ },
+ "oltin halqa kasofati": {
+  "ru": "Проклятие золотого кольца",
+  "check": true
+ },
+ "oltin talvasasi": {
+  "ru": "Золотая лихорадка",
+  "check": true
+ },
+ "oltita oq": {
+  "en": "Six Bullets",
+  "ru": "Шесть пуль",
+  "year": 2012,
+  "check": true
+ },
+ "omadsizlar": {
+  "ru": "Неудачники",
+  "check": true
+ },
+ "omom qolgan": {
+  "ru": "Выживший",
+  "check": true
+ },
+ "omon qolgan": {
+  "ru": "Выживший",
+  "check": true
+ },
+ "omon qolganlar": {
+  "ru": "Выжившие",
+  "check": true
+ },
+ "onam": {
+  "ru": "Мама",
+  "check": true
+ },
+ "onani izlab 1": {
+  "ru": "В поисках мамы",
+  "check": true
+ },
+ "onani izlab 2": {
+  "ru": "В поисках мамы 2",
+  "check": true
+ },
+ "onasining bolasi": {
+  "ru": "Маменькин сынок",
+  "check": true
  },
  "ong bak": {
   "en": "Ong-Bak",
@@ -1286,6 +2578,10 @@
   "en": "Ong Bak 3",
   "year": 2010
  },
+ "opamning qasosi": {
+  "ru": "Месть моей сестры",
+  "check": true
+ },
  "oppengeymer": {
   "en": "Oppenheimer",
   "year": 2023
@@ -1293,6 +2589,15 @@
  "oppogoy and ovchi 2": {
   "en": "The Huntsman: Winter's War",
   "year": 2016
+ },
+ "oppoq kuyov": {
+  "ru": "Белый жених",
+  "check": true
+ },
+ "oqshom ertaklari": {
+  "en": "Bedtime Stories",
+  "ru": "Сказки на ночь",
+  "year": 2008
  },
  "orgimchak odam 1": {
   "en": "Spider-Man",
@@ -1310,19 +2615,116 @@
   "en": "Spider-Man: No Way Home",
   "year": 2021
  },
+ "ormon ahli": {
+  "ru": "Лесные жители",
+  "check": true
+ },
+ "orol": {
+  "ru": "Остров",
+  "check": true,
+  "year": 2023
+ },
+ "ortamizda istanbul": {
+  "ru": "Между нами Стамбул",
+  "check": true
+ },
+ "ortamizda koinot": {
+  "ru": "Между нами Вселенная",
+  "check": true
+ },
+ "ortamizda toglar": {
+  "en": "The Mountain Between Us",
+  "ru": "Между нами горы",
+  "year": 2017
+ },
+ "orzular xonasi": {
+  "ru": "Комната желаний",
+  "check": true
+ },
+ "osha mashhur kontora": {
+  "skip": true
+ },
+ "oshiq raqiblar": {
+  "ru": "Влюблённые соперники",
+  "check": true
+ },
+ "oshpaz yolga chiqdi": {
+  "ru": "Повар отправился в путь",
+  "check": true
+ },
+ "osmon samo": {
+  "en": "Sky",
+  "ru": "Небо",
+  "year": 2021,
+  "check": true
+ },
+ "osmondagi talonchilik": {
+  "ru": "Ограбление в небе",
+  "check": true
+ },
+ "osvensim chempion": {
+  "en": "The Champion",
+  "ru": "Чемпион Освенцима",
+  "year": 2020,
+  "check": true
+ },
+ "ota onalar uchun tuzoq": {
+  "en": "The Parent Trap",
+  "ru": "Ловушка для родителей",
+  "year": 1998
+ },
+ "otam and oglim": {
+  "en": "My Father and My Son",
+  "year": 2005
+ },
+ "otishma": {
+  "ru": "Перестрелка",
+  "check": true
+ },
+ "otliqlar kavareliya": {
+  "ru": "Кавалерия",
+  "check": true
+ },
+ "otmish sirlari": {
+  "ru": "Тайны прошлого",
+  "check": true
+ },
+ "otmishning arvohlari": {
+  "en": "Ghosts of Girlfriends Past",
+  "ru": "Призраки бывших подружек",
+  "year": 2009,
+  "check": true
+ },
  "ovchi kreyven": {
   "en": "Kraven the Hunter",
   "year": 2024
+ },
+ "ovchi yuragi": {
+  "en": "Heart of the Hunter",
+  "ru": "Сердце охотника",
+  "year": 2024
+ },
+ "ovchilar": {
+  "ru": "Охотники",
+  "check": true
  },
  "oxirgi manzil 3": {
   "en": "Final Destination 3",
   "year": 2006
  },
- "oyning qulashi": {
+ "oxirgi qadam": {
+  "ru": "Последний шаг",
+  "check": true
+ },
+ "oy qulashi": {
   "en": "Moonfall",
   "year": 2022
  },
- "oy qulashi": {
+ "oyi kelin topdim": {
+  "ru": "Мама, я нашёл невесту",
+  "check": true
+ },
+ "oyning qulashi": {
   "en": "Moonfall",
   "year": 2022
  },
@@ -1338,33 +2740,148 @@
   "en": "The Suicide Squad",
   "year": 2021
  },
+ "parmanu": {
+  "en": "Parmanu: The Story of Pokhran",
+  "year": 2018
+ },
  "pathan": {
   "en": "Pathaan",
   "year": 2023
  },
- "parmanu": {
-  "en": "Parmanu: The Story of Pokhran",
-  "year": 2018
+ "patrul songgi buyruq": {
+  "ru": "Патруль. Последний приказ",
+  "check": true
+ },
+ "pazman janchisi": {
+  "ru": "Воин Пазман",
+  "check": true
  },
  "peri jekson and chaqmoq ogrisi": {
   "en": "Percy Jackson & the Olympians: The Lightning Thief",
   "year": 2010
  },
+ "peshqadam": {
+  "ru": "Лидер",
+  "check": true
+ },
+ "pheromone for man 21 erkaklik and jozibadorlik uyg unligi": {
+  "skip": true
+ },
  "platforma": {
   "en": "The Platform",
   "year": 2019
+ },
+ "po lat alkimyogar": {
+  "en": "Fullmetal Alchemist",
+  "ru": "Стальной алхимик",
+  "year": 2017,
+  "check": true
  },
  "pok sunni oldiring": {
   "en": "Kill Boksoon",
   "year": 2023
  },
+ "pol laqabli ozga sayyoralik": {
+  "en": "Paul",
+  "ru": "Пол: Секретный материальчик",
+  "year": 2011
+ },
  "polaroid kamerasi": {
   "en": "Polaroid",
   "year": 2019
  },
+ "polat qushlar": {
+  "ru": "Стальные птицы",
+  "check": true
+ },
+ "politsiya hangomalari": {
+  "ru": "Полицейская история",
+  "check": true
+ },
+ "politsiyachi xonimlar": {
+  "ru": "Дамы-полицейские",
+  "check": true
+ },
+ "poygachilar": {
+  "ru": "Гонщики",
+  "check": true
+ },
+ "preyadagi fojia": {
+  "ru": "Трагедия в Прее",
+  "check": true
+ },
+ "professionallar": {
+  "ru": "Профессионалы",
+  "check": true
+ },
  "prometey": {
   "en": "Prometheus",
   "year": 2012
+ },
+ "pusanga ketayotgan kema": {
+  "ru": "Корабль на Пусан",
+  "check": true
+ },
+ "qachonki hayot tugaganda": {
+  "ru": "Когда жизнь заканчивается",
+  "check": true
+ },
+ "qahr": {
+  "ru": "Гнев",
+  "check": true
+ },
+ "qalaning qulashi": {
+  "ru": "Падение крепости",
+  "check": true
+ },
+ "qamoqxona 77": {
+  "en": "Prison 77",
+  "ru": "Тюрьма 77",
+  "year": 2022
+ },
+ "qargish tekkan gozallik": {
+  "ru": "Проклятая красота",
+  "check": true
+ },
+ "qarol 1": {
+  "ru": "Король",
+  "check": true
+ },
+ "qarol 2": {
+  "ru": "Король 2",
+  "check": true
+ },
+ "qaroqchi bulbul": {
+  "ru": "Соловей-разбойник",
+  "check": true
+ },
+ "qaroqchilar": {
+  "ru": "Грабители",
+  "check": true
+ },
+ "qashqirlar makoni gladio": {
+  "ru": "Логово волков",
+  "check": true
+ },
+ "qasos alangas": {
+  "ru": "Пламя мести",
+  "check": true
+ },
+ "qasos alangasi": {
+  "ru": "Пламя мести",
+  "check": true
+ },
+ "qasos oqi": {
+  "ru": "Пуля мести",
+  "check": true
+ },
+ "qasoskor jangchi": {
+  "ru": "Воин-мститель",
+  "check": true
+ },
+ "qasoskor qiz": {
+  "ru": "Девушка-мститель",
+  "check": true
  },
  "qasoskorlar": {
   "en": "Avengers: Age of Ultron",
@@ -1386,17 +2903,94 @@
   "en": "Avengers: Endgame",
   "year": 2019
  },
+ "qaxr hikoyalari": {
+  "ru": "Истории гнева",
+  "check": true
+ },
+ "qaynoq qalblar": {
+  "ru": "Горячие сердца",
+  "check": true
+ },
+ "qaytmas": {
+  "ru": "Невозвратный",
+  "check": true
+ },
+ "qaytmas jangchi": {
+  "ru": "Невозвратный воин",
+  "check": true
+ },
+ "qilichlar raqsi": {
+  "ru": "Танец мечей",
+  "check": true
+ },
  "qirol artur qilichi": {
   "en": "King Arthur: Legend of the Sword",
   "year": 2017
+ },
+ "qirol gazabi": {
+  "ru": "Гнев короля",
+  "check": true
  },
  "qirol sher": {
   "en": "The Lion King",
   "year": 2019
  },
+ "qirollik jangi": {
+  "en": "Battle Royale",
+  "ru": "Королевская битва",
+  "year": 2000
+ },
+ "qish uyqusi": {
+  "en": "Winter Sleep",
+  "ru": "Зимняя спячка",
+  "year": 2014
+ },
+ "qishlogimiz qoshigi": {
+  "ru": "Песня нашей деревни",
+  "check": true
+ },
+ "qismat yulduzlari 1": {
+  "ru": "Звёзды судьбы",
+  "check": true
+ },
+ "qiyofadosh": {
+  "ru": "Двойник",
+  "check": true
+ },
+ "qiyomat kechasi": {
+  "ru": "Ночь страшного суда",
+  "check": true
+ },
+ "qizil daryo": {
+  "ru": "Красная река",
+  "check": true
+ },
+ "qizil ogohlantirish": {
+  "en": "Red Notice",
+  "ru": "Красное уведомление",
+  "year": 2021
+ },
+ "qizil topshiriq": {
+  "ru": "Красное задание",
+  "check": true
+ },
+ "qizil yog du": {
+  "ru": "Красное сияние",
+  "check": true
+ },
  "qobiqdagi ruh": {
   "en": "Ghost in the Shell",
   "year": 2017
+ },
+ "qochadigan joy yoq": {
+  "en": "No Escape",
+  "ru": "Выхода нет",
+  "year": 2015,
+  "check": true
+ },
+ "qochish": {
+  "ru": "Побег",
+  "check": true
  },
  "qochish rejasi": {
   "en": "Escape Plan",
@@ -1418,9 +3012,43 @@
   "en": "Child's Play",
   "year": 2019
  },
+ "qoidasiz jang ustasi": {
+  "ru": "Мастер боёв без правил",
+  "check": true
+ },
+ "qon and oltin": {
+  "en": "Blood & Gold",
+  "ru": "Кровь и золото",
+  "year": 2023
+ },
+ "qonli oyin yohud qimirlagan oladi": {
+  "ru": "Кровавая игра",
+  "check": true
+ },
+ "qonli tong": {
+  "ru": "Кровавый рассвет",
+  "check": true
+ },
+ "qopqon": {
+  "ru": "Капкан",
+  "check": true
+ },
+ "qor odam": {
+  "en": "The Snowman",
+  "year": 2017
+ },
  "qora adam": {
   "en": "Black Adam",
   "year": 2022
+ },
+ "qora and kok": {
+  "en": "Black and Blue",
+  "ru": "Чёрный и синий",
+  "year": 2019
+ },
+ "qora begbogli zobit": {
+  "ru": "Офицер в чёрном",
+  "check": true
  },
  "qora beva": {
   "en": "Black Widow",
@@ -1450,17 +3078,22 @@
   "en": "The Dark Tower",
   "year": 2017
  },
- "ꜰɪʟᴍ ɴᴏᴍɪ qora minora": {
-  "en": "The Dark Tower",
-  "year": 2017
- },
  "qora pantera": {
   "en": "Black Panther",
   "year": 2018
  },
+ "qora qisqichbaqa": {
+  "en": "Black Crab",
+  "ru": "Чёрный краб",
+  "year": 2022
+ },
  "qora ritsar": {
   "en": "The Dark Knight Rises",
   "year": 2012
+ },
+ "qora suv yoli": {
+  "ru": "Путь чёрной воды",
+  "check": true
  },
  "qora telefon 1": {
   "en": "The Black Phone",
@@ -1486,29 +3119,153 @@
   "en": "The Santa Clause 3: The Escape Clause",
   "year": 2006
  },
- "qor odam": {
-  "en": "The Snowman",
-  "year": 2017
+ "qoriqchi": {
+  "ru": "Охранник",
+  "check": true
+ },
+ "qorongulik qutblari": {
+  "ru": "Полюса тьмы",
+  "check": true
+ },
+ "qorquv koli": {
+  "ru": "Озеро страха",
+  "check": true
+ },
+ "qorquv sayyorasi": {
+  "en": "Planet Terror",
+  "ru": "Планета страха",
+  "year": 2007,
+  "check": true
+ },
+ "qorquv shahri": {
+  "ru": "Город страха",
+  "check": true
+ },
+ "qorquv xonasi": {
+  "en": "Panic Room",
+  "ru": "Комната страха",
+  "year": 2002,
+  "check": true
+ },
+ "qotil assassin": {
+  "ru": "Ассасин",
+  "check": true
+ },
+ "qotil kodeksi": {
+  "ru": "Кодекс убийцы",
+  "check": true
+ },
+ "qotil ovi": {
+  "ru": "Охота на убийцу",
+  "check": true
+ },
+ "qotilik muborak": {
+  "ru": "Счастливого убийства",
+  "check": true
+ },
+ "qotillar": {
+  "ru": "Убийцы",
+  "check": true
+ },
+ "qotillar klubi": {
+  "ru": "Клуб убийц",
+  "check": true
  },
  "qotilning xotiralari": {
   "en": "Memoir of a Murderer",
   "year": 2017
  },
+ "qoyilmaqom ogrilik": {
+  "ru": "Идеальное ограбление",
+  "check": true,
+  "year": 2021
+ },
+ "qudrat": {
+  "ru": "Мощь",
+  "check": true
+ },
+ "qudrat loyihasi": {
+  "en": "Project Power",
+  "ru": "Проект Power",
+  "year": 2020
+ },
+ "qurbon": {
+  "ru": "Жертва",
+  "check": true
+ },
+ "qurbonlik": {
+  "ru": "Жертвоприношение",
+  "check": true
+ },
+ "quruq kunlar": {
+  "en": "About Dry Grasses",
+  "year": 2023,
+  "check": true
+ },
+ "quruvchi usta": {
+  "ru": "Строитель",
+  "check": true
+ },
+ "qushlar jamoasi": {
+  "ru": "Команда птиц",
+  "check": true
+ },
  "qutbli jon uik 4": {
   "en": "John Wick: Chapter 4",
   "year": 2023
+ },
+ "qutqaruv operatsiyasi": {
+  "ru": "Спасательная операция",
+  "check": true
+ },
+ "qutqaruv operatsiyasi 2": {
+  "ru": "Спасательная операция 2",
+  "check": true
+ },
+ "qutqaruvchi": {
+  "ru": "Спасатель",
+  "check": true
+ },
+ "quturgan toda": {
+  "ru": "Бешеная стая",
+  "check": true
+ },
+ "quvur yoli": {
+  "ru": "Трубопровод",
+  "check": true
+ },
+ "radha and shyam": {
+  "en": "Radhe Shyam",
+  "year": 2022
  },
  "radius": {
   "en": "Radius",
   "year": 2017
  },
+ "raqiblar 2": {
+  "ru": "Соперники 2",
+  "check": true
+ },
+ "raqs and olmos": {
+  "ru": "Танец и бриллианты",
+  "check": true
+ },
  "rayon 9": {
   "en": "District 9",
   "year": 2009
  },
+ "reenkarnatsiya": {
+  "ru": "Реинкарнация",
+  "check": true
+ },
  "rembo 5": {
   "en": "Rambo: Last Blood",
   "year": 2019
+ },
+ "reys": {
+  "en": "Raees",
+  "year": 2017,
+  "check": true
  },
  "riddik": {
   "en": "Riddick",
@@ -1529,9 +3286,28 @@
   "en": "Robot & Frank",
   "year": 2012
  },
+ "robotlar isyoni": {
+  "ru": "Восстание роботов",
+  "check": true
+ },
+ "ronaldo messiga qarshi": {
+  "en": "Ronaldo vs. Messi",
+  "year": 2017,
+  "check": true
+ },
  "rosamaxa": {
   "en": "X-Men Origins: Wolverine",
   "year": 2009
+ },
+ "ruhlar bilan aloqa": {
+  "ru": "Связь с духами",
+  "check": true
+ },
+ "ruscha reyd": {
+  "en": "Russkiy Reyd",
+  "ru": "Русский рейд",
+  "year": 2020,
+  "check": true
  },
  "rustom": {
   "en": "Rustom",
@@ -1549,9 +3325,92 @@
   "en": "The Eight Hundred",
   "year": 2020
  },
+ "salom namaste": {
+  "en": "Salaam Namaste",
+  "year": 2005
+ },
+ "samo farzandlari": {
+  "ru": "Дети неба",
+  "check": true
+ },
+ "samo osmon": {
+  "en": "Sky",
+  "ru": "Небо",
+  "year": 2021,
+  "check": true
+ },
+ "samolyotning qulashi": {
+  "ru": "Падение самолёта",
+  "check": true
+ },
+ "sandip and pinkining qochishi": {
+  "en": "Sandeep Aur Pinky Faraar",
+  "year": 2021
+ },
+ "saralarning songisi": {
+  "ru": "Последний из лучших",
+  "check": true
+ },
+ "sargardon zamin 2": {
+  "en": "The Wandering Earth II",
+  "ru": "Блуждающая Земля 2",
+  "year": 2023
+ },
+ "saroy qoriqchisi": {
+  "ru": "Страж дворца",
+  "check": true
+ },
+ "sarson zamin": {
+  "en": "The Wandering Earth",
+  "ru": "Блуждающая Земля",
+  "year": 2019
+ },
+ "savdoiy pospon kelgindilar": {
+  "en": "The Visitors",
+  "ru": "Пришельцы",
+  "year": 1993,
+  "check": true
+ },
+ "savdoiy pospon new yorkda": {
+  "en": "Just Visiting",
+  "ru": "Пришельцы в Америке",
+  "year": 2001,
+  "check": true
+ },
+ "sayozlik": {
+  "en": "The Shallows",
+  "ru": "Отмель",
+  "year": 2016
+ },
+ "sayyoh": {
+  "en": "The Tourist",
+  "ru": "Турист",
+  "year": 2010,
+  "check": true
+ },
  "sehrlangan ella": {
   "en": "Ella Enchanted",
   "year": 2004
+ },
+ "sehrli qirolik": {
+  "ru": "Волшебное королевство",
+  "check": true
+ },
+ "sehrli qirollik": {
+  "ru": "Волшебное королевство",
+  "check": true
+ },
+ "sehrli toshni izlab": {
+  "ru": "В поисках волшебного камня",
+  "check": true
+ },
+ "sehrlo toshni izlab": {
+  "ru": "В поисках волшебного камня",
+  "check": true
+ },
+ "sen menga keraksan": {
+  "ru": "Ты мне нужен",
+  "check": true
  },
  "sevastopol mudofasi": {
   "en": "Battle for Sevastopol",
@@ -1565,9 +3424,43 @@
   "en": "Love and Monsters",
   "year": 2020
  },
+ "sevgi senga oxshaydi": {
+  "en": "Aşk Sana Benzer",
+  "year": 2015,
+  "check": true
+ },
+ "sevish huquqi 1": {
+  "ru": "Право на любовь",
+  "check": true
+ },
+ "shafqat": {
+  "ru": "Милосердие",
+  "check": true
+ },
+ "shamol shiddati": {
+  "ru": "Ярость ветра",
+  "check": true
+ },
  "shang chi and on uzuk afsonasi": {
   "en": "Shang-Chi and the Legend of the Ten Rings",
   "year": 2021
+ },
+ "sharpalar sardori": {
+  "ru": "Предводитель призраков",
+  "check": true
+ },
+ "sharpalar saroyi": {
+  "ru": "Дворец призраков",
+  "check": true
+ },
+ "shavqatsiz": {
+  "ru": "Безжалостный",
+  "check": true
+ },
+ "shaxsiy urush": {
+  "en": "A Private War",
+  "year": 2018,
+  "check": true
  },
  "shazam": {
   "en": "Shazam!",
@@ -1581,6 +3474,10 @@
   "en": "Shazam! Fury of the Gods",
   "year": 2023
  },
+ "sheriklar": {
+  "ru": "Напарники",
+  "check": true
+ },
  "shimol odami": {
   "en": "The Northman",
   "year": 2022
@@ -1593,9 +3490,50 @@
   "en": "Schindler's List",
   "year": 1993
  },
+ "shirin qizaloq": {
+  "en": "Sweet Girl",
+  "ru": "Милая девочка",
+  "year": 2021,
+  "check": true
+ },
+ "shoqol": {
+  "en": "The Jackal",
+  "ru": "Шакал",
+  "year": 1997,
+  "check": true
+ },
+ "shoshqaloqlar oilasi": {
+  "ru": "Семейка торопыг",
+  "check": true
+ },
+ "sigindi quda": {
+  "ru": "Сват приживала",
+  "check": true
+ },
  "sinister": {
   "en": "Sinister",
   "year": 2012
+ },
+ "sirli kol": {
+  "ru": "Таинственное озеро",
+  "check": true
+ },
+ "sirli olim izidan": {
+  "ru": "По следам загадочной смерти",
+  "check": true
+ },
+ "sirli olim izidan detektiv kino uzbek tilida": {
+  "ru": "По следам загадочной смерти",
+  "check": true,
+  "year": 2020
+ },
+ "sirli orol": {
+  "ru": "Таинственный остров",
+  "check": true
+ },
+ "sirtlon soqmogi": {
+  "ru": "Тропа гиены",
+  "check": true
  },
  "snayper 2": {
   "en": "Sniper 2",
@@ -1621,10 +3559,6 @@
   "en": "Sniper: Rogue Mission",
   "year": 2022
  },
- "snayper sniper rogue mission": {
-  "en": "Sniper: Rogue Mission",
-  "year": 2022
- },
  "snayper intiho sniper assassins end": {
   "en": "Sniper: Assassin's End",
   "year": 2020
@@ -1640,6 +3574,14 @@
  "snayper qayta yuklash": {
   "en": "Sniper: Reloaded",
   "year": 2011
+ },
+ "snayper sniper rogue mission": {
+  "en": "Sniper: Rogue Mission",
+  "year": 2022
+ },
+ "so ngi ajdarhoni izlab": {
+  "ru": "В поисках последнего дракона",
+  "check": true
  },
  "sokin hudud": {
   "en": "A Quiet Place",
@@ -1657,12 +3599,41 @@
   "en": "A Quiet Place: Day One",
   "year": 2024
  },
+ "songgi gumondor": {
+  "ru": "Последний подозреваемый",
+  "check": true
+ },
+ "songgi match": {
+  "ru": "Последний матч",
+  "check": true
+ },
+ "songgi olishuv": {
+  "ru": "Последняя схватка",
+  "check": true
+ },
+ "songgi qirol": {
+  "en": "The Last King",
+  "ru": "Последний король",
+  "year": 2016,
+  "check": true
+ },
  "songi bahodir": {
   "en": "The Last Warrior",
   "year": 2017
  },
  "songi bahodir 2": {
   "en": "The Last Warrior: Root of Evil",
+  "year": 2021
+ },
+ "songi duel": {
+  "en": "The Last Duel",
+  "ru": "Последняя дуэль",
+  "year": 2021,
+  "check": true
+ },
+ "songi istak": {
+  "ru": "Последнее желание",
+  "check": true,
   "year": 2021
  },
  "songi jodugar ovchisi": {
@@ -1673,11 +3644,19 @@
   "en": "The Last Legion",
   "year": 2007
  },
- "sonic 2": {
-  "en": "Sonic the Hedgehog 2",
-  "year": 2022
+ "songi marra": {
+  "ru": "Последний рубеж",
+  "check": true
  },
- "sonik 2": {
+ "songi nafasgacha": {
+  "ru": "До последнего вздоха",
+  "check": true
+ },
+ "songi odam": {
+  "ru": "Последний человек",
+  "check": true
+ },
+ "sonic 2": {
   "en": "Sonic the Hedgehog 2",
   "year": 2022
  },
@@ -1685,13 +3664,45 @@
   "en": "Sonic the Hedgehog",
   "year": 2020
  },
+ "sonik 2": {
+  "en": "Sonic the Hedgehog 2",
+  "year": 2022
+ },
+ "sovuq ombor": {
+  "ru": "Холодный склад",
+  "check": true
+ },
+ "soyalar ligasi": {
+  "ru": "Лига теней",
+  "check": true
+ },
  "stalingrad": {
   "en": "Stalingrad",
   "year": 2013
  },
+ "sukunat": {
+  "ru": "Тишина",
+  "check": true
+ },
+ "sulton": {
+  "en": "Sultan",
+  "ru": "Султан",
+  "year": 2016
+ },
  "super 30": {
   "en": "Super 30",
   "year": 2019
+ },
+ "super it": {
+  "ru": "Суперпёс",
+  "check": true
+ },
+ "super kino": {
+  "skip": true
+ },
+ "super mario": {
+  "en": "The Super Mario Bros. Movie",
+  "year": 2023
  },
  "superman": {
   "en": "Superman",
@@ -1700,10 +3711,6 @@
  "supermen": {
   "en": "Man of Steel",
   "year": 2013
- },
- "super mario": {
-  "en": "The Super Mario Bros. Movie",
-  "year": 2023
  },
  "swat": {
   "en": "S.W.A.T.",
@@ -1716,6 +3723,21 @@
  "tabassum 2": {
   "en": "Smile 2",
   "year": 2024
+ },
+ "tabiat qasosi": {
+  "ru": "Месть природы",
+  "check": true
+ },
+ "tabib ibn sino shogirdi": {
+  "en": "The Physician",
+  "ru": "Лекарь: Ученик Авиценны",
+  "year": 2013
+ },
+ "tajovuzkor denni": {
+  "en": "Unleashed",
+  "ru": "Дэнни Цепной пёс",
+  "year": 2005,
+  "check": true
  },
  "taksi 1": {
   "en": "Taxi",
@@ -1737,9 +3759,41 @@
   "en": "Taxi 5",
   "year": 2018
  },
+ "talonchilar": {
+  "ru": "Грабители",
+  "check": true
+ },
  "talonchilar ogrilar armiyasi": {
   "en": "Army of Thieves",
   "year": 2021
+ },
+ "tanho jangchi": {
+  "ru": "Одинокий воин",
+  "check": true
+ },
+ "tansoqchi ayol": {
+  "ru": "Женщина-телохранитель",
+  "check": true
+ },
+ "taqdir oyini": {
+  "ru": "Игра судьбы",
+  "check": true
+ },
+ "tarmoq": {
+  "ru": "Сеть",
+  "check": true
+ },
+ "tarmoqdagi tuzoq": {
+  "ru": "Ловушка в сети",
+  "check": true
+ },
+ "tatildagi zobit": {
+  "ru": "Офицер в отпуске",
+  "check": true
+ },
+ "tavakkalchi ovchilar": {
+  "ru": "Охотники-авантюристы",
+  "check": true
  },
  "tekken": {
   "en": "Tekken",
@@ -1748,6 +3802,11 @@
  "telba maks": {
   "en": "Mad Max: Fury Road",
   "year": 2015
+ },
+ "telba qasoskor": {
+  "ru": "Безумный мститель",
+  "check": true,
+  "year": 2019
  },
  "temir odam": {
   "en": "Iron Man",
@@ -1765,6 +3824,16 @@
   "en": "Iron Man 3",
   "year": 2013
  },
+ "tepaga qarama": {
+  "en": "Don't Look Up",
+  "ru": "Не смотрите наверх",
+  "year": 2021
+ },
+ "terabitiyaga sayohat": {
+  "en": "Bridge to Terabithia",
+  "ru": "Мост в Терабитию",
+  "year": 2007
+ },
  "terminator": {
   "en": "Terminator: Dark Fate",
   "year": 2019
@@ -1777,21 +3846,49 @@
   "en": "Terminator Genisys",
   "year": 2015
  },
- "terminator genizis": {
-  "en": "Terminator Genisys",
-  "year": 2015
- },
  "terminator 6": {
   "en": "Terminator: Dark Fate",
   "year": 2019
+ },
+ "terminator genizis": {
+  "en": "Terminator Genisys",
+  "year": 2015
  },
  "terrifer 2": {
   "en": "Terrifier 2",
   "year": 2022
  },
+ "teskari hisob": {
+  "en": "Countdown",
+  "ru": "Обратный отсчёт",
+  "year": 2019,
+  "check": true
+ },
  "texasdagi qonli qirgin": {
   "en": "The Texas Chainsaw Massacre",
   "year": 2003
+ },
+ "tez yordam": {
+  "en": "Ambulance",
+  "ru": "Скорая",
+  "year": 2022
+ },
+ "tezkor charli": {
+  "en": "Fast Charlie",
+  "ru": "Быстрый Чарли",
+  "year": 2023
+ },
+ "tezlik ishtiyoqi": {
+  "en": "Need for Speed",
+  "ru": "Need for Speed: Жажда скорости",
+  "year": 2014,
+  "check": true
+ },
+ "tezlik zavqi": {
+  "en": "Need for Speed",
+  "ru": "Need for Speed: Жажда скорости",
+  "year": 2014,
+  "check": true
  },
  "the batman": {
   "en": "The Batman",
@@ -1813,6 +3910,16 @@
   "en": "The Odd Life of Timothy Green",
   "year": 2012
  },
+ "tinch okeani daxshatlari": {
+  "ru": "Ужасы Тихого океана",
+  "check": true
+ },
+ "tiriklayin komilgan": {
+  "en": "Buried",
+  "ru": "Погребённый заживо",
+  "year": 2010,
+  "check": true
+ },
  "titanik": {
   "en": "Titanic",
   "year": 1997
@@ -1829,9 +3936,23 @@
   "en": "Clash of the Titans",
   "year": 2010
  },
+ "titragan zamin": {
+  "ru": "Дрожащая земля",
+  "check": true
+ },
+ "tofon": {
+  "ru": "Шторм",
+  "check": true
+ },
  "tomaris": {
   "en": "Tomiris",
   "year": 2019
+ },
+ "tong otguncha": {
+  "en": "Until Dawn",
+  "ru": "Дожить до рассвета",
+  "year": 2025,
+  "check": true
  },
  "tor 1": {
   "en": "Thor",
@@ -1845,6 +3966,11 @@
   "en": "Thor: Ragnarok",
   "year": 2017
  },
+ "torontolik odam": {
+  "en": "The Man from Toronto",
+  "ru": "Человек из Торонто",
+  "year": 2022
+ },
  "toshbaqa ninzalar 1": {
   "en": "Teenage Mutant Ninja Turtles",
   "year": 2014
@@ -1852,6 +3978,14 @@
  "toshbaqa ninzalar 2": {
   "en": "Teenage Mutant Ninja Turtles: Out of the Shadows",
   "year": 2016
+ },
+ "tovlamachilar": {
+  "ru": "Вымогатели",
+  "check": true
+ },
+ "tozalovchi": {
+  "ru": "Чистильщик",
+  "check": true
  },
  "transformerlar": {
   "en": "Transformers",
@@ -1881,6 +4015,9 @@
   "en": "Transformers: Rise of the Beasts",
   "year": 2023
  },
+ "treyler": {
+  "skip": true
+ },
  "tristan and izolda": {
   "en": "Tristan & Isolde",
   "year": 2006
@@ -1897,17 +4034,46 @@
   "en": "Troy",
   "year": 2004
  },
+ "tubsizlik maxluqi": {
+  "ru": "Чудовище из бездны",
+  "check": true
+ },
  "tunda aytilgan qorqinchili ertaklar": {
   "en": "Scary Stories to Tell in the Dark",
   "year": 2019
  },
- "nomi tunda aytilgan qorqinchili ertaklar": {
-  "en": "Scary Stories to Tell in the Dark",
-  "year": 2019
+ "tungi bori": {
+  "ru": "Ночной волк",
+  "check": true
+ },
+ "tungi shahar ochilari": {
+  "ru": "Голодные ночного города",
+  "check": true
  },
  "tunnel hayot uchun xavfli": {
   "en": "Tunnel",
   "year": 2016
+ },
+ "tush and haqiqat ortasida": {
+  "ru": "Между сном и реальностью",
+  "check": true
+ },
+ "tushdagi muhabbat": {
+  "ru": "Любовь во сне",
+  "check": true
+ },
+ "tutqunlikda": {
+  "ru": "В плену",
+  "check": true
+ },
+ "tuzoqdan qochish": {
+  "ru": "Побег из ловушки",
+  "check": true
+ },
+ "uchar hanjarlar mamlakati": {
+  "en": "House of Flying Daggers",
+  "ru": "Дом летающих кинжалов",
+  "year": 2004
  },
  "uddalab bolmas topshiriq 1": {
   "en": "Mission: Impossible",
@@ -1921,6 +4087,26 @@
   "en": "Mission: Impossible - The Final Reckoning",
   "year": 2025
  },
+ "ultrabinafsha": {
+  "en": "Ultraviolet",
+  "ru": "Ультрафиолет",
+  "year": 2006
+ },
+ "ultrapari kantorasi": {
+  "skip": true
+ },
+ "umri boqiylar cheksizlik": {
+  "en": "Infinite",
+  "ru": "Бесконечность",
+  "year": 2021,
+  "check": true
+ },
+ "umri boqiylar cheksizlik chegarasiz": {
+  "en": "Infinite",
+  "ru": "Бесконечность",
+  "year": 2021,
+  "check": true
+ },
  "uncharted": {
   "en": "Uncharted",
   "year": 2022
@@ -1928,6 +4114,48 @@
  "universal askar": {
   "en": "Universal Soldier",
   "year": 1992
+ },
+ "unutilgan jang": {
+  "en": "The Forgotten Battle",
+  "ru": "Забытая битва",
+  "year": 2020,
+  "check": true
+ },
+ "unutilgan muhabbat": {
+  "en": "Forgotten Love",
+  "ru": "Знахарь",
+  "year": 2023,
+  "check": true
+ },
+ "urush and jang": {
+  "ru": "Война и битва",
+  "check": true
+ },
+ "urush and jang 1": {
+  "ru": "Война и битва",
+  "check": true
+ },
+ "urushning qizi": {
+  "ru": "Дочь войны",
+  "check": true
+ },
+ "ustasi faranglar": {
+  "en": "Now You See Me",
+  "ru": "Иллюзия обмана",
+  "year": 2013,
+  "check": true
+ },
+ "ustasi faranglar 2": {
+  "en": "Now You See Me 2",
+  "ru": "Иллюзия обмана 2",
+  "year": 2016,
+  "check": true
+ },
+ "ustozlar kitobi": {
+  "en": "The Book of Masters",
+  "ru": "Книга мастеров",
+  "year": 2009,
+  "check": true
  },
  "uyda yolgiz": {
   "en": "Home Alone",
@@ -1949,6 +4177,20 @@
   "en": "Home Sweet Home Alone",
   "year": 2021
  },
+ "uzoq qulash": {
+  "ru": "Долгое падение",
+  "check": true
+ },
+ "vahshiy timsoh": {
+  "ru": "Дикий крокодил",
+  "check": true
+ },
+ "vahshiylar": {
+  "en": "Savages",
+  "ru": "Особо опасны",
+  "year": 2012,
+  "check": true
+ },
  "vakanda boqiy": {
   "en": "Black Panther: Wakanda Forever",
   "year": 2022
@@ -1961,21 +4203,24 @@
   "en": "Valhalla",
   "year": 2019
  },
+ "vaqt qorovuli": {
+  "ru": "Хранитель времени",
+  "check": true
+ },
+ "vaqt tuzogi": {
+  "en": "Time Trap",
+  "ru": "Ловушка времени",
+  "year": 2017,
+  "check": true
+ },
  "varkraft": {
   "en": "Warcraft",
   "year": 2016
  },
- "warcarft vargraft": {
-  "en": "Warcraft",
-  "year": 2016
- },
- "warcraft": {
-  "en": "Warcraft",
-  "year": 2016
- },
- "warkraft": {
-  "en": "Warcraft",
-  "year": 2016
+ "vaxshiy timsohlar": {
+  "ru": "Дикие крокодилы",
+  "check": true,
+  "year": 2023
  },
  "venom": {
   "en": "Venom",
@@ -1985,9 +4230,23 @@
   "en": "Venom: Let There Be Carnage",
   "year": 2021
  },
+ "veronika lanati": {
+  "en": "Veronica",
+  "ru": "Вероника",
+  "year": 2017,
+  "check": true
+ },
+ "vertual askar": {
+  "ru": "Виртуальный солдат",
+  "check": true
+ },
  "vesper": {
   "en": "Vesper",
   "year": 2022
+ },
+ "vijdon azobi": {
+  "ru": "Муки совести",
+  "check": true
  },
  "vijnning izlanishi 1": {
   "en": "Forbidden Empire",
@@ -1996,6 +4255,11 @@
  "vijnning izlanishi 2": {
   "en": "Journey to China: The Mystery of Iron Mask",
   "year": 2019
+ },
+ "viking bori": {
+  "en": "Viking Wolf",
+  "ru": "Волк викингов",
+  "year": 2022
  },
  "vonka": {
   "en": "Wonka",
@@ -2009,9 +4273,21 @@
   "en": "Wonka",
   "year": 2023
  },
- "xitman 47": {
-  "en": "Hitman: Agent 47",
-  "year": 2015
+ "voris": {
+  "ru": "Наследник",
+  "check": true
+ },
+ "warcarft vargraft": {
+  "en": "Warcraft",
+  "year": 2016
+ },
+ "warcraft": {
+  "en": "Warcraft",
+  "year": 2016
+ },
+ "warkraft": {
+  "en": "Warcraft",
+  "year": 2016
  },
  "x men 1": {
   "en": "X-Men",
@@ -2025,27 +4301,7 @@
   "en": "X2",
   "year": 2003
  },
- "x men garoyib odamlar 2": {
-  "en": "X2",
-  "year": 2003
- },
- "x odamlar 2 2003": {
-  "en": "X2",
-  "year": 2003
- },
  "x men 3": {
-  "en": "X-Men: The Last Stand",
-  "year": 2006
- },
- "x men garoyib odamlar 3": {
-  "en": "X-Men: The Last Stand",
-  "year": 2006
- },
- "x men songi jang": {
-  "en": "X-Men: The Last Stand",
-  "year": 2006
- },
- "x odamlar songi jang 2006": {
   "en": "X-Men: The Last Stand",
   "year": 2006
  },
@@ -2053,23 +4309,19 @@
   "en": "X-Men: Apocalypse",
   "year": 2016
  },
- "x odamlar": {
-  "en": "X-Men: Apocalypse",
-  "year": 2016
+ "x men garoyib odamlar 2": {
+  "en": "X2",
+  "year": 2003
+ },
+ "x men garoyib odamlar 3": {
+  "en": "X-Men: The Last Stand",
+  "year": 2006
  },
  "x men logan": {
   "en": "Logan",
   "year": 2017
  },
  "x men muqaddima rosomaxa": {
-  "en": "X-Men Origins: Wolverine",
-  "year": 2009
- },
- "x men rasamaxa": {
-  "en": "X-Men Origins: Wolverine",
-  "year": 2009
- },
- "x odamlar muqaddima rosomaxa 2009": {
   "en": "X-Men Origins: Wolverine",
   "year": 2009
  },
@@ -2089,17 +4341,193 @@
   "en": "Dark Phoenix",
   "year": 2019
  },
+ "x men rasamaxa": {
+  "en": "X-Men Origins: Wolverine",
+  "year": 2009
+ },
+ "x men songi jang": {
+  "en": "X-Men: The Last Stand",
+  "year": 2006
+ },
+ "x odamlar": {
+  "en": "X-Men: Apocalypse",
+  "year": 2016
+ },
+ "x odamlar 2 2003": {
+  "en": "X2",
+  "year": 2003
+ },
+ "x odamlar muqaddima rosomaxa 2009": {
+  "en": "X-Men Origins: Wolverine",
+  "year": 2009
+ },
+ "x odamlar songi jang 2006": {
+  "en": "X-Men: The Last Stand",
+  "year": 2006
+ },
+ "xafli hayvonlar": {
+  "ru": "Опасные животные",
+  "check": true
+ },
+ "xaos": {
+  "en": "Chaos Walking",
+  "ru": "Поступь хаоса",
+  "year": 2021,
+  "check": true
+ },
+ "xarobadan chiqan millioner": {
+  "en": "Slumdog Millionaire",
+  "ru": "Миллионер из трущоб",
+  "year": 2008
+ },
+ "xatarli oyin": {
+  "ru": "Опасная игра",
+  "check": true
+ },
+ "xavfli biznes gringo gazetasi": {
+  "en": "Gringo",
+  "ru": "Гринго: Опасное дело",
+  "year": 2018,
+  "check": true
+ },
+ "xavfli choqqi": {
+  "ru": "Опасная вершина",
+  "check": true
+ },
+ "xavfli duet vayronkorlar jamoasi": {
+  "ru": "Опасный дуэт",
+  "check": true
+ },
+ "xavfli suvlar": {
+  "en": "Dangerous Waters",
+  "ru": "Опасные воды",
+  "year": 2023,
+  "check": true
+ },
+ "xavfli topshiriq": {
+  "ru": "Опасное задание",
+  "check": true
+ },
+ "xavfli topshiriq xatarli missiya vazifa kongodagi qotilliklar": {
+  "en": "The Congo Murders",
+  "year": 2018,
+  "check": true
+ },
+ "xitman 47": {
+  "en": "Hitman: Agent 47",
+  "year": 2015
+ },
+ "xitoyning tashkili topishi": {
+  "ru": "Основание Китая",
+  "check": true
+ },
  "xobbit": {
   "en": "The Hobbit: An Unexpected Journey",
   "year": 2012
+ },
+ "xodunok bolalar uchun yurishga yordam beruvchi belbog": {
+  "skip": true
+ },
+ "xotiralar kechasi unutilgan": {
+  "ru": "Ночь забытых воспоминаний",
+  "check": true
+ },
+ "xushtak": {
+  "ru": "Свисток",
+  "check": true
+ },
+ "yana bir zarba songgi zarba": {
+  "ru": "Последний удар",
+  "check": true
+ },
+ "yana yoshlikka qaytib": {
+  "ru": "Снова молодой",
+  "check": true
+ },
+ "yangi jamoa": {
+  "ru": "Новая команда",
+  "check": true
  },
  "yangi mutantlar": {
   "en": "The New Mutants",
   "year": 2020
  },
+ "yangi oyinchoq": {
+  "en": "The New Toy",
+  "ru": "Новая игрушка",
+  "year": 2022,
+  "check": true
+ },
+ "yangi yilning gamgin quvonchi": {
+  "ru": "Грустная радость Нового года",
+  "check": true
+ },
+ "yangi zolushka": {
+  "ru": "Новая Золушка",
+  "check": true
+ },
+ "yaqin masofa": {
+  "en": "Close Range",
+  "ru": "Ближний бой",
+  "year": 2015,
+  "check": true
+ },
+ "yashil maskan uzbek tilida": {
+  "ru": "Зелёный дом",
+  "check": true
+ },
  "yashil ritsar": {
   "en": "The Green Knight",
   "year": 2021
+ },
+ "yaxshi bolish osonmi 2": {
+  "ru": "Легко ли быть хорошим 2",
+  "check": true,
+  "year": 2013
+ },
+ "yaxshi odamning 10 kuni": {
+  "en": "10 Days of a Good Man",
+  "ru": "10 дней хорошего человека",
+  "year": 2023
+ },
+ "yaxshi yomon politsiyachi": {
+  "ru": "Хороший плохой коп",
+  "check": true,
+  "year": 2023
+ },
+ "yengilmas": {
+  "ru": "Непобедимый",
+  "check": true
+ },
+ "yengilmas boyka 2": {
+  "en": "Undisputed II: Last Man Standing",
+  "year": 2006
+ },
+ "yengilmas gvardiya": {
+  "ru": "Непобедимая гвардия",
+  "check": true
+ },
+ "yengilmas qotil": {
+  "ru": "Непобедимый убийца",
+  "check": true
+ },
+ "yerning songgi kuni": {
+  "ru": "Последний день Земли",
+  "check": true
+ },
+ "yettinchi ogil": {
+  "en": "Seventh Son",
+  "ru": "Седьмой сын",
+  "year": 2014
+ },
+ "yigit dunyoni oldiradi": {
+  "en": "Boy Kills World",
+  "ru": "Парень разносит мир",
+  "year": 2023
+ },
+ "yingilmas qahramonlar ligasi": {
+  "ru": "Лига непобедимых героев",
+  "check": true
  },
  "yirtqich": {
   "en": "Predator",
@@ -2113,10 +4541,6 @@
   "en": "Aliens vs Predator: Requiem",
   "year": 2007
  },
- "yirtqichlar": {
-  "en": "Predators",
-  "year": 2010
- },
  "yirtqich olja": {
   "en": "Prey",
   "year": 2022
@@ -2124,9 +4548,78 @@
  "yirtqich qushlar": {
   "tmdb_id": 495764
  },
+ "yirtqichlar": {
+  "en": "Predators",
+  "year": 2010
+ },
+ "yirtqichlar olkasi": {
+  "ru": "Земля хищников",
+  "check": true
+ },
+ "yol boyidagi uy": {
+  "ru": "Дом у дороги",
+  "check": true
+ },
+ "yolgiz": {
+  "ru": "Одинокий",
+  "check": true
+ },
+ "yolgon meros": {
+  "ru": "Ложное наследство",
+  "check": true
+ },
+ "yolgon merosi": {
+  "ru": "Ложное наследство",
+  "check": true
+ },
+ "yolgon tuzogida": {
+  "ru": "В ловушке лжи",
+  "check": true
+ },
+ "yollanma qotillar oyini": {
+  "ru": "Игра наёмных убийц",
+  "check": true
+ },
  "yolovchilar": {
   "en": "Passengers",
   "year": 2016
+ },
+ "yomgirdagi uchrashuv": {
+  "ru": "Встреча под дождём",
+  "check": true
+ },
+ "yomgirdagi uchrashuv ikkinchi xotin yomg ir": {
+  "ru": "Встреча под дождём",
+  "check": true
+ },
+ "yongoqli lochin": {
+  "en": "The Peanut Butter Falcon",
+  "ru": "Арахисовый сокол",
+  "year": 2019
+ },
+ "yoqlik": {
+  "ru": "Небытие",
+  "check": true
+ },
+ "yoqolganlar": {
+  "ru": "Пропавшие",
+  "check": true
+ },
+ "yorqin kelajak": {
+  "ru": "Светлое будущее",
+  "check": true
+ },
+ "yovuz 2": {
+  "ru": "Злой 2",
+  "check": true
+ },
+ "yovuz ayol": {
+  "ru": "Злая женщина",
+  "check": true
+ },
+ "yovuzlik hududi": {
+  "ru": "Территория зла",
+  "check": true
  },
  "yovuzlik hududi yovuzlik maskani": {
   "en": "Resident Evil",
@@ -2135,6 +4628,30 @@
  "yovuzlik maskani yomonlik qarorgohi 5 qism": {
   "en": "Resident Evil: Retribution",
   "year": 2012
+ },
+ "yovuzlik ovozi": {
+  "ru": "Голос зла",
+  "check": true
+ },
+ "yovvoyi daryo": {
+  "ru": "Дикая река",
+  "check": true,
+  "year": 2023
+ },
+ "yovvoyi nok": {
+  "en": "The Wild Pear Tree",
+  "year": 2018
+ },
+ "yovvoyi sayyoralik maugli": {
+  "ru": "Маугли с дикой планеты",
+  "check": true,
+  "year": 2019
+ },
+ "yovvoyilar sayyorasi": {
+  "en": "Fantastic Planet",
+  "ru": "Дикая планета",
+  "year": 1973,
+  "check": true
  },
  "yozning 500 kuni": {
   "en": "(500) Days of Summer",
@@ -2152,10 +4669,6 @@
   "en": "Jurassic World Rebirth",
   "year": 2025
  },
- "yura davri qayta tugilish": {
-  "en": "Jurassic World Rebirth",
-  "year": 2025
- },
  "yura davri dunyosi 1": {
   "en": "Jurassic World",
   "year": 2015
@@ -2168,9 +4681,29 @@
   "en": "Jurassic World Dominion",
   "year": 2022
  },
+ "yura davri hayvoni": {
+  "ru": "Зверь юрского периода",
+  "check": true
+ },
+ "yura davri qayta tugilish": {
+  "en": "Jurassic World Rebirth",
+  "year": 2025
+ },
+ "zamonaviy qahramonlar": {
+  "ru": "Современные герои",
+  "check": true
+ },
+ "zarba o smirlar ligasi": {
+  "ru": "Удар: Лига подростков",
+  "check": true
+ },
  "zaxar berkut": {
   "en": "Zakhar Berkut",
   "year": 2019
+ },
+ "zilzila": {
+  "ru": "Землетрясение",
+  "check": true
  },
  "zombilar makoni": {
   "en": "Zombieland",
@@ -2184,12 +4717,41 @@
   "en": "Kingdom: Ashin of the North",
   "year": 2021
  },
+ "zoraki josus": {
+  "ru": "Шпион поневоле",
+  "check": true
+ },
  "zorro afsonasi": {
   "en": "The Legend of Zorro",
   "year": 2005
  },
+ "zulmat girdobida": {
+  "ru": "В водовороте тьмы",
+  "check": true
+ },
  "zulmat girdobida chiroqlar ochganda": {
   "en": "Lights Out",
   "year": 2016
+ },
+ "zulmat ogushida": {
+  "ru": "В объятиях тьмы",
+  "check": true
+ },
+ "zulmat qorgoni": {
+  "ru": "Крепость тьмы",
+  "check": true
+ },
+ "zulmatdagi meros": {
+  "ru": "Наследие во тьме",
+  "check": true,
+  "year": 2020
+ },
+ "ꜰɪʟᴍ ɴᴏᴍɪ qora minora": {
+  "en": "The Dark Tower",
+  "year": 2017
+ },
+ "ꜰɪʟᴍ ɴᴏᴍɪ zulmat ogushida": {
+  "ru": "В объятиях тьмы",
+  "check": true
  }
 }

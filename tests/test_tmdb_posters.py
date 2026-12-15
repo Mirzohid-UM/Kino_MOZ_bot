@@ -28,6 +28,7 @@ class FakeTmdb:
 
     async def search(self, query, year=None, lang="en-US"):
         self.queries.append((query, year))
+        self.langs = getattr(self, "langs", []) + [lang]
         rs = self.by_query.get(query.casefold(), [])
         return [r for r in rs if not year or r["release_date"][:4] == str(year)]
 
@@ -110,6 +111,33 @@ class MatchMovieTest(unittest.IsolatedAsyncioTestCase):
                                     "aliases": []},
                               {"aka 2": {"tmdb_id": 20992, "check": True}})
         self.assertEqual((m.status, m.via), ("pending", "tmdb_id"))
+
+    async def test_ru_hint_searches_russian(self):
+        """Ruscha nom ru-RU da qidiriladi; "check" bo'lsa /pending ga tushadi."""
+        film = res(4520, "Власть огня", "2002", original="Reign of Fire", votes=2000)
+        api = FakeTmdb({"власть огня": [film]}, {4520: film})
+        hints = {"olov saltanati": {"ru": "Власть огня", "year": 2002}}
+        m = await match_movie(api, {"id": 9, "title_raw": "🎬 Nomi: Olov saltanati",
+                                    "title_norm": "nomi olov saltanati", "aliases": []},
+                              hints)
+        self.assertEqual((m.status, m.via, m.tmdb["id"]), ("approved", "ru", 4520))
+        self.assertEqual(api.langs[0], "ru-RU")
+
+        hints["olov saltanati"]["check"] = True
+        m = await match_movie(api, {"id": 9, "title_raw": "Olov saltanati",
+                                    "title_norm": "olov saltanati", "aliases": []}, hints)
+        self.assertEqual((m.status, m.via), ("pending", "ru"))
+
+    def test_hint_key_cleans_title(self):
+        from scripts.fetch_tmdb_posters import find_hint, hint_key
+
+        self.assertEqual(hint_key("🎬Kino nomi:Qo'rquv xonasi"), "qorquv xonasi")
+        self.assertEqual(hint_key("Katta O'yin (2017) O'zbek Tilida"),
+                         hint_key("Katta O'yin O'zbek Tilida"))
+        titles = {"qorquv xonasi": {"en": "Panic Room"}}
+        self.assertEqual(find_hint({"title_norm": "x", "title_raw": "Qo'rquv xonasi"},
+                                   titles), {"en": "Panic Room"})
+        self.assertEqual(find_hint({"title_norm": "x", "title_raw": "Boshqa"}, titles), {})
 
     async def test_obscure_title_match_is_pending(self):
         api = FakeTmdb({"tor 2": [res(751149, "Tor 2", "1979", votes=3)]})

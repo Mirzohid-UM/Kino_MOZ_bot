@@ -3,8 +3,9 @@
 Faqat kind='film' qatorlar (Mini App faqat filmlarni ko'rsatadi).
 Har bir kino uchun TMDB'da nomi, aliaslari va ruscha transliteratsiyasi
 ("Renfild" -> "Ренфилд") bo'yicha, yil ma'lum bo'lsa yil bilan qidiriladi;
-scripts/tmdb_titles.json da inglizcha nom (yoki aniq tmdb_id) berilsa,
-avval o'sha ishlatiladi; "check": true bo'lsa, u orqali topilgan moslik
+scripts/tmdb_titles.json da inglizcha nom, ruscha nom ("ru", ru-RU da
+qidiriladi) yoki aniq tmdb_id berilsa, avval o'sha ishlatiladi. Lug'at
+kaliti bazadagi title_norm yoki emoji/"Nomi:"/yilsiz tozalangan nom; "check": true bo'lsa, u orqali topilgan moslik
 avtomatik tasdiqlanmaydi, /pending ga tushadi. Natija:
 
     approved  - ishonchli moslik, Mini App'da darhol ko'rinadi;
@@ -217,7 +218,7 @@ def _votes(d: dict) -> int:
 def _decide(best: dict, status: str, via: str, year: int | None,
             names: list[str]) -> str:
     """Topilgan filmni avtomatik ulash mumkinmi (approved) yoki admin ko'rsin (pending)."""
-    if status != "approved" or via == "en":
+    if status != "approved" or via in ("en", "ru"):
         return status
     ry = result_year(best)
     exact = bool(year and ry == year)
@@ -237,6 +238,21 @@ def _decide(best: dict, status: str, via: str, year: int | None,
     return "approved" if _votes(best) >= need else "pending"
 
 
+def hint_key(title: str | None) -> str:
+    """tmdb_titles.json kaliti: emoji, "Nomi:", yil va qavslarsiz nom."""
+    from db.utils import normalize
+
+    return normalize(clean_query(title))
+
+
+def find_hint(movie: dict, titles: dict) -> dict:
+    """Avval bazadagi title_norm, keyin tozalangan nom bo'yicha qidiradi."""
+    for key in (movie.get("title_norm"), hint_key(movie.get("title_raw"))):
+        if key and key in titles:
+            return titles[key] or {}
+    return {}
+
+
 _RANK = {"none": 0, "pending": 1, "approved": 2}
 
 
@@ -244,10 +260,10 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
     """Bitta kino uchun TMDB mosligi.
 
     movie: id, title_raw, title_norm, aliases (list[str]), year (post matnidan).
-    titles: title_norm -> {"en": ..., "year": ..., "tmdb_id": ..., "skip": ...}
+    titles: title_norm -> {"en": ..., "ru": ..., "year": ..., "tmdb_id": ..., "skip": ...}
     """
     m = Match(movie_id=int(movie["id"]), title=movie["title_raw"] or "")
-    hint = titles.get(movie.get("title_norm") or "") or {}
+    hint = find_hint(movie, titles)
     if hint.get("skip"):
         m.via = "skip"
         return m
@@ -276,6 +292,9 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
     tries: list[tuple[str, int, str]] = []
     if hint.get("en"):
         tries.append((hint["en"], APPROVE_SCORE_EN, "en"))
+    if hint.get("ru"):
+        # Ruscha nom: o'zbekcha nomlarning ko'pi ruschadan tarjima qilingan.
+        tries.append((hint["ru"], APPROVE_SCORE_EN, "ru"))
     title_q = clean_query(m.title)
     tries += [(q, APPROVE_SCORE, "title" if q == title_q else "alias") for q in names]
     cyr = dict.fromkeys(v for q in names for v in cyrillic_variants(q))
@@ -294,7 +313,7 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
             m.tmdb, m.score, m.status, m.via, m.query = best, s, status, via, q
 
     for q, approve, via in tries:
-        lang = "ru-RU" if via == "translit" else "en-US"
+        lang = "ru-RU" if via in ("translit", "ru") else "en-US"
         results = await api.search(q, year, lang)
         if not results and year:
             results = await api.search(q, None, lang)
@@ -324,7 +343,7 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
     if m.status == "none":
         m.tmdb = None
         return m
-    if m.status == "approved" and m.via == "en":
+    if m.status == "approved" and m.via in ("en", "ru"):
         m.status = cap
     # Qidiruv javobida davomiylik yo'q: to'liq kartadan olinadi.
     details = await api.movie(int(m.tmdb["id"])) or {}
