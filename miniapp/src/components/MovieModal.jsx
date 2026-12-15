@@ -202,7 +202,7 @@ function MovieModal({
 
               {isAdmin && (
                 <AdminDelete
-                  key={chosen?.id || selectedMovie.id}
+                  key={`delete-${chosen?.id || selectedMovie.id}`}
                   movieId={chosen?.id || selectedMovie.id}
                   label={variants.length > 1 ? chosen?.label : ''}
                   initData={initData}
@@ -210,8 +210,10 @@ function MovieModal({
                 />
               )}
 
+              {/* key'lar shu ro'yxatda takrorlanmasin: bir xil key bo'lsa React
+                  har yangilanishda blokni qayta qo'shib boradi. */}
               <MovieFeedback
-                key={selectedMovie.id}
+                key={`feedback-${selectedMovie.id}`}
                 movie={selectedMovie}
                 initData={initData}
                 isAdmin={isAdmin}
