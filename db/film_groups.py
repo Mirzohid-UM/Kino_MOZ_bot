@@ -53,6 +53,15 @@ async def move_film_data(conn, old: str | None, new: str | None) -> None:
                 OR (a.film_key = $2 AND b.film_key = $1 AND a.{newer} < b.{newer}))
             """, old, new)
         await conn.execute(f"UPDATE {table} SET film_key = $2 WHERE film_key = $1", old, new)
+    # Ikkala nomga ham izoh yozgan bo'lsa, yangisi qoladi (o'chmaydi, belgilanadi).
+    await conn.execute(
+        """
+        UPDATE movie_comments c SET deleted_at = $3, deleted_by = 0
+        WHERE c.deleted_at IS NULL AND c.film_key IN ($1, $2) AND EXISTS (
+            SELECT 1 FROM movie_comments n
+            WHERE n.user_id = c.user_id AND n.film_key IN ($1, $2)
+              AND n.deleted_at IS NULL AND n.id > c.id)
+        """, old, new, int(time.time()))
     await conn.execute("UPDATE movie_comments SET film_key = $2 WHERE film_key = $1", old, new)
 
 

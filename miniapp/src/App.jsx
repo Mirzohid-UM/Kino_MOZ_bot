@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 import { formatTime } from './utils/formatTime'
 import { useTelegram } from './hooks/useTelegram'
@@ -18,6 +18,10 @@ import NewMovies from './components/NewMovies'
 import Footer from './components/Footer'
 import SubscriptionGate from './components/SubscriptionGate'
 import MovieCard from './components/MovieCard'
+// Botdagi "Izohlar" va "Yangi kino" tugmalari: ?movie=<id> shu kinoni ochadi.
+const LINKED_MOVIE = Number(
+  new URLSearchParams(window.location.search).get('movie'),
+)
 const DEMO_PREVIEW = import.meta.env.VITE_DEMO_PREVIEW === 'true'
 
 
@@ -319,6 +323,18 @@ function App() {
     setDetailLoading(false)
    }
   }
+
+  // Havoladagi kino bir marta ochiladi (katalog qayta yuklansa takrorlanmaydi).
+  const linkedOpened = useRef(false)
+  useEffect(() => {
+    if (state.kind !== 'active' || linkedOpened.current) return
+    if (!Number.isInteger(LINKED_MOVIE) || LINKED_MOVIE <= 0) return
+    const timer = window.setTimeout(() => {
+      linkedOpened.current = true
+      void openMovie(LINKED_MOVIE)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  })
 
    async function handleWatch(variantId) {
      if (!selectedMovieId || watching || !initData) return

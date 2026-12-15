@@ -30,12 +30,16 @@ from db.catalog import (
 )
 from db.feedback import (
     CommentRejected,
-    add_comment,
     approved_comments,
     film_key_of,
+    delete_comment,
+    my_comment,
     my_rating,
+    pin_comment,
     rating_summary,
     ratings_for_movies,
+    reply_comment,
+    save_comment,
     set_rating,
 )
 from pydantic import BaseModel, Field
@@ -570,15 +574,31 @@ async def catalog_movie_detail(
         movie["rating_avg"] = summary.get("avg")
         movie["rating_count"] = summary.get("count", 0)
         movie["my_rating"] = await my_rating(int(user["id"]), fk)
-        movie["comments"] = [
-            {"id": c["id"], "name": c["user_name"] or "Obunachi",
-             "text": c["text"], "created_at": c["created_at"]}
-            for c in await approved_comments(fk, limit=30)
-        ]
+        mine = await my_comment(int(user["id"]), fk)
+        movie["my_comment"] = mine and {"text": mine["text"], "status": mine["status"]}
+        movie["comments"] = [_public_comment(c, int(user["id"]))
+                             for c in await approved_comments(fk, limit=50)]
     else:
-        movie.update(rating_avg=None, rating_count=0, my_rating=None, comments=[])
+        movie.update(rating_avg=None, rating_count=0, my_rating=None,
+                     my_comment=None, comments=[])
 
     return movie
+
+
+def _public_comment(c: dict, viewer_id: int) -> dict:
+    """Boshqalarga faqat ism ko'rinadi: user_id va username chiqmaydi."""
+    return {
+        "id": c["id"], "name": c["user_name"] or "Obunachi", "text": c["text"],
+        "created_at": c["created_at"], "edited": c["edits"] > 0, "pinned": c["pinned"],
+        "admin_reply": c["admin_reply"], "mine": c["user_id"] == viewer_id,
+    }
+
+
+def _require_admin(user: dict) -> int:
+    user_id = int(user["id"])
+    if user_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Faqat admin uchun.")
+    return user_id
 
 
 class RatingIn(BaseModel):
@@ -620,9 +640,13 @@ async def comment_movie(
 
     name = (user.get("first_name") or "").strip() or None
     try:
-        c = await add_comment(user_id, name, movie_id, body.text)
+        c = await save_comment(user_id, name, movie_id, body.text)
     except CommentRejected as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    if not c["changed"]:
+        return {"status": c["status"], "message": "Izoh o‘zgarmadi.",
+                "my_comment": {"text": c["text"], "status": c["status"]}}
 
     try:
         from handlers.feedback import notify_admins
@@ -632,5 +656,39 @@ async def comment_movie(
 
     return {
         "status": "pending",
-        "message": "✅ Rahmat! Fikringiz admin tekshirgandan keyin e’lon qilinadi.",
+        "message": "✅ Rahmat! Izohingiz admin tekshirgandan keyin e’lon qilinadi.",
+        "my_comment": {"text": c["text"], "status": c["status"]},
     }
+
+
+# Admin izohni o'chiradi, qadaydi yoki javob yozadi. Bahoni o'zgartiradigan
+# admin yo'li ataylab yo'q: reyting faqat foydalanuvchilar bahosidan chiqadi.
+class PinIn(BaseModel):
+    pinned: bool
+
+
+class ReplyIn(BaseModel):
+    text: str = Field(default="", max_length=500)
+
+
+def _found(done: bool) -> dict:
+    if not done:
+        raise HTTPException(status_code=404, detail="Izoh topilmadi.")
+    return {"ok": True}
+
+
+@router.delete("/api/comments/{comment_id}")
+async def admin_delete_comment(comment_id: int, user: dict = Depends(get_current_user)):
+    return _found(await delete_comment(comment_id, _require_admin(user)))
+
+
+@router.post("/api/comments/{comment_id}/pin")
+async def admin_pin_comment(comment_id: int, body: PinIn,
+                            user: dict = Depends(get_current_user)):
+    return _found(await pin_comment(comment_id, _require_admin(user), body.pinned))
+
+
+@router.post("/api/comments/{comment_id}/reply")
+async def admin_reply_comment(comment_id: int, body: ReplyIn,
+                              user: dict = Depends(get_current_user)):
+    return _found(await reply_comment(comment_id, _require_admin(user), body.text))

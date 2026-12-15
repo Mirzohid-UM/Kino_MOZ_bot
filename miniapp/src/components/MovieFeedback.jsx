@@ -1,20 +1,29 @@
 import { useState } from 'react'
 
 import { commentMovie, rateMovie } from '../services/api'
+import AdminComment from './AdminComment'
+import Stars from './Stars'
 
-const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 const MAX_LEN = 500
+const STATUS = {
+  pending: '⏳ Izohingiz tekshirilmoqda.',
+  approved: '✅ Izohingiz e’lon qilingan.',
+  rejected: '❌ Izohingiz rad etilgan. Tahrirlab, qayta yuborishingiz mumkin.',
+}
 
-// Baho (1-10) va obunachilar fikrlari. Fikr admin tasdiqlagandan keyin
-// ko'rinadi, shuning uchun yuborilgan fikr ro'yxatga darhol qo'shilmaydi.
-function MovieFeedback({ movie, initData }) {
+// Baho (1-10, yulduzlar) va izohlar. Har bir kinoga bitta izoh: qayta yozilsa
+// tahrirlanadi va admin tekshirgandan keyin chiqadi.
+function MovieFeedback({ movie, initData, isAdmin }) {
   const [avg, setAvg] = useState(movie.rating_avg)
   const [count, setCount] = useState(movie.rating_count || 0)
   const [mine, setMine] = useState(movie.my_rating)
   const [rating, setRating] = useState(false)
-  const [text, setText] = useState('')
+  const [myComment, setMyComment] = useState(movie.my_comment)
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(movie.my_comment?.text || '')
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
+  const [comments, setComments] = useState(movie.comments || [])
 
   async function rate(score) {
     if (rating || !initData) return
@@ -43,8 +52,14 @@ function MovieFeedback({ movie, initData }) {
     try {
       const response = await commentMovie(movie.id, initData, body)
       const result = await response.json()
-      if (!response.ok) throw new Error(result.detail || 'Fikr yuborilmadi.')
-      setText('')
+      if (!response.ok) throw new Error(result.detail || 'Izoh yuborilmadi.')
+      setMyComment(result.my_comment)
+      setText(result.my_comment.text)
+      // Tahrir tasdiqlanguncha ro'yxatda ko'rinmaydi.
+      if (result.my_comment.status !== 'approved') {
+        setComments((current) => current.filter((c) => !c.mine))
+      }
+      setEditing(false)
       setNotice(result.message)
     } catch (error) {
       setNotice(`❌ ${error.message}`)
@@ -52,8 +67,6 @@ function MovieFeedback({ movie, initData }) {
       setSending(false)
     }
   }
-
-  const comments = movie.comments || []
 
   return (
     <div className="feedback">
@@ -63,53 +76,78 @@ function MovieFeedback({ movie, initData }) {
           {count > 0 ? `${avg.toFixed(1)}/10 · ${count} ta baho` : 'Hali baho yo‘q'}
         </span>
       </div>
+      {count > 0 && <Stars value={avg} />}
 
-      <div className="rating-scale" role="group" aria-label="Kinoga baho bering">
-        {SCORES.map((n) => (
-          <button
-            key={n}
-            type="button"
-            className={mine === n ? 'rating-btn active' : 'rating-btn'}
-            onClick={() => rate(n)}
-            disabled={rating}
-            aria-pressed={mine === n}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      {mine && <p className="muted rating-mine">Sizning bahoyingiz: {mine}/10</p>}
+      <p className="muted rating-mine">
+        {mine ? `Sizning bahoyingiz: ${mine}/10` : 'Yulduzni bosib baho bering:'}
+      </p>
+      <Stars value={mine} onRate={rate} disabled={rating} />
 
-      <h3 className="comments-title">💬 Fikrlar ({comments.length})</h3>
+      <h3 className="comments-title">💬 Izohlar ({comments.length})</h3>
 
-      <form className="comment-form" onSubmit={submit}>
-        <textarea
-          value={text}
-          onChange={(event) => setText(event.target.value.slice(0, MAX_LEN))}
-          placeholder="Kino haqida fikringizni yozing..."
-          rows={3}
-          maxLength={MAX_LEN}
-        />
-        <div className="comment-form-row">
-          <span className="muted">{text.length}/{MAX_LEN}</span>
-          <button
-            type="submit"
-            className="primary-button comment-send"
-            disabled={sending || !text.trim()}
-          >
-            {sending ? 'Yuborilmoqda...' : 'Yuborish'}
+      {myComment && !editing ? (
+        <div className="my-comment">
+          <p>{myComment.text}</p>
+          <small className="muted">{STATUS[myComment.status]}</small>
+          <button type="button" onClick={() => setEditing(true)}>
+            ✏️ Tahrirlash
           </button>
         </div>
-        <p className="muted">Fikr admin tekshirgandan keyin chiqadi.</p>
-      </form>
+      ) : (
+        <form className="comment-form" onSubmit={submit}>
+          <textarea
+            value={text}
+            onChange={(event) => setText(event.target.value.slice(0, MAX_LEN))}
+            placeholder="Kino haqida izohingizni yozing..."
+            rows={3}
+            maxLength={MAX_LEN}
+          />
+          <div className="comment-form-row">
+            <span className="muted">{text.length}/{MAX_LEN}</span>
+            <button
+              type="submit"
+              className="primary-button comment-send"
+              disabled={sending || !text.trim()}
+            >
+              {sending ? 'Yuborilmoqda...' : 'Yuborish'}
+            </button>
+          </div>
+          <p className="muted">Har bir kinoga bitta izoh. Admin tekshirgandan keyin chiqadi.</p>
+        </form>
+      )}
 
       {notice && <div className="notice-message">{notice}</div>}
 
       <ul className="comment-list">
         {comments.map((c) => (
-          <li key={c.id}>
-            <b>{c.name}</b>
+          <li key={c.id} className={c.pinned ? 'pinned' : ''}>
+            <b>
+              {c.pinned && '📌 '}
+              {c.name}
+              {c.mine && ' (siz)'}
+            </b>
+            {c.edited && <small className="muted"> · tahrirlangan</small>}
             <p>{c.text}</p>
+            {c.admin_reply && (
+              <div className="admin-reply">
+                <b>Admin</b>
+                <p>{c.admin_reply}</p>
+              </div>
+            )}
+            {isAdmin && (
+              <AdminComment
+                comment={c}
+                initData={initData}
+                onChange={(fields) =>
+                  setComments((current) =>
+                    current.map((x) => (x.id === c.id ? { ...x, ...fields } : x)),
+                  )
+                }
+                onDelete={() =>
+                  setComments((current) => current.filter((x) => x.id !== c.id))
+                }
+              />
+            )}
           </li>
         ))}
       </ul>

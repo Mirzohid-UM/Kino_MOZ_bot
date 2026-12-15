@@ -48,6 +48,18 @@ export function commentMovie(movieId, initData, text) {
   return postJson(`/api/movies/${movieId}/comments`, initData, { text })
 }
 
+export function deleteComment(commentId, initData) {
+  return apiRequest(`/api/comments/${commentId}`, initData, { method: 'DELETE' })
+}
+
+export function pinComment(commentId, initData, pinned) {
+  return postJson(`/api/comments/${commentId}/pin`, initData, { pinned })
+}
+
+export function replyComment(commentId, initData, text) {
+  return postJson(`/api/comments/${commentId}/reply`, initData, { text })
+}
+
 export function getFacets(initData) {
   return apiRequest('/api/catalog/facets', initData)
 }

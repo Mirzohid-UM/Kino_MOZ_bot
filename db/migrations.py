@@ -392,6 +392,48 @@ async def migrate_film_groups(conn) -> None:
     )
 
 
+async def migrate_single_comment(conn) -> None:
+    """Bitta kinoga bitta izoh: tahrir, admin javobi, qadash, o'chirish (belgi bilan).
+
+    Eski takror izohlar o'chirilmaydi: eng yangisidan boshqasiga deleted_at
+    qo'yiladi, shundan keyin yagona indeks yaratiladi.
+    """
+    await conn.execute(
+        """
+        ALTER TABLE movie_comments
+            ADD COLUMN IF NOT EXISTS updated_at BIGINT,
+            ADD COLUMN IF NOT EXISTS edits INTEGER NOT NULL DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS deleted_at BIGINT,
+            ADD COLUMN IF NOT EXISTS deleted_by BIGINT,
+            ADD COLUMN IF NOT EXISTS pinned_at BIGINT,
+            ADD COLUMN IF NOT EXISTS admin_reply TEXT,
+            ADD COLUMN IF NOT EXISTS admin_reply_at BIGINT,
+            ADD COLUMN IF NOT EXISTS admin_reply_by BIGINT
+        """
+    )
+    if await conn.fetchval("SELECT to_regclass('uq_movie_comments_user_film') IS NULL"):
+        # Eski versiyadagi bot shu paytda takror izoh qo'shib qo'ymasin.
+        await conn.execute("LOCK TABLE movie_comments IN SHARE ROW EXCLUSIVE MODE")
+        await conn.execute(
+            """
+            UPDATE movie_comments c SET deleted_at = $1, deleted_by = 0
+            WHERE c.deleted_at IS NULL AND EXISTS (
+                SELECT 1 FROM movie_comments n
+                WHERE n.user_id = c.user_id AND n.film_key = c.film_key
+                  AND n.deleted_at IS NULL
+                  -- tasdiqlangani ustun, keyin eng yangisi
+                  AND (n.status = 'approved', n.id) > (c.status = 'approved', c.id))
+            """,
+            int(time.time()),
+        )
+        await conn.execute(
+            """
+            CREATE UNIQUE INDEX uq_movie_comments_user_film
+            ON movie_comments(user_id, film_key) WHERE deleted_at IS NULL
+            """
+        )
+
+
 async def migrate_aliases_table(conn) -> None:
     await conn.execute(
         """
@@ -844,6 +886,7 @@ async def init_db(pool=None) -> None:
             await migrate_movie_kind(conn)
             await migrate_quality_and_feedback(conn)
             await migrate_film_groups(conn)
+            await migrate_single_comment(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_manual_posters(conn)
             await migrate_aliases_table(conn)

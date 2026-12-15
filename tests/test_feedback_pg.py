@@ -114,8 +114,8 @@ class FeedbackPgTest(PgTestCase):
 
     async def test_comments_flow_and_limits(self):
         from db.feedback import (
-            PENDING_LIMIT, CommentRejected, add_comment, approved_comments,
-            comment_count, pending_comments, review_comment,
+            PENDING_LIMIT, CommentRejected, approved_comments,
+            comment_count, pending_comments, review_comment, save_comment as add_comment,
         )
 
         a = await self._post(1, "Avatar")
@@ -124,10 +124,12 @@ class FeedbackPgTest(PgTestCase):
         with self.assertRaises(CommentRejected):
             await add_comment(10, "Ali", a, "a" * 501)
 
-        cs = [await add_comment(10, "Ali", a, f"  Zo'r   kino {i} ") for i in range(PENDING_LIMIT)]
+        films = [a] + [await self._post(i, f"Kino {i}") for i in range(2, PENDING_LIMIT + 2)]
+        cs = [await add_comment(10, "Ali", films[i], f"  Zo'r   kino {i} ")
+              for i in range(PENDING_LIMIT)]
         self.assertEqual(cs[0]["text"], "Zo'r kino 0")
         with self.assertRaises(CommentRejected):
-            await add_comment(10, "Ali", a, "yana")
+            await add_comment(10, "Ali", films[-1], "yana")
         self.assertEqual(len(await pending_comments()), PENDING_LIMIT)
 
         ok = await review_comment(cs[0]["id"], True, 1)
@@ -138,7 +140,68 @@ class FeedbackPgTest(PgTestCase):
         fk = cs[0]["film_key"]
         self.assertEqual([c["text"] for c in await approved_comments(fk)], ["Zo'r kino 0"])
         self.assertEqual(await comment_count(fk), 1)
-        await add_comment(10, "Ali", a, "endi mumkin")   # pending kamaydi
+        await add_comment(10, "Ali", films[-1], "endi mumkin")   # pending kamaydi
+
+    async def test_one_editable_comment_per_film(self):
+        from db import feedback as f
+
+        a = await self._post(1, "Avatar 480p")
+        b = await self._post(2, "Avatar 1080p")
+        c = await f.save_comment(10, "Ali", a, "Zo'r kino")
+        self.assertFalse((await f.save_comment(10, "Ali", b, "Zo'r kino"))["changed"])
+        e = await f.save_comment(10, "Ali", b, "Yomon kino")        # o'sha film: tahrir
+        self.assertEqual((e["id"], e["edits"], e["status"]), (c["id"], 1, "pending"))
+        with self.assertRaises(f.CommentRejected):
+            await f.save_comment(10, "Ali", b, "Yana tahrir")        # 5 daqiqa o'tmagan
+        # admin eski matnni ko'rgan edi: tasdiqlasa yangi matn chiqib ketmaydi
+        self.assertIsNone(await f.review_comment(c["id"], True, 1, edits=0))
+        self.assertIsNotNone(await f.review_comment(c["id"], True, 1, edits=1))
+        self.assertEqual([x["text"] for x in await f.approved_comments("avatar")],
+                         ["Yomon kino"])
+
+    async def test_admin_tools_never_touch_ratings(self):
+        from db import feedback as f
+
+        a = await self._post(1, "Avatar")
+        await f.set_rating(10, a, 3)
+        await f.set_rating(11, a, 8)
+        ids = []
+        for uid, text in ((10, "birinchi"), (11, "ikkinchi")):
+            c = await f.save_comment(uid, "U", a, text)
+            await f.review_comment(c["id"], True, 1)
+            ids.append(c["id"])
+        async with self.pool.acquire() as conn:
+            before = [tuple(r) for r in await conn.fetch("SELECT * FROM movie_ratings")]
+        self.assertTrue(await f.pin_comment(ids[0], 1, True))
+        self.assertTrue(await f.reply_comment(ids[0], 1, " Rahmat   sizga "))
+        got = await f.approved_comments("avatar")
+        self.assertEqual([(c["text"], c["pinned"], c["admin_reply"]) for c in got],
+                         [("birinchi", True, "Rahmat sizga"), ("ikkinchi", False, None)])
+        self.assertTrue(await f.delete_comment(ids[0], 1))
+        self.assertFalse(await f.delete_comment(ids[0], 1))
+        self.assertEqual(await f.comment_count("avatar"), 1)
+        self.assertIsNone(await f.my_comment(10, "avatar"))
+        async with self.pool.acquire() as conn:
+            after = [tuple(r) for r in await conn.fetch("SELECT * FROM movie_ratings")]
+        self.assertEqual(before, after)
+
+    async def test_migration_keeps_newest_duplicate_comment(self):
+        from db.migrations import init_db
+
+        async with self.pool.acquire() as conn:
+            await conn.execute("DROP INDEX uq_movie_comments_user_film")
+            await conn.executemany(
+                "INSERT INTO movie_comments (film_key, movie_id, user_id, text, status,"
+                " created_at) VALUES ('avatar', 1, $1, $2, $3, 1)",
+                [(10, "eski", "approved"), (10, "yangi", "pending"), (11, "bir", "pending"),
+                 (11, "ikki", "pending")])
+        await init_db()
+        await init_db()
+        async with self.pool.acquire() as conn:
+            rows = await conn.fetch("SELECT text FROM movie_comments"
+                                    " WHERE deleted_at IS NULL ORDER BY id")
+            total = await conn.fetchval("SELECT COUNT(*) FROM movie_comments")
+        self.assertEqual(([r["text"] for r in rows], total), (["eski", "ikki"], 4))
 
 
 class ApiFeedbackTest(PgTestCase):
@@ -179,6 +242,26 @@ class ApiFeedbackTest(PgTestCase):
             d = await routes.catalog_movie_detail(mid, user=user)
             self.assertEqual([v["label"] for v in d["variants"]], ["1080p", "480p"])
             self.assertEqual((d["rating_avg"], d["my_rating"], d["comments"]), (9.0, 9, []))
+            self.assertEqual(d["my_comment"], {"text": "Ajoyib", "status": "pending"})
+
+            async with self.pool.acquire() as conn:
+                cid = await conn.fetchval("UPDATE movie_comments SET status='approved'"
+                                          " RETURNING id")
+            with self.assertRaises(HTTPException) as e:
+                await routes.admin_delete_comment(cid, user=user)
+            self.assertEqual(e.exception.status_code, 403)
+            with mock.patch.object(routes, "ADMIN_IDS", {1}):
+                admin = {"id": 1}
+                await routes.admin_pin_comment(cid, routes.PinIn(pinned=True), user=admin)
+                await routes.admin_reply_comment(cid, routes.ReplyIn(text="Rahmat"), user=admin)
+                c = (await routes.catalog_movie_detail(mid, user=admin))["comments"][0]
+                self.assertEqual((c["pinned"], c["admin_reply"], c["mine"], c["name"]),
+                                 (True, "Rahmat", False, "Vali"))
+                self.assertNotIn("user_id", c)
+                await routes.admin_delete_comment(cid, user=admin)
+                with self.assertRaises(HTTPException) as e:
+                    await routes.admin_delete_comment(cid, user=admin)
+                self.assertEqual(e.exception.status_code, 404)
 
             r = await routes.catalog_movies(q=None, limit=24, offset=0, genre=None, decade=None, user=user)
             self.assertEqual(len(r["items"]), 1)                 # variantlar bitta

@@ -202,6 +202,7 @@ function MovieModal({
                 key={selectedMovie.id}
                 movie={selectedMovie}
                 initData={initData}
+                isAdmin={isAdmin}
               />
             </div>
           </>

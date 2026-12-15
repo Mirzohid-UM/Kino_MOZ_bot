@@ -4,51 +4,41 @@
 Callback'lar:
     q:<movie_id>          - tanlangan sifatdagi postni yuborish
     rt:<movie_id>:<1-10>  - baho
-    cw:<movie_id>         - fikr yozish (keyingi xabar fikr matni)
-    cr:<movie_id>         - tasdiqlangan fikrlarni ko'rish
-    cx                    - fikr yozishni bekor qilish
-    cmok:<id> / cmno:<id> - admin: fikrni tasdiqlash / rad etish
+    cw: / cr: / cx        - eski xabarlardagi tugmalar: Mini App'ga yo'naltiradi
+    cmok:<id>:<tahrir> / cmno:<id>:<tahrir> - admin: fikrni tasdiqlash / rad etish
 
-Fikrlar admin tasdiqlagandan keyingina boshqalarga ko'rinadi.
+Izohlar faqat Mini App'da yoziladi va o'qiladi; admin tasdiqlagandan keyingina
+boshqalarga ko'rinadi.
 """
 
 from __future__ import annotations
 
 import html
 import logging
-import time
 
 from aiogram import Bot, F, Router, types
-from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.exceptions import TelegramAPIError
-from aiogram.filters import Command, StateFilter
-from aiogram.fsm.context import FSMContext
-from aiogram.fsm.state import State, StatesGroup
+from aiogram.filters import Command
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import ADMIN_IDS
 from db.access import has_access
 from db.catalog import get_movie_source
 from db.feedback import (
-    CommentRejected, add_comment, approved_comments, comment_count,
-    film_key_of, has_choice, my_rating, pending_comments, rating_summary,
-    review_comment, set_rating, variants_for_post,
+    comment_count, film_key_of, has_choice, my_rating, pending_comments,
+    rating_summary, review_comment, set_rating, variants_for_post,
 )
 from db.movies import delete_movie_by_message_id
 from db.users import is_user_banned
 from service.quality import variant_label
 from utils.copy import safe_copy_with_ttl
+from utils.webapp_link import movie_webapp
 
 router = Router()
 logger = logging.getLogger(__name__)
 
 TTL = 6 * 60 * 60
-COMMENT_WAIT_SEC = 10 * 60   # shundan keyin oddiy xabar yana qidiruvga ketadi
 SEND_FAILED_TEXT = "⚠️ Kinoni yuborib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring."
-
-
-class CommentForm(StatesGroup):
-    text = State()
 
 
 def _esc(s) -> str:
@@ -143,10 +133,9 @@ def _rating_kb(movie_id: int, comments: int) -> types.InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for n in range(1, 11):
         kb.button(text=str(n), callback_data=f"rt:{movie_id}:{n}")
-    kb.button(text="💬 Fikr yozish", callback_data=f"cw:{movie_id}")
-    if comments:
-        kb.button(text=f"🗨 Fikrlar ({comments})", callback_data=f"cr:{movie_id}")
-    kb.adjust(5, 5, 2)
+    if app := movie_webapp(movie_id):
+        kb.button(text=f"💬 Izohlar ({comments})", web_app=app)
+    kb.adjust(5, 5, 1)
     return kb.as_markup()
 
 
@@ -206,97 +195,27 @@ async def rating_callback(call: types.CallbackQuery):
 
 # -------------------------------------------------------------- comments
 
-@router.callback_query(F.data.startswith("cr:"))
-async def read_comments(call: types.CallbackQuery):
-    try:
-        movie_id = int(call.data.split(":")[1])
-    except (IndexError, ValueError):
-        await call.answer("Xatolik", show_alert=True)
+@router.callback_query(F.data.startswith(("cr:", "cw:")) | (F.data == "cx"))
+async def moved_to_webapp(call: types.CallbackQuery):
+    """Eski xabarlardagi "Fikr yozish" / "Fikrlar" tugmalari."""
+    _, _, mid = call.data.partition(":")
+    app = movie_webapp(int(mid)) if mid.isdigit() else None
+    if app is None:
+        await call.answer("💬 Izohlar endi Mini App'da.", show_alert=True)
         return
-    fk = await film_key_of(movie_id)
-    items = await approved_comments(fk, limit=10) if fk else []
-    if not items:
-        await call.answer("Hali fikrlar yo‘q", show_alert=True)
-        return
-    lines = [f"💬 <b>{_esc(c['user_name'] or 'Obunachi')}</b>: {_esc(c['text'])}" for c in items]
-    await call.answer()
-    await call.message.answer(
-        "🗨 <b>Obunachilar fikrlari</b>\n\n" + "\n\n".join(lines),
-        parse_mode="HTML",
-    )
-
-
-@router.callback_query(F.data.startswith("cw:"))
-async def write_comment(call: types.CallbackQuery, state: FSMContext):
-    try:
-        movie_id = int(call.data.split(":")[1])
-    except (IndexError, ValueError):
-        await call.answer("Xatolik", show_alert=True)
-        return
-    if await is_user_banned(call.from_user.id):
-        await call.answer("⛔ Sizga ruxsat yo‘q.", show_alert=True)
-        return
-
-    await state.set_state(CommentForm.text)
-    await state.update_data(movie_id=movie_id, since=time.time())
     kb = InlineKeyboardBuilder()
-    kb.button(text="❌ Bekor qilish", callback_data="cx")
+    kb.button(text="💬 Izohlarni ochish", web_app=app)
     await call.answer()
-    await call.message.answer(
-        "✍️ Kino haqidagi fikringizni bitta xabarda yozing.\n"
-        "Fikr admin tekshirgandan keyin boshqalarga ko‘rinadi.",
-        reply_markup=kb.as_markup(),
-    )
+    await call.message.answer("💬 Izohlar endi Mini App'da yoziladi va o‘qiladi:",
+                              reply_markup=kb.as_markup())
 
 
-@router.callback_query(F.data == "cx")
-async def cancel_comment(call: types.CallbackQuery, state: FSMContext):
-    await state.clear()
-    await call.answer("Bekor qilindi")
-    try:
-        await call.message.edit_text("Fikr yozish bekor qilindi.")
-    except TelegramAPIError:
-        pass
-
-
-@router.message(StateFilter(CommentForm.text), F.chat.type == "private")
-async def comment_text(message: types.Message, state: FSMContext):
-    text = message.text or ""
-    data = await state.get_data()
-    expired = time.time() - float(data.get("since") or 0) > COMMENT_WAIT_SEC
-    if text.startswith("/") or expired:
-        # Buyruq yoki eskirgan kutish: fikr emas. Holatni tozalab, xabarni
-        # keyingi handler'larga (buyruqlar, qidiruv) o'tkazamiz.
-        await state.clear()
-        raise SkipHandler()
-    if not text:
-        await message.answer("✍️ Fikrni matn ko‘rinishida yozing yoki «Bekor qilish» ni bosing.")
-        return
-
-    await state.clear()
-    movie_id = int(data.get("movie_id") or 0)
-
-    if await is_user_banned(message.from_user.id):
-        await message.answer("⛔ Sizga ruxsat yo‘q.")
-        return
-
-    user = message.from_user
-    # Boshqalarga faqat ism ko'rinadi (familiya va username emas).
-    name = (user.first_name or "").strip() or None
-    try:
-        c = await add_comment(user.id, name, movie_id, text)
-    except CommentRejected as e:
-        await message.answer(f"⚠️ {e}")
-        return
-
-    await message.answer("✅ Rahmat! Fikringiz admin tekshirgandan keyin e’lon qilinadi.")
-    await notify_admins(message.bot, c)
-
-
-def _review_kb(comment_id: int) -> types.InlineKeyboardMarkup:
+def _review_kb(c: dict) -> types.InlineKeyboardMarkup:
+    # edits: admin shu matnni ko'rgan; keyin tahrirlansa tugma eskiradi.
+    tail = f"{int(c['id'])}:{int(c.get('edits') or 0)}"
     kb = InlineKeyboardBuilder()
-    kb.button(text="✅ Tasdiqlash", callback_data=f"cmok:{comment_id}")
-    kb.button(text="❌ Rad etish", callback_data=f"cmno:{comment_id}")
+    kb.button(text="✅ Tasdiqlash", callback_data=f"cmok:{tail}")
+    kb.button(text="❌ Rad etish", callback_data=f"cmno:{tail}")
     kb.adjust(2)
     return kb.as_markup()
 
@@ -304,7 +223,7 @@ def _review_kb(comment_id: int) -> types.InlineKeyboardMarkup:
 def _review_text(c: dict, title: str | None) -> str:
     who = _esc(c.get("user_name") or "Obunachi")
     return (
-        f"💬 <b>Yangi fikr</b>\n"
+        f"💬 <b>{'Tahrirlangan fikr' if c.get('edits') else 'Yangi fikr'}</b>\n"
         f"🎬 {_esc(title or '')}\n"
         f"👤 {who} (<code>{int(c['user_id'])}</code>)\n\n"
         f"{_esc(c['text'])}"
@@ -323,7 +242,7 @@ async def notify_admins(bot: Bot, c: dict) -> None:
         try:
             await bot.send_message(
                 admin_id, _review_text(c, src_title),
-                reply_markup=_review_kb(int(c["id"])), parse_mode="HTML",
+                reply_markup=_review_kb(c), parse_mode="HTML",
             )
         except TelegramAPIError:
             logger.warning("comment notify failed admin=%s", admin_id)
@@ -334,17 +253,18 @@ async def review_callback(call: types.CallbackQuery):
     if call.from_user.id not in ADMIN_IDS:
         await call.answer("⛔ Faqat admin uchun.", show_alert=True)
         return
-    action, _, cid = call.data.partition(":")
+    action, _, rest = call.data.partition(":")
+    cid, _, edits = rest.partition(":")
     try:
-        comment_id = int(cid)
+        comment_id, edits = int(cid), int(edits or 0)
     except ValueError:
         await call.answer("Xatolik", show_alert=True)
         return
 
     approve = action == "cmok"
-    res = await review_comment(comment_id, approve, call.from_user.id)
+    res = await review_comment(comment_id, approve, call.from_user.id, edits)
     if res is None:
-        await call.answer("Bu fikr allaqachon ko‘rib chiqilgan.", show_alert=True)
+        await call.answer("Bu fikr ko‘rib chiqilgan yoki keyin o‘zgartirilgan.", show_alert=True)
         return
 
     mark = "✅ Tasdiqlandi" if approve else "❌ Rad etildi"
@@ -379,5 +299,5 @@ async def comments_command(message: types.Message):
     for c in items:
         await message.answer(
             _review_text(c, c.get("title")),
-            reply_markup=_review_kb(int(c["id"])), parse_mode="HTML",
+            reply_markup=_review_kb(c), parse_mode="HTML",
         )

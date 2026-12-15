@@ -1,6 +1,9 @@
 # db/feedback.py
 """Sifat variantlari, baholar (1-10) va fikrlar.
 
+Baho faqat foydalanuvchining o'zi orqali yoziladi (set_rating); adminlar uchun
+bahoni o'zgartiradigan funksiya yo'q va reklama ko'rsatkichlari bu yerga qo'shilmaydi.
+
 film_key: bitta kinoning barcha postlari (har xil sifat, qayta joylash)
 uchun umumiy kalit = movies.variant_key; bo'lmasa "id:<movie_id>".
 Baho va fikrlar shu kalitga bog'lanadi.
@@ -16,6 +19,8 @@ from db.core import get_pool
 COMMENT_MAX_LEN = 500
 PENDING_LIMIT = 3          # bitta foydalanuvchining tasdiq kutayotgan fikrlari
 DAILY_LIMIT = 10           # sutkada yozish mumkin bo'lgan fikrlar
+EDIT_COOLDOWN_SEC = 300    # tahrirlar orasidagi vaqt (har biri adminga boradi)
+REPLY_MAX_LEN = 500
 
 _FILM_KEY = "COALESCE(m.variant_key, 'id:' || m.id)"
 
@@ -249,52 +254,86 @@ def clean_comment(text: str | None) -> str:
     return t
 
 
-async def add_comment(user_id: int, user_name: str | None, movie_id: int,
-                      text: str) -> dict:
-    """Fikrni 'pending' holatida saqlaydi (admin tasdiqlashi kerak)."""
+_COMMENT_COLS = ("id, film_key, movie_id, user_id, user_name, text, status, created_at, "
+                 "updated_at, edits")
+
+
+async def save_comment(user_id: int, user_name: str | None, movie_id: int,
+                       text: str) -> dict:
+    """Izoh yozadi yoki tahrirlaydi: bitta kinoga bitta izoh.
+
+    Yangi matn ham, tahrir ham 'pending' bo'ladi (admin tasdiqlashi kerak).
+    Natijadagi "changed" False bo'lsa, matn o'zgarmagan.
+    """
     body = clean_comment(text)
     fk = await film_key_of(movie_id)
     if fk is None:
         raise CommentRejected("Kino topilmadi.")
     now = int(time.time())
+    name = (user_name or "")[:64] or None
     pool = get_pool()
     async with pool.acquire() as conn:
         async with conn.transaction():
             # Bir foydalanuvchining bir vaqtdagi so'rovlari ketma-ket bo'lsin.
             await conn.execute("SELECT pg_advisory_xact_lock(612007, $1::int)",
                                int(user_id) % 2_000_000_000)
+            old = await conn.fetchrow(
+                f"SELECT {_COMMENT_COLS} FROM movie_comments "
+                "WHERE user_id = $1 AND film_key = $2 AND deleted_at IS NULL",
+                int(user_id), fk)
+            if old and old["text"] == body and old["status"] != "rejected":
+                return {**dict(old), "changed": False}
+            if old and old["updated_at"] and now - old["updated_at"] < EDIT_COOLDOWN_SEC:
+                raise CommentRejected("Izohni 5 daqiqada bir marta tahrirlash mumkin.")
+
             pending, today = await conn.fetchrow(
                 """
-                SELECT COUNT(*) FILTER (WHERE status = 'pending'),
+                SELECT COUNT(*) FILTER (WHERE status = 'pending' AND deleted_at IS NULL
+                                              AND film_key <> $3),
                        COUNT(*) FILTER (WHERE created_at > $2)
                 FROM movie_comments WHERE user_id = $1
                 """,
-                int(user_id), now - 86400,
-            )
+                int(user_id), now - 86400, fk)
             if pending >= PENDING_LIMIT:
                 raise CommentRejected(
-                    "Avvalgi fikrlaringiz hali tekshirilmoqda. Birozdan keyin yozing."
-                )
-            if today >= DAILY_LIMIT:
+                    "Avvalgi fikrlaringiz hali tekshirilmoqda. Birozdan keyin yozing.")
+            if not old and today >= DAILY_LIMIT:
                 raise CommentRejected("Bugun uchun fikrlar soni tugadi.")
-            row = await conn.fetchrow(
-                """
-                INSERT INTO movie_comments (film_key, movie_id, user_id,
-                                            user_name, text, created_at)
-                VALUES ($1, $2, $3, $4, $5, $6)
-                RETURNING id, film_key, movie_id, user_id, user_name, text,
-                          status, created_at
-                """,
-                fk, int(movie_id), int(user_id), (user_name or "")[:64] or None,
-                body, now,
-            )
-    return dict(row)
+            if old:
+                row = await conn.fetchrow(
+                    f"""
+                    UPDATE movie_comments
+                    SET text = $2, user_name = $3, status = 'pending', updated_at = $4,
+                        edits = edits + 1, pinned_at = NULL,
+                        reviewed_by = NULL, reviewed_at = NULL
+                    WHERE id = $1 RETURNING {_COMMENT_COLS}
+                    """, old["id"], body, name, now)
+            else:
+                row = await conn.fetchrow(
+                    f"""
+                    INSERT INTO movie_comments (film_key, movie_id, user_id,
+                                                user_name, text, created_at)
+                    VALUES ($1, $2, $3, $4, $5, $6) RETURNING {_COMMENT_COLS}
+                    """, fk, int(movie_id), int(user_id), name, body, now)
+    return {**dict(row), "changed": True}
 
 
-async def review_comment(comment_id: int, approve: bool, admin_id: int) -> dict | None:
+async def my_comment(user_id: int, film_key: str) -> dict | None:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            f"SELECT {_COMMENT_COLS} FROM movie_comments "
+            "WHERE user_id = $1 AND film_key = $2 AND deleted_at IS NULL",
+            int(user_id), film_key)
+    return dict(row) if row else None
+
+
+async def review_comment(comment_id: int, approve: bool, admin_id: int,
+                         edits: int = 0) -> dict | None:
     """Kutilayotgan fikrni tasdiqlaydi yoki rad etadi.
 
-    Allaqachon ko'rib chiqilgan bo'lsa None (ikki admin bir vaqtda bossa).
+    Allaqachon ko'rib chiqilgan yoki admin ko'rgan matndan keyin tahrirlangan
+    bo'lsa (edits boshqa) None.
     """
     pool = get_pool()
     async with pool.acquire() as conn:
@@ -302,13 +341,14 @@ async def review_comment(comment_id: int, approve: bool, admin_id: int) -> dict 
             """
             UPDATE movie_comments c
             SET status = $2, reviewed_by = $3, reviewed_at = $4
-            WHERE c.id = $1 AND c.status = 'pending'
+            WHERE c.id = $1 AND c.status = 'pending' AND c.edits = $5
+              AND c.deleted_at IS NULL
             RETURNING c.id, c.user_id, c.movie_id, c.text, c.status,
                       (SELECT COALESCE(m.title_raw, m.title)
                        FROM movies m WHERE m.id = c.movie_id) AS title
             """,
             int(comment_id), "approved" if approve else "rejected",
-            int(admin_id), int(time.time()),
+            int(admin_id), int(time.time()), int(edits),
         )
     return dict(row) if row else None
 
@@ -318,11 +358,11 @@ async def pending_comments(limit: int = 10) -> list[dict]:
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             """
-            SELECT c.id, c.user_id, c.user_name, c.text, c.created_at,
+            SELECT c.id, c.user_id, c.user_name, c.text, c.created_at, c.edits,
                    COALESCE(m.title_raw, m.title) AS title
             FROM movie_comments c
             LEFT JOIN movies m ON m.id = c.movie_id
-            WHERE c.status = 'pending'
+            WHERE c.status = 'pending' AND c.deleted_at IS NULL
             ORDER BY c.created_at
             LIMIT $1
             """,
@@ -332,14 +372,16 @@ async def pending_comments(limit: int = 10) -> list[dict]:
 
 
 async def approved_comments(film_key: str, limit: int = 20) -> list[dict]:
+    """E'lon qilingan izohlar: qadalganlari birinchi, keyin yangilari."""
     pool = get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             """
-            SELECT id, user_name, text, created_at
+            SELECT id, user_id, user_name, text, created_at, edits,
+                   pinned_at IS NOT NULL AS pinned, admin_reply, admin_reply_at
             FROM movie_comments
-            WHERE film_key = $1 AND status = 'approved'
-            ORDER BY created_at DESC, id DESC
+            WHERE film_key = $1 AND status = 'approved' AND deleted_at IS NULL
+            ORDER BY pinned_at DESC NULLS LAST, created_at DESC, id DESC
             LIMIT $2
             """,
             film_key, int(limit),
@@ -352,6 +394,46 @@ async def comment_count(film_key: str) -> int:
     async with pool.acquire() as conn:
         return int(await conn.fetchval(
             "SELECT COUNT(*) FROM movie_comments "
-            "WHERE film_key = $1 AND status = 'approved'",
+            "WHERE film_key = $1 AND status = 'approved' AND deleted_at IS NULL",
             film_key,
         ))
+
+
+# ------------------------------------------------------- comments: admin
+
+async def _admin_update(comment_id: int, admin_id: int, action: str, sets: str, *args) -> bool:
+    """Admin amali va audit yozuvi. Faqat movie_comments o'zgaradi, baholar emas."""
+    now = int(time.time())
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            done = await conn.fetchval(
+                f"UPDATE movie_comments SET {sets} "
+                "WHERE id = $1 AND deleted_at IS NULL RETURNING id",
+                int(comment_id), *args)
+            if done:
+                await conn.execute(
+                    "INSERT INTO audit_log (actor_id, action, target_id, created_at)"
+                    " VALUES ($1, $2, $3, $4)", int(admin_id), action, int(comment_id), now)
+    return bool(done)
+
+
+async def delete_comment(comment_id: int, admin_id: int) -> bool:
+    return await _admin_update(comment_id, admin_id, "comment_delete",
+                               "deleted_at = $2, deleted_by = $3",
+                               int(time.time()), int(admin_id))
+
+
+async def pin_comment(comment_id: int, admin_id: int, pinned: bool) -> bool:
+    return await _admin_update(comment_id, admin_id,
+                               "comment_pin" if pinned else "comment_unpin",
+                               "pinned_at = $2", int(time.time()) if pinned else None)
+
+
+async def reply_comment(comment_id: int, admin_id: int, text: str | None) -> bool:
+    """Admin javobi; bo'sh matn javobni olib tashlaydi."""
+    body = " ".join((text or "").split())[:REPLY_MAX_LEN] or None
+    return await _admin_update(
+        comment_id, admin_id, "comment_reply",
+        "admin_reply = $2, admin_reply_at = $3, admin_reply_by = $4",
+        body, int(time.time()) if body else None, int(admin_id) if body else None)

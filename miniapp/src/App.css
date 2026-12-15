@@ -1298,3 +1298,89 @@
 button:disabled {
   opacity: 0.6;
 }
+
+/* Yulduzli baho va izohlar */
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  line-height: 1;
+}
+
+.star {
+  color: rgba(255, 255, 255, 0.2);
+  font-size: 18px;
+}
+
+.star.on {
+  color: #ffc83d;
+}
+
+.stars-input {
+  display: flex;
+  justify-content: space-between;
+  gap: 0;
+}
+
+.stars-input .star {
+  flex: 1;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: clamp(22px, 7vw, 32px);
+  cursor: pointer;
+}
+
+.stars-input .star:disabled {
+  opacity: 0.6;
+}
+
+.my-comment,
+.comment-list li.pinned {
+  border: 1px solid rgba(255, 200, 61, 0.35);
+}
+
+.my-comment {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+}
+
+.my-comment p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.my-comment button,
+.admin-comment-row button {
+  justify-self: start;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.admin-comment-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.admin-comment-row button.danger {
+  border-color: #ff5c7a;
+  color: #ff8fa3;
+}
+
+.admin-reply {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-left: 3px solid #ffc83d;
+  background: rgba(255, 255, 255, 0.04);
+}

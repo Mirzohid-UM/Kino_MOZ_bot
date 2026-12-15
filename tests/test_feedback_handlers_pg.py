@@ -11,23 +11,6 @@ def buttons(markup):
     return [(b.text, b.callback_data) for row in markup.inline_keyboard for b in row]
 
 
-class FakeState:
-    def __init__(self):
-        self.state, self.data = None, {}
-
-    async def set_state(self, s):
-        self.state = s
-
-    async def update_data(self, **kw):
-        self.data.update(kw)
-
-    async def get_data(self):
-        return dict(self.data)
-
-    async def clear(self):
-        self.state, self.data = None, {}
-
-
 def fake_call(data, uid=7):
     return SimpleNamespace(
         data=data, from_user=SimpleNamespace(id=uid),
@@ -54,6 +37,7 @@ class FeedbackHandlersTest(PgTestCase):
             patch.object(fb, "has_access", AsyncMock(return_value=True)),
             patch.object(fb, "is_user_banned", AsyncMock(return_value=False)),
             patch.object(fb, "ADMIN_IDS", {1, 2}),
+            patch("utils.webapp_link.WEBAPP_URL", ""),
         ]
         for p in self.patches:
             p.start()
@@ -87,7 +71,7 @@ class FeedbackHandlersTest(PgTestCase):
         kb = buttons(bot.send_message.call_args.kwargs["reply_markup"])
         self.assertIn("Hali baho yo‘q", text)
         self.assertEqual([t for t, _ in kb][:10], [str(n) for n in range(1, 11)])
-        self.assertEqual(kb[10], ("💬 Fikr yozish", f"cw:{self.ids[1]}"))
+        self.assertEqual(len(kb), 10)          # WEBAPP_URL yo'q: izoh tugmasi ham yo'q
 
         call = fake_call(f"rt:{self.ids[1]}:8")
         await fb.rating_callback(call)
@@ -101,58 +85,41 @@ class FeedbackHandlersTest(PgTestCase):
         await fb.rating_callback(bad)
         bad.answer.assert_awaited_with("Xatolik", show_alert=True)
 
-    async def test_comment_flow_and_admin_review(self):
-        state = FakeState()
-        call = fake_call(f"cw:{self.ids[3]}")
-        await fb.write_comment(call, state)
-        self.assertEqual(state.state, fb.CommentForm.text)
+    async def test_comments_live_in_webapp_and_admin_review(self):
+        from db.feedback import save_comment
+        import utils.webapp_link as link
 
         bot = MagicMock(send_message=AsyncMock())
-        msg = SimpleNamespace(
-            text="Juda <b>zo'r</b> kino!", bot=bot, answer=AsyncMock(),
-            from_user=SimpleNamespace(id=7, first_name="Ali", username="ali"),
-        )
-        await fb.comment_text(msg, state)
-        self.assertIsNone(state.state)
-        self.assertIn("admin tekshirgandan keyin", msg.answer.call_args.args[0])
+        with patch.object(link, "WEBAPP_URL", "https://app.example"):
+            await fb.send_rating_prompt(bot, 7, self.ids[3])
+            last = bot.send_message.call_args.kwargs["reply_markup"].inline_keyboard[-1][0]
+            self.assertEqual(last.text, "💬 Izohlar (0)")
+            self.assertEqual(last.web_app.url, f"https://app.example/?movie={self.ids[3]}")
+            old = fake_call(f"cw:{self.ids[3]}")              # eski xabardagi tugma
+            await fb.moved_to_webapp(old)
+            self.assertIn("Mini App", old.message.answer.call_args.args[0])
+
+        bot.send_message.reset_mock()
+        c = await save_comment(7, "Ali", self.ids[3], "Juda <b>zo'r</b> kino!")
+        await fb.notify_admins(bot, c)
         # Ikkala adminga, HTML xavfsiz
-        self.assertEqual({c.args[0] for c in bot.send_message.call_args_list}, {1, 2})
+        self.assertEqual({x.args[0] for x in bot.send_message.call_args_list}, {1, 2})
         sent = bot.send_message.call_args.args[1]
         self.assertIn("Juda &lt;b&gt;zo&#x27;r&lt;/b&gt; kino!", sent)
-        cid = int(buttons(bot.send_message.call_args.kwargs["reply_markup"])[0][1].split(":")[1])
+        ok = buttons(bot.send_message.call_args.kwargs["reply_markup"])[0][1]
+        self.assertEqual(ok, f"cmok:{c['id']}:0")
 
         # Admin emas -> rad
-        stranger = fake_call(f"cmok:{cid}", uid=99)
+        stranger = fake_call(ok, uid=99)
         await fb.review_callback(stranger)
         stranger.answer.assert_awaited_with("⛔ Faqat admin uchun.", show_alert=True)
 
-        admin = fake_call(f"cmok:{cid}", uid=1)
+        admin = fake_call(ok, uid=1)
         await fb.review_callback(admin)
         admin.bot.send_message.assert_awaited_once()
         self.assertEqual(admin.bot.send_message.call_args.args[0], 7)
 
-        again = fake_call(f"cmno:{cid}", uid=2)
+        again = fake_call(f"cmno:{c['id']}", uid=2)           # eski formatdagi tugma
         await fb.review_callback(again)
-        again.answer.assert_awaited_with("Bu fikr allaqachon ko‘rib chiqilgan.", show_alert=True)
-
-        read = fake_call(f"cr:{self.ids[3]}")
-        await fb.read_comments(read)
-        self.assertIn("<b>Ali</b>", read.message.answer.call_args.args[0])
-
-    async def test_command_or_expired_wait_passes_through(self):
-        from aiogram.dispatcher.event.bases import SkipHandler
-
-        state = FakeState()
-        await fb.write_comment(fake_call(f"cw:{self.ids[3]}"), state)
-        msg = SimpleNamespace(text="/start", bot=MagicMock(), answer=AsyncMock(),
-                              from_user=SimpleNamespace(id=7, first_name="Ali"))
-        with self.assertRaises(SkipHandler):
-            await fb.comment_text(msg, state)
-        self.assertIsNone(state.state)
-
-        await fb.write_comment(fake_call(f"cw:{self.ids[3]}"), state)
-        state.data["since"] -= fb.COMMENT_WAIT_SEC + 1
-        msg.text = "Avatar"
-        with self.assertRaises(SkipHandler):
-            await fb.comment_text(msg, state)
-        msg.answer.assert_not_called()
+        again.answer.assert_awaited_with(
+            "Bu fikr ko‘rib chiqilgan yoki keyin o‘zgartirilgan.", show_alert=True)
