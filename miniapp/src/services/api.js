@@ -90,6 +90,18 @@ export function setWatchLater(movieId, initData, saved) {
   })
 }
 
+export function getAlerts(initData) {
+  return apiRequest('/api/alerts', initData)
+}
+
+export function saveAlerts(initData, enabled, genres) {
+  return apiRequest('/api/alerts', initData, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled, genres }),
+  })
+}
+
 export function uploadPoster(movieId, initData, blob) {
   return apiRequest(`/api/movies/${movieId}/poster`, initData, {
     method: 'POST',

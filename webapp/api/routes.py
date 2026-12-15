@@ -61,6 +61,8 @@ from db.admin_delete import get_movie as get_movie_row
 from db.movie_meta import poster_file_id, set_manual_poster
 from db.catalog import get_new_movies
 from db.recommend import recommendations, record_watch
+from db.alerts import get_alert_settings, save_alert_settings
+from service.caption_meta import GENRES_UZ
 from db.watch_later import ListFull, is_saved, remove_from_later, save_for_later, saved_movies
 from service.movie_delete import ChannelDeleteError, remove_movie
 
@@ -412,6 +414,38 @@ async def catalog_recommended(user: dict = Depends(get_current_user)):
     user_id = int(user["id"])
     await require_active_subscription(user_id)
     return {"items": await _with_ratings(await recommendations(user_id))}
+
+
+class AlertsIn(BaseModel):
+    enabled: bool
+    genres: list[str] = Field(max_length=40)
+
+
+async def _known_genres() -> list[str]:
+    """Katalogdagi janrlar (ko'pi birinchi), keyin hali kinosi yo'qlari."""
+    used = [g["name"] for g in (await get_catalog_facets())["genres"]]
+    return used + sorted(set(GENRES_UZ.values()) - set(used))
+
+
+@router.get("/api/alerts")
+async def alerts_get(user: dict = Depends(get_current_user)):
+    user_id = int(user["id"])
+    await require_active_subscription(user_id)
+    return {**await get_alert_settings(user_id), "available": await _known_genres()}
+
+
+@router.put("/api/alerts")
+async def alerts_save(body: AlertsIn, user: dict = Depends(get_current_user)):
+    user_id = int(user["id"])
+    await require_active_subscription(user_id)
+    current = await get_alert_settings(user_id)
+    # Oldin tanlangan janr katalogdan yo'qolgan bo'lsa ham saqlanaveradi.
+    allowed = {*await _known_genres(), *current["genres"]}
+    genres = sorted(set(body.genres))
+    if not allowed.issuperset(genres):
+        raise HTTPException(status_code=422, detail="Noma’lum janr.")
+    await save_alert_settings(user_id, body.enabled, genres)
+    return await get_alert_settings(user_id)
 
 
 @router.get("/api/watch-later")

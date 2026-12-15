@@ -1341,6 +1341,7 @@ button:disabled {
 }
 
 .my-comment {
+  margin-top: 10px;
   display: grid;
   gap: 8px;
   padding: 12px;
@@ -1408,4 +1409,15 @@ button:disabled {
 
 .later-button:disabled {
   opacity: 0.6;
+}
+
+/* Yangi kino xabarlari */
+.genre-alerts {
+  margin-bottom: 18px;
+}
+
+.genre-alerts-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

@@ -12,6 +12,7 @@ from db import init_db
 from db.core import init_pool, get_pool
 
 from utils.sub_notifier import run_sub_expiry_notifier
+from utils.film_alerts import run_film_alerts
 from utils.ttl import run_pending_deletes_loop
 from utils.bot_commands import setup_bot_menu
 from handlers.subscription_requests import router as subscription_requests_router
@@ -23,6 +24,7 @@ from handlers.admin_delete import router as admin_delete_router
 from handlers.admin_posters import router as admin_posters_router
 from handlers.start import router as start_router
 from handlers.access import router as access_router
+from handlers.alerts import router as alerts_router
 from handlers.feedback import router as feedback_router
 from handlers.search import router as search_router
 from handlers.channel import router as channel_router
@@ -61,6 +63,7 @@ async def main():
         dp.include_router(start_router)
         dp.include_router(access_router)
         dp.include_router(subscription_requests_router)
+        dp.include_router(alerts_router)
         dp.include_router(feedback_router)
         dp.include_router(search_router)
         dp.include_router(channel_router)
@@ -94,13 +97,17 @@ async def main():
             run_pending_deletes_loop(bot, interval_sec=60)
         )
 
+        # Kuzatilayotgan janrlardagi yangi kinolar haqida xabar
+        alerts_task = asyncio.create_task(run_film_alerts(bot))
+
         try:
             await dp.start_polling(bot)
         finally:
             notifier_task.cancel()
             deletes_task.cancel()
+            alerts_task.cancel()
             await asyncio.gather(
-                notifier_task, deletes_task, return_exceptions=True
+                notifier_task, deletes_task, alerts_task, return_exceptions=True
             )
 
     finally:

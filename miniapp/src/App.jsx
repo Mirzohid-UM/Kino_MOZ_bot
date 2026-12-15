@@ -17,6 +17,7 @@ import Brand from './components/Brand'
 import MovieModal from './components/MovieModal'
 import CatalogFilters from './components/CatalogFilters'
 import MovieRow from './components/MovieRow'
+import GenreAlerts from './components/GenreAlerts'
 import Footer from './components/Footer'
 import SubscriptionGate from './components/SubscriptionGate'
 import MovieCard from './components/MovieCard'
@@ -563,6 +564,7 @@ function App() {
         movies={recommended}
         onOpen={openMovie}
       />
+      <GenreAlerts initData={initData} />
     </>
   )}
   <CatalogFilters

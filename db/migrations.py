@@ -587,6 +587,33 @@ async def migrate_watch_later(conn) -> None:
         "CREATE INDEX IF NOT EXISTS idx_watch_later_film ON watch_later(film_key)")
 
 
+async def migrate_film_alerts(conn) -> None:
+    """Yangi kino xabarlari: kuzatiladigan janrlar, sozlama va navbat."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS genre_follows (
+            user_id BIGINT NOT NULL,
+            genre TEXT NOT NULL,
+            created_at BIGINT NOT NULL,
+            PRIMARY KEY (user_id, genre)
+        );
+        CREATE TABLE IF NOT EXISTS alert_prefs (
+            user_id BIGINT PRIMARY KEY,
+            enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            cursor BIGINT NOT NULL DEFAULT 0,       -- oxirgi yuborilgan film_alerts.id
+            last_alert_at BIGINT NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS film_alerts (
+            id BIGSERIAL PRIMARY KEY,
+            film_key TEXT NOT NULL UNIQUE,
+            movie_id INTEGER NOT NULL,
+            genres TEXT[] NOT NULL,
+            created_at BIGINT NOT NULL
+        )
+        """
+    )
+
+
 async def migrate_users_table(conn) -> None:
     await conn.execute(
         """
@@ -923,6 +950,7 @@ async def init_db(pool=None) -> None:
             await migrate_single_comment(conn)
             await migrate_watch_events(conn)
             await migrate_watch_later(conn)
+            await migrate_film_alerts(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_manual_posters(conn)
             await migrate_aliases_table(conn)
