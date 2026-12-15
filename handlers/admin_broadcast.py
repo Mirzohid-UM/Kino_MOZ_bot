@@ -13,6 +13,7 @@ from aiogram.exceptions import (
 )
 
 from config import ADMIN_IDS
+from handlers.start import catalog_kb
 from db.access import list_active_user_ids
 from db.broadcast import (
     list_all_users,
@@ -48,6 +49,7 @@ async def _run_copy_broadcast(
     from_chat_id: int,
     source_message_id: int,
     user_ids: list[int],
+    reply_markup: types.InlineKeyboardMarkup | None = None,
 ) -> tuple[int, int]:
     sent = 0
     failed = 0
@@ -64,6 +66,7 @@ async def _run_copy_broadcast(
                     chat_id=uid,
                     from_chat_id=from_chat_id,
                     message_id=source_message_id,
+                    reply_markup=reply_markup,
                 )
             except TelegramRetryAfter as e:
                 # Telegram "sekinroq" desa, kutib, xuddi shu userga qayta yuboramiz.
@@ -73,6 +76,7 @@ async def _run_copy_broadcast(
                     chat_id=uid,
                     from_chat_id=from_chat_id,
                     message_id=source_message_id,
+                    reply_markup=reply_markup,
                 )
             sent += 1
 
@@ -174,9 +178,14 @@ async def ask_broadcast_confirm(message: types.Message, audience: str) -> None:
     }
 
     kb = InlineKeyboardBuilder()
-    kb.button(text="✅ Ha, yuborish", callback_data=f"bcc:yes:{token}")
+    if catalog_kb() is not None:
+        # Post ostiga "🎬 Kino katalogi" (Mini App) tugmasini qo'shib yuborish.
+        kb.button(text="✅ Katalog tugmasi bilan", callback_data=f"bcc:app:{token}")
+        kb.button(text="✅ Tugmasiz", callback_data=f"bcc:yes:{token}")
+    else:
+        kb.button(text="✅ Ha, yuborish", callback_data=f"bcc:yes:{token}")
     kb.button(text="❌ Bekor qilish", callback_data=f"bcc:no:{token}")
-    kb.adjust(2)
+    kb.adjust(1)
 
     await message.answer(
         "📣 Yuborilsinmi?\n\n"
@@ -212,7 +221,7 @@ async def broadcast_confirm_cb(callback: types.CallbackQuery):
     # Ikki marta bosilsa ham bir marta yuboriladi.
     _PENDING_CONFIRMS.pop(token, None)
 
-    if action != "yes":
+    if action not in ("yes", "app"):
         await callback.answer("Bekor qilindi")
         await callback.message.edit_text("❎ Broadcast bekor qilindi.")
         return
@@ -231,6 +240,7 @@ async def broadcast_confirm_cb(callback: types.CallbackQuery):
         from_chat_id=item["from_chat_id"],
         source_message_id=item["message_id"],
         user_ids=user_ids,
+        reply_markup=catalog_kb() if action == "app" else None,
     )
 
 
