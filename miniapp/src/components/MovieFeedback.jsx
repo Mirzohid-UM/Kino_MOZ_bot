@@ -13,7 +13,7 @@ const STATUS = {
 
 // Baho (1-10, yulduzlar) va izohlar. Har bir kinoga bitta izoh: qayta yozilsa
 // tahrirlanadi va admin tekshirgandan keyin chiqadi.
-function MovieFeedback({ movie, initData, isAdmin }) {
+function MovieFeedback({ movie, initData, isAdmin, onRated }) {
   const [avg, setAvg] = useState(movie.rating_avg)
   const [count, setCount] = useState(movie.rating_count || 0)
   const [mine, setMine] = useState(movie.my_rating)
@@ -36,6 +36,7 @@ function MovieFeedback({ movie, initData, isAdmin }) {
       setAvg(result.rating_avg)
       setCount(result.rating_count)
       setMine(result.my_rating)
+      onRated?.()
     } catch (error) {
       setNotice(`❌ ${error.message}`)
     } finally {

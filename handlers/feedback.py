@@ -29,6 +29,7 @@ from db.feedback import (
     rating_summary, review_comment, set_rating, variants_for_post,
 )
 from db.movies import delete_movie_by_message_id
+from db.recommend import record_watch
 from db.users import is_user_banned
 from service.quality import variant_label
 from utils.copy import safe_copy_with_ttl
@@ -143,7 +144,12 @@ async def send_rating_prompt(bot: Bot, user_id: int, movie_id: int) -> None:
     """Kino yuborilgandan keyin: baho tugmalari va fikrlar.
 
     Faqat filmlar uchun. Xato bo'lsa jim o'tadi: kino allaqachon yuborilgan.
+    Bot har bir yuborishdan keyin shuni chaqiradi, ko'rish tarixi ham shu yerda.
     """
+    try:
+        await record_watch(user_id, movie_id)
+    except Exception:
+        logger.exception("watch event failed movie=%s", movie_id)
     try:
         fk = await film_key_of(movie_id)
         if fk is None:

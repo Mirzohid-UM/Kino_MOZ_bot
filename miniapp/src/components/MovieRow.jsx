@@ -1,12 +1,12 @@
-// "Yangi qo'shilganlar": oxirgi 10 kino, katta posterlar bilan gorizontal qator.
-function NewMovies({ movies, onOpen }) {
+// Gorizontal kino qatori: "Yangi qo'shilganlar", "Sizga yoqishi mumkin" va boshqalar.
+function MovieRow({ title, hint, badge, movies, onOpen }) {
   if (!movies?.length) return null
 
   return (
-    <section className="new-movies" aria-label="Yangi qo‘shilgan kinolar">
+    <section className="new-movies" aria-label={title}>
       <div className="new-movies-head">
-        <h3>🆕 Yangi qo‘shilganlar</h3>
-        <span className="muted">{movies.length} ta</span>
+        <h3>{title}</h3>
+        <span className="muted">{hint || `${movies.length} ta`}</span>
       </div>
       <div className="new-movies-row">
         {movies.map((movie, index) => (
@@ -31,7 +31,7 @@ function NewMovies({ movies, onOpen }) {
                   }}
                 />
               )}
-              <span className="new-badge">YANGI</span>
+              {badge && <span className="new-badge">{badge}</span>}
               {movie.rating_count > 0 && (
                 <span className="new-rating">⭐ {movie.rating_avg.toFixed(1)}</span>
               )}
@@ -49,4 +49,4 @@ function NewMovies({ movies, onOpen }) {
   )
 }
 
-export default NewMovies
+export default MovieRow

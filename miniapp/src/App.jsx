@@ -10,11 +10,12 @@ import {
   watchMovie,
   getFacets,
   getNewMovies,
+  getRecommended,
 } from './services/api'
 import Brand from './components/Brand'
 import MovieModal from './components/MovieModal'
 import CatalogFilters from './components/CatalogFilters'
-import NewMovies from './components/NewMovies'
+import MovieRow from './components/MovieRow'
 import Footer from './components/Footer'
 import SubscriptionGate from './components/SubscriptionGate'
 import MovieCard from './components/MovieCard'
@@ -47,6 +48,9 @@ function App() {
   const [decade, setDecade] = useState(null)
   const [facets, setFacets] = useState({ genres: [], decades: [] })
   const [newMovies, setNewMovies] = useState([])
+  const [recommended, setRecommended] = useState([])
+  // Ko'rilgan yoki baholangan kinodan keyin tavsiyalar qayta olinadi.
+  const [tasteVersion, setTasteVersion] = useState(0)
   const [selectedMovieId, setSelectedMovieId] = useState(null)
   const [selectedMovie, setSelectedMovie] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -233,6 +237,21 @@ function App() {
     }
   }, [state.kind, initData, catalogRetry])
 
+  // Tavsiyalar: tarix bo'lmasa bo'sh keladi va bo'lim chiqmaydi.
+  useEffect(() => {
+    if (state.kind !== 'active' || !initData) return
+    let cancelled = false
+    getRecommended(initData)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (!cancelled && result) setRecommended(result.items || [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [state.kind, initData, catalogRetry, tasteVersion])
+
   // Janr va yil tugmalari (bir marta yuklanadi; xato bo'lsa filtrlar chiqmaydi).
   useEffect(() => {
     if (state.kind !== 'active' || !initData) return
@@ -365,9 +384,8 @@ function App() {
       )
     }
 
-    setWatchNotice(
-      `✅ ${result.message}`
-    )
+    setWatchNotice(result.message)
+    setTasteVersion((value) => value + 1)
   } catch (error) {
     setWatchNotice(`❌ ${error.message}`)
   } finally {
@@ -509,7 +527,20 @@ function App() {
     <button type="submit">Qidirish</button>
   </form>
   {!catalogQuery && !genre && !decade && (
-    <NewMovies movies={newMovies} onOpen={openMovie} />
+    <>
+      <MovieRow
+        title="🆕 Yangi qo‘shilganlar"
+        badge="YANGI"
+        movies={newMovies}
+        onOpen={openMovie}
+      />
+      <MovieRow
+        title="✨ Sizga yoqishi mumkin"
+        hint="Siz ko‘rgan janrlar bo‘yicha"
+        movies={recommended}
+        onOpen={openMovie}
+      />
+    </>
   )}
   <CatalogFilters
     facets={facets}
@@ -544,6 +575,7 @@ function App() {
         onWatch={handleWatch}
         initData={initData}
         isAdmin={Boolean(state.data?.user?.is_admin)}
+        onRated={() => setTasteVersion((value) => value + 1)}
         onEdited={(ids, updated) => {
           if (!updated) return
           // Oyna, katalog va "Yangi" qatorida darhol yangilanadi.
@@ -560,6 +592,7 @@ function App() {
           )
           setMovies(apply)
           setNewMovies(apply)
+          setRecommended(apply)
         }}
         onPosterChanged={(ids, posterUrl) => {
           // Yangi poster: oyna, katalog va "Yangi" qatorida darhol ko'rinadi.
@@ -571,6 +604,7 @@ function App() {
           )
           setMovies(apply)
           setNewMovies(apply)
+          setRecommended(apply)
         }}
         onDeleted={(deletedId) => {
           setSelectedMovieId(null)

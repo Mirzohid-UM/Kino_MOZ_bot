@@ -76,6 +76,10 @@ export function getNewMovies(initData) {
   return apiRequest('/api/catalog/new', initData)
 }
 
+export function getRecommended(initData) {
+  return apiRequest('/api/catalog/recommended', initData)
+}
+
 export function uploadPoster(movieId, initData, blob) {
   return apiRequest(`/api/movies/${movieId}/poster`, initData, {
     method: 'POST',

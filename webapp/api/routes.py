@@ -60,6 +60,7 @@ from config import ADMIN_IDS
 from db.admin_delete import get_movie as get_movie_row
 from db.movie_meta import poster_file_id, set_manual_poster
 from db.catalog import get_new_movies
+from db.recommend import recommendations, record_watch
 from service.movie_delete import ChannelDeleteError, remove_movie
 
 
@@ -246,6 +247,15 @@ async def require_active_subscription(user_id: int):
         )
 
 
+async def _with_ratings(items: list[dict]) -> list[dict]:
+    ratings = await ratings_for_movies([int(i["id"]) for i in items])
+    for item in items:
+        r = ratings.get(int(item["id"])) or {}
+        item["rating_avg"] = r.get("avg")
+        item["rating_count"] = r.get("count", 0)
+    return items
+
+
 @router.get("/api/movies")
 async def catalog_movies(
     q: str | None = Query(default=None, max_length=100),
@@ -274,11 +284,7 @@ async def catalog_movies(
             decade=decade,
         )
 
-    ratings = await ratings_for_movies([int(i["id"]) for i in items])
-    for item in items:
-        r = ratings.get(int(item["id"])) or {}
-        item["rating_avg"] = r.get("avg")
-        item["rating_count"] = r.get("count", 0)
+    await _with_ratings(items)
 
     return {
         "items": items,
@@ -396,13 +402,15 @@ async def admin_set_poster(
 @router.get("/api/catalog/new")
 async def catalog_new(user: dict = Depends(get_current_user)):
     await require_active_subscription(int(user["id"]))
-    items = await get_new_movies(10)
-    ratings = await ratings_for_movies([int(i["id"]) for i in items])
-    for item in items:
-        r = ratings.get(int(item["id"])) or {}
-        item["rating_avg"] = r.get("avg")
-        item["rating_count"] = r.get("count", 0)
-    return {"items": items}
+    return {"items": await _with_ratings(await get_new_movies(10))}
+
+
+@router.get("/api/catalog/recommended")
+async def catalog_recommended(user: dict = Depends(get_current_user)):
+    """Ko'rgan va baholagan kinolari janrlari bo'yicha; tarix yo'q bo'lsa bo'sh."""
+    user_id = int(user["id"])
+    await require_active_subscription(user_id)
+    return {"items": await _with_ratings(await recommendations(user_id))}
 
 
 # Admin qo'lda yuklagan poster (Telegram'dagi rasm). <img> sarlavha
@@ -540,6 +548,11 @@ async def watch_movie(
             status_code=404,
             detail="Bu kino manba kanalda mavjud emas.",
         )
+
+    try:
+        await record_watch(user_id, movie_id)
+    except Exception:
+        logger.exception("watch event failed: user=%s movie=%s", user_id, movie_id)
 
     return {
         "status": "sent",

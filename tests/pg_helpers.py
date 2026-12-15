@@ -37,6 +37,7 @@ _TABLES = (
     "subscription_request_limits", "access_notifs", "access_request_messages",
     "access_requests", "audit_log", "search_logs", "pending_deletes",
     "movie_ratings", "movie_comments", "film_key_aliases",
+    "watch_events",
 )
 
 

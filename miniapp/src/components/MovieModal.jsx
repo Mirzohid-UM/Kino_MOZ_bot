@@ -20,6 +20,7 @@ function MovieModal({
   onDeleted,
   onPosterChanged,
   onEdited,
+  onRated,
 }) {
   // Sifat variantlari bo'lsa, standart - eng yuqori sifat (ro'yxatda birinchi).
   const variants = selectedMovie?.variants || []
@@ -203,6 +204,7 @@ function MovieModal({
                 movie={selectedMovie}
                 initData={initData}
                 isAdmin={isAdmin}
+                onRated={onRated}
               />
             </div>
           </>

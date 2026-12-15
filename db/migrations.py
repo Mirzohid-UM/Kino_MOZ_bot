@@ -553,6 +553,24 @@ async def migrate_movie_metadata_table(conn) -> None:
         """
     )
 
+async def migrate_watch_events(conn) -> None:
+    """Kim qaysi filmni oldi: tavsiyalar uchun (har bir filmga bitta qator)."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS watch_events (
+            user_id BIGINT NOT NULL,
+            film_key TEXT NOT NULL,
+            first_at BIGINT NOT NULL,
+            last_at BIGINT NOT NULL,
+            times INTEGER NOT NULL DEFAULT 1,
+            PRIMARY KEY (user_id, film_key)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_watch_events_film ON watch_events(film_key)")
+
+
 async def migrate_users_table(conn) -> None:
     await conn.execute(
         """
@@ -887,6 +905,7 @@ async def init_db(pool=None) -> None:
             await migrate_quality_and_feedback(conn)
             await migrate_film_groups(conn)
             await migrate_single_comment(conn)
+            await migrate_watch_events(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_manual_posters(conn)
             await migrate_aliases_table(conn)
