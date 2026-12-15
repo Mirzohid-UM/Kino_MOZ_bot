@@ -53,7 +53,7 @@ class RecommendTest(PgTestCase):
 
         await record_watch(7, self.ids["Qasoskor 720p"])
         await set_rating(7, self.ids["Qasoskor 720p"], 1)
-        self.assertEqual(await self.titles(), [])
+        self.assertEqual(await self.titles(), [])      # janr bo'yicha hech narsa yo'q
         await set_rating(7, self.ids["Yigi"], 10)
         # Drama +2.25, jangari -1.25: aralash film ijobiy qoladi.
         self.assertEqual(await self.titles(), ["Tez va kuchli"])
@@ -70,6 +70,33 @@ class RecommendTest(PgTestCase):
         self.assertEqual(await self.titles(9), [])
         await record_watch(7, self.ids["Qasoskor 720p"])
         self.assertEqual(await self.titles(), ["Jang maydoni", "Tez va kuchli"])
+
+    async def test_rating_alone_is_enough(self):
+        from db.feedback import set_rating
+
+        await set_rating(7, self.ids["Qasoskor 720p"], 8)        # hech narsa ko'rmagan
+        self.assertEqual(await self.titles(), ["Jang maydoni", "Tez va kuchli"])
+
+    async def test_films_without_genres_fall_back_to_popular(self):
+        """Jonli testdagi holat: ikkita kino baholangan, ikkalasida ham janr yo'q."""
+        from db.feedback import set_rating
+        from db.recommend import recommend
+
+        a, b = [await self.film(i, t, []) for i, t in ((30, "Patrul"), (31, "Jannat"))]
+        async with self.pool.acquire() as conn:
+            await conn.execute("UPDATE movie_metadata SET poster_url = 'p' WHERE movie_id <> $1",
+                               self.ids["Yigi"])
+        self.assertEqual(await recommend(7), ([], "popular"))    # tarix yo'q
+        await set_rating(7, a, 10)
+        await set_rating(7, b, 10)
+        await set_rating(8, self.ids["Kulgu"], 9)
+        await set_rating(8, self.ids["Jang maydoni"], 2)
+        items, basis = await recommend(7)
+        # Baholangani birinchi; past baholi, postersiz va o'zi baholaganlari yo'q.
+        self.assertEqual(([m["title"] for m in items], basis),
+                         (["Kulgu", "Tez va kuchli", "Qasoskor 1080p"], "popular"))
+        await set_rating(7, self.ids["Qasoskor 720p"], 1)        # jangari yoqmadi
+        self.assertEqual([m["title"] for m in (await recommend(7))[0]], ["Kulgu"])
 
     async def test_history_follows_merged_film(self):
         from db.film_groups import merge_keys
@@ -93,7 +120,9 @@ class RecommendTest(PgTestCase):
         with patch.object(routes, "require_active_subscription", AsyncMock()), \
              patch.object(routes, "safe_copy_with_ttl", AsyncMock(return_value=True)):
             await routes.watch_movie(self.ids["Qasoskor 720p"], request, user={"id": 7})
-            items = (await routes.catalog_recommended(user={"id": 7}))["items"]
+            res = await routes.catalog_recommended(user={"id": 7})
+        items = res["items"]
+        self.assertEqual(res["basis"], "genres")
         self.assertEqual([i["title"] for i in items], ["Jang maydoni", "Tez va kuchli"])
         self.assertEqual(items[0]["rating_count"], 0)
 

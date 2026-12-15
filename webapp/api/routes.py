@@ -31,6 +31,7 @@ from db.catalog import (
 from db.feedback import (
     CommentRejected,
     approved_comments,
+    comment_film_key,
     film_key_of,
     delete_comment,
     my_comment,
@@ -60,7 +61,7 @@ from config import ADMIN_IDS
 from db.admin_delete import get_movie as get_movie_row
 from db.movie_meta import poster_file_id, set_manual_poster
 from db.catalog import get_new_movies
-from db.recommend import recommendations, record_watch
+from db.recommend import recommend, record_watch
 from db.alerts import get_alert_settings, save_alert_settings
 from service.caption_meta import GENRES_UZ
 from db.watch_later import ListFull, is_saved, remove_from_later, save_for_later, saved_movies
@@ -410,10 +411,11 @@ async def catalog_new(user: dict = Depends(get_current_user)):
 
 @router.get("/api/catalog/recommended")
 async def catalog_recommended(user: dict = Depends(get_current_user)):
-    """Ko'rgan va baholagan kinolari janrlari bo'yicha; tarix yo'q bo'lsa bo'sh."""
+    """Ko'rgan yoki baholagan kinolari bo'yicha; tarix yo'q bo'lsa bo'sh."""
     user_id = int(user["id"])
     await require_active_subscription(user_id)
-    return {"items": await _with_ratings(await recommendations(user_id))}
+    items, basis = await recommend(user_id)
+    return {"items": await _with_ratings(items), "basis": basis}
 
 
 class AlertsIn(BaseModel):
@@ -734,6 +736,9 @@ async def comment_movie(
         await notify_admins(request.app.state.bot, c)
     except Exception:
         logger.exception("comment admin notify failed")
+    if c["edits"]:
+        # E'lon qilingan izoh tahrirda yashirinadi: botdagi son ham kamayadi.
+        _refresh_comment_count(request, c["film_key"])
 
     return {
         "status": "pending",
@@ -752,6 +757,12 @@ class ReplyIn(BaseModel):
     text: str = Field(default="", max_length=500)
 
 
+def _refresh_comment_count(request: Request, film_key: str | None) -> None:
+    from handlers.feedback import schedule_count_refresh
+    if film_key:
+        schedule_count_refresh(request.app.state.bot, film_key)
+
+
 def _found(done: bool) -> dict:
     if not done:
         raise HTTPException(status_code=404, detail="Izoh topilmadi.")
@@ -759,8 +770,11 @@ def _found(done: bool) -> dict:
 
 
 @router.delete("/api/comments/{comment_id}")
-async def admin_delete_comment(comment_id: int, user: dict = Depends(get_current_user)):
-    return _found(await delete_comment(comment_id, _require_admin(user)))
+async def admin_delete_comment(comment_id: int, request: Request,
+                               user: dict = Depends(get_current_user)):
+    result = _found(await delete_comment(comment_id, _require_admin(user)))
+    _refresh_comment_count(request, await comment_film_key(comment_id))
+    return result
 
 
 @router.post("/api/comments/{comment_id}/pin")

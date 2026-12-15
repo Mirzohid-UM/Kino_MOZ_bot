@@ -45,8 +45,54 @@ async def record_watch(user_id: int, movie_id: int) -> None:
         )
 
 
+async def recommend(user_id: int, limit: int = 12) -> tuple[list[dict], str]:
+    """Tavsiyalar va asosi: 'genres' yoki 'popular'.
+
+    Ko'p kinolarda janr yo'q (TMDB'da topilmagan). Foydalanuvchi faqat
+    shundaylarini baholagan bo'lsa, janr bo'yicha hisoblab bo'lmaydi: o'rniga
+    yuqori baholangan va yangi kinolar beriladi. Tarix yo'q bo'lsa ro'yxat bo'sh.
+    """
+    items = await recommendations(user_id, limit)
+    if items:
+        return items, "genres"
+    return await _popular(user_id, limit), "popular"
+
+
+async def _popular(user_id: int, limit: int) -> list[dict]:
+    """Tarixi bor foydalanuvchiga: yoqmagan janrlarsiz, baholangan / yangi kinolar."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            f"""
+            WITH films AS MATERIALIZED (SELECT * FROM {FILMS_SQL} x),
+            seen AS (
+                SELECT film_key FROM watch_events WHERE user_id = $1
+                UNION SELECT film_key FROM movie_ratings WHERE user_id = $1
+            ),
+            disliked AS (
+                SELECT DISTINCT g FROM movie_ratings r JOIN films f USING (film_key),
+                       unnest(f.genres) AS g
+                WHERE r.user_id = $1 AND r.score <= 5
+            )
+            SELECT {CARD_COLS}
+            FROM films f
+            LEFT JOIN (SELECT film_key, AVG(score) AS avg FROM movie_ratings
+                       GROUP BY film_key) r USING (film_key)
+            WHERE EXISTS (SELECT 1 FROM seen)
+              AND f.film_key NOT IN (SELECT film_key FROM seen)
+              AND f.poster_url IS NOT NULL
+              AND COALESCE(r.avg, 6) > 5
+              AND NOT EXISTS (SELECT 1 FROM disliked d WHERE d.g = ANY(f.genres))
+            ORDER BY r.avg DESC NULLS LAST, f.created_at DESC, f.id DESC
+            LIMIT $2
+            """,
+            int(user_id), max(1, min(int(limit), 30)),
+        )
+    return [dict(r) for r in rows]
+
+
 async def recommendations(user_id: int, limit: int = 12) -> list[dict]:
-    """Ko'rilmagan va baholanmagan kinolar; tarix bo'lmasa bo'sh ro'yxat."""
+    """Janr bo'yicha: ko'rilmagan va baholanmagan kinolar. Faqat baho ham yetadi."""
     pool = get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(

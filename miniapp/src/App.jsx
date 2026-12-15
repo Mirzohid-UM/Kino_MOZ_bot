@@ -51,6 +51,7 @@ function App() {
   const [facets, setFacets] = useState({ genres: [], decades: [] })
   const [newMovies, setNewMovies] = useState([])
   const [recommended, setRecommended] = useState([])
+  const [recommendedBasis, setRecommendedBasis] = useState('genres')
   const [watchLater, setWatchLater] = useState([])
   const [laterVersion, setLaterVersion] = useState(0)
   // Ko'rilgan yoki baholangan kinodan keyin tavsiyalar qayta olinadi.
@@ -248,7 +249,9 @@ function App() {
     getRecommended(initData)
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
-        if (!cancelled && result) setRecommended(result.items || [])
+        if (cancelled || !result) return
+        setRecommended(result.items || [])
+        setRecommendedBasis(result.basis)
       })
       .catch(() => {})
     return () => {
@@ -560,7 +563,11 @@ function App() {
       />
       <MovieRow
         title="✨ Sizga yoqishi mumkin"
-        hint="Siz ko‘rgan janrlar bo‘yicha"
+        hint={
+          recommendedBasis === 'popular'
+            ? 'Yuqori baholangan va yangi'
+            : 'Siz ko‘rgan janrlar bo‘yicha'
+        }
         movies={recommended}
         onOpen={openMovie}
       />

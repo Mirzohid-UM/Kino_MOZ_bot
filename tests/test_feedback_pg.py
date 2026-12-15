@@ -248,7 +248,7 @@ class ApiFeedbackTest(PgTestCase):
                 cid = await conn.fetchval("UPDATE movie_comments SET status='approved'"
                                           " RETURNING id")
             with self.assertRaises(HTTPException) as e:
-                await routes.admin_delete_comment(cid, user=user)
+                await routes.admin_delete_comment(cid, request, user=user)
             self.assertEqual(e.exception.status_code, 403)
             with mock.patch.object(routes, "ADMIN_IDS", {1}):
                 admin = {"id": 1}
@@ -258,9 +258,9 @@ class ApiFeedbackTest(PgTestCase):
                 self.assertEqual((c["pinned"], c["admin_reply"], c["mine"], c["name"]),
                                  (True, "Rahmat", False, "Vali"))
                 self.assertNotIn("user_id", c)
-                await routes.admin_delete_comment(cid, user=admin)
+                await routes.admin_delete_comment(cid, request, user=admin)
                 with self.assertRaises(HTTPException) as e:
-                    await routes.admin_delete_comment(cid, user=admin)
+                    await routes.admin_delete_comment(cid, request, user=admin)
                 self.assertEqual(e.exception.status_code, 404)
 
             r = await routes.catalog_movies(q=None, limit=24, offset=0, genre=None, decade=None, user=user)

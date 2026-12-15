@@ -13,11 +13,14 @@ boshqalarga ko'rinadi.
 
 from __future__ import annotations
 
+import asyncio
 import html
 import logging
 
 from aiogram import Bot, F, Router, types
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import (
+    TelegramAPIError, TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter,
+)
 from aiogram.filters import Command
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
@@ -26,7 +29,8 @@ from db.access import has_access
 from db.catalog import get_movie_source
 from db.feedback import (
     comment_count, film_key_of, has_choice, my_rating, pending_comments,
-    rating_summary, review_comment, set_rating, variants_for_post,
+    forget_prompt, prompts_for_film, rating_summary, review_comment, save_prompt,
+    set_rating, variants_for_post,
 )
 from db.movies import delete_movie_by_message_id
 from db.recommend import record_watch
@@ -160,12 +164,54 @@ async def send_rating_prompt(bot: Bot, user_id: int, movie_id: int) -> None:
         text = f"{_stars(summary)}\n\nKino sizga yoqdimi? 1 dan 10 gacha baho bering 👇"
         if mine:
             text = f"{_stars(summary)}\n\nSizning bahoyingiz: {mine}/10. O‘zgartirish mumkin 👇"
-        await bot.send_message(
+        sent = await bot.send_message(
             user_id, text, reply_markup=_rating_kb(movie_id, n_comments),
             disable_notification=True,
         )
+        await save_prompt(user_id, fk, movie_id, sent.message_id)
     except Exception:
         logger.exception("rating prompt failed movie=%s", movie_id)
+
+
+_REFRESH_TASKS: set[asyncio.Task] = set()
+
+
+def schedule_count_refresh(bot: Bot, film_key: str) -> None:
+    """Fon vazifasi: admin yoki API javobi kutib qolmasin."""
+    task = asyncio.create_task(refresh_comment_count(bot, film_key))
+    _REFRESH_TASKS.add(task)
+    task.add_done_callback(_REFRESH_TASKS.discard)
+
+
+async def refresh_comment_count(bot: Bot, film_key: str) -> None:
+    """Yuborilgan baho xabarlaridagi "💬 Izohlar (N)" sonini yangilaydi."""
+    try:
+        count = await comment_count(film_key)
+        for p in await prompts_for_film(film_key):
+            try:
+                await _edit_count(bot, p, count)
+            except TelegramForbiddenError:
+                await forget_prompt(p["user_id"], p["message_id"])
+            except TelegramBadRequest as e:
+                if "not modified" not in str(e).lower():      # xabar o'chirilgan
+                    await forget_prompt(p["user_id"], p["message_id"])
+            except TelegramAPIError as e:
+                logger.warning("comment count edit failed user=%s: %s", p["user_id"], e)
+            await asyncio.sleep(0.05)
+    except Exception:
+        logger.exception("comment count refresh failed film=%s", film_key)
+
+
+async def _edit_count(bot: Bot, prompt: dict, count: int) -> None:
+    async def edit():
+        await bot.edit_message_reply_markup(
+            chat_id=prompt["user_id"], message_id=prompt["message_id"],
+            reply_markup=_rating_kb(prompt["movie_id"], count))
+    try:
+        await edit()
+    except TelegramRetryAfter as e:
+        await asyncio.sleep(e.retry_after + 1)
+        await edit()
 
 
 @router.callback_query(F.data.startswith("rt:"))
@@ -197,6 +243,12 @@ async def rating_callback(call: types.CallbackQuery):
         )
     except TelegramAPIError:
         pass   # matn o'zgarmagan (xuddi shu baho qayta bosilgan)
+    try:
+        # Yangilanishdan oldin yuborilgan xabarlar ham hisobga olinadi.
+        await save_prompt(call.from_user.id, res["film_key"], movie_id,
+                          call.message.message_id)
+    except Exception:
+        logger.exception("rating prompt not saved movie=%s", movie_id)
 
 
 # -------------------------------------------------------------- comments
@@ -273,6 +325,8 @@ async def review_callback(call: types.CallbackQuery):
         await call.answer("Bu fikr ko‘rib chiqilgan yoki keyin o‘zgartirilgan.", show_alert=True)
         return
 
+    if approve:
+        schedule_count_refresh(call.bot, res["film_key"])
     mark = "✅ Tasdiqlandi" if approve else "❌ Rad etildi"
     await call.answer(mark)
     try:

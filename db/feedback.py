@@ -337,15 +337,25 @@ async def review_comment(comment_id: int, approve: bool, admin_id: int,
     """
     pool = get_pool()
     async with pool.acquire() as conn:
+        # Kim va qaysi tahrirni tasdiqlagani audit_log da ham qoladi: keyingi
+        # tahrir reviewed_by ni tozalaydi.
         row = await conn.fetchrow(
             """
+            WITH done AS (
             UPDATE movie_comments c
             SET status = $2, reviewed_by = $3, reviewed_at = $4
             WHERE c.id = $1 AND c.status = 'pending' AND c.edits = $5
               AND c.deleted_at IS NULL
-            RETURNING c.id, c.user_id, c.movie_id, c.text, c.status,
+            RETURNING c.id, c.film_key, c.user_id, c.movie_id, c.text, c.status,
                       (SELECT COALESCE(m.title_raw, m.title)
                        FROM movies m WHERE m.id = c.movie_id) AS title
+            ), log AS (
+                INSERT INTO audit_log (actor_id, action, target_id, meta, created_at)
+                SELECT $3, CASE WHEN $2 = 'approved' THEN 'comment_approve'
+                                ELSE 'comment_reject' END,
+                       id, jsonb_build_object('edits', $5::int), $4 FROM done
+            )
+            SELECT * FROM done
             """,
             int(comment_id), "approved" if approve else "rejected",
             int(admin_id), int(time.time()), int(edits),
@@ -397,6 +407,49 @@ async def comment_count(film_key: str) -> int:
             "WHERE film_key = $1 AND status = 'approved' AND deleted_at IS NULL",
             film_key,
         ))
+
+
+async def comment_film_key(comment_id: int) -> str | None:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        return await conn.fetchval(
+            "SELECT film_key FROM movie_comments WHERE id = $1", int(comment_id))
+
+
+# ---------------------------------------- botdagi "Izohlar (N)" tugmasi
+
+PROMPT_MAX_AGE_SEC = 30 * 86400
+
+
+async def save_prompt(user_id: int, film_key: str, movie_id: int, message_id: int) -> None:
+    """Foydalanuvchining shu film bo'yicha oxirgi baho xabari."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO rating_prompts (user_id, film_key, movie_id, message_id, sent_at)
+            VALUES ($1, $2, $3, $4, $5)
+            ON CONFLICT (user_id, film_key) DO UPDATE SET
+                movie_id = EXCLUDED.movie_id, message_id = EXCLUDED.message_id,
+                sent_at = EXCLUDED.sent_at
+            """, int(user_id), film_key, int(movie_id), int(message_id), int(time.time()))
+
+
+async def prompts_for_film(film_key: str, limit: int = 300) -> list[dict]:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT user_id, movie_id, message_id FROM rating_prompts"
+            " WHERE film_key = $1 AND sent_at > $2 ORDER BY sent_at DESC LIMIT $3",
+            film_key, int(time.time()) - PROMPT_MAX_AGE_SEC, int(limit))
+    return [dict(r) for r in rows]
+
+
+async def forget_prompt(user_id: int, message_id: int) -> None:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute("DELETE FROM rating_prompts WHERE user_id = $1 AND message_id = $2",
+                           int(user_id), int(message_id))
 
 
 # ------------------------------------------------------- comments: admin

@@ -13,7 +13,7 @@ from service.film_merge import DURATION_GAP_SEC, clean_title, plan_merges
 
 # (jadval, qaysi yozuv yangiroq) - har biri (user_id, film_key) bo'yicha yagona.
 _USER_FILM_TABLES = (("movie_ratings", "updated_at"), ("watch_events", "last_at"),
-                     ("watch_later", "created_at"))
+                     ("watch_later", "created_at"), ("rating_prompts", "sent_at"))
 
 GROUP_ROWS_SQL = """
 SELECT m.id, m.channel_id, m.message_id, m.variant_key, m.duration,

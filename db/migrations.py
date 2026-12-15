@@ -587,6 +587,24 @@ async def migrate_watch_later(conn) -> None:
         "CREATE INDEX IF NOT EXISTS idx_watch_later_film ON watch_later(film_key)")
 
 
+async def migrate_rating_prompts(conn) -> None:
+    """Botdagi baho xabarlari: "Izohlar (N)" tugmasidagi sonni yangilash uchun."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS rating_prompts (
+            user_id BIGINT NOT NULL,
+            film_key TEXT NOT NULL,
+            movie_id BIGINT NOT NULL,
+            message_id BIGINT NOT NULL,
+            sent_at BIGINT NOT NULL,
+            PRIMARY KEY (user_id, film_key)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_rating_prompts_film ON rating_prompts(film_key)")
+
+
 async def migrate_film_alerts(conn) -> None:
     """Yangi kino xabarlari: kuzatiladigan janrlar, sozlama va navbat."""
     await conn.execute(
@@ -951,6 +969,7 @@ async def init_db(pool=None) -> None:
             await migrate_watch_events(conn)
             await migrate_watch_later(conn)
             await migrate_film_alerts(conn)
+            await migrate_rating_prompts(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_manual_posters(conn)
             await migrate_aliases_table(conn)

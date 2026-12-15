@@ -1,7 +1,10 @@
 """Bot: sifat tugmalari, baho (1-10), fikr yozish va admin tasdig'i."""
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+
+from aiogram.exceptions import TelegramBadRequest
 
 import handlers.feedback as fb
 from tests.pg_helpers import PgTestCase
@@ -14,8 +17,9 @@ def buttons(markup):
 def fake_call(data, uid=7):
     return SimpleNamespace(
         data=data, from_user=SimpleNamespace(id=uid),
-        bot=MagicMock(send_message=AsyncMock()),
+        bot=MagicMock(send_message=AsyncMock(), edit_message_reply_markup=AsyncMock()),
         message=SimpleNamespace(answer=AsyncMock(), edit_text=AsyncMock(),
+                                message_id=50,
                                 html_text="💬 <b>Yangi fikr</b>"),
         answer=AsyncMock(),
     )
@@ -43,6 +47,7 @@ class FeedbackHandlersTest(PgTestCase):
             p.start()
 
     async def asyncTearDown(self):
+        await asyncio.gather(*fb._REFRESH_TASKS)
         for p in self.patches:
             p.stop()
         await super().asyncTearDown()
@@ -119,7 +124,84 @@ class FeedbackHandlersTest(PgTestCase):
         admin.bot.send_message.assert_awaited_once()
         self.assertEqual(admin.bot.send_message.call_args.args[0], 7)
 
+        async with self.pool.acquire() as conn:
+            log = await conn.fetchrow("SELECT actor_id, action, target_id FROM audit_log")
+        self.assertEqual(tuple(log), (1, "comment_approve", c["id"]))
+
         again = fake_call(f"cmno:{c['id']}", uid=2)           # eski formatdagi tugma
         await fb.review_callback(again)
         again.answer.assert_awaited_with(
             "Bu fikr ko‘rib chiqilgan yoki keyin o‘zgartirilgan.", show_alert=True)
+
+    async def test_edit_needs_a_new_approval(self):
+        """Tasdiqlangan izoh tahrirdan keyin faqat admin bosgandagina chiqadi."""
+        import webapp.api.routes as routes
+        from db.feedback import approved_comments, film_key_of
+
+        fk = await film_key_of(self.ids[3])
+        user = {"id": 1, "first_name": "Admin"}        # admin yozsa ham qoida bir xil
+        bot = MagicMock(send_message=AsyncMock(), edit_message_reply_markup=AsyncMock())
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(bot=bot)))
+
+        async def post(text):
+            with patch.object(routes, "require_active_subscription", AsyncMock()):
+                return await routes.comment_movie(
+                    self.ids[3], routes.CommentIn(text=text), request, user=user)
+
+        def approve_button():
+            return buttons(bot.send_message.call_args.kwargs["reply_markup"])[0][1]
+
+        await post("Birinchi matn")
+        first = approve_button()
+        await fb.review_callback(fake_call(first, uid=2))
+        self.assertEqual(len(await approved_comments(fk)), 1)
+
+        self.assertEqual((await post("Tahrirlangan matn"))["status"], "pending")
+        self.assertEqual(await approved_comments(fk), [])
+        for stale in (first, first.rsplit(":", 1)[0]):       # eski xabardagi tugmalar
+            await fb.review_callback(fake_call(stale, uid=2))
+            self.assertEqual(await approved_comments(fk), [])
+        await fb.review_callback(fake_call(approve_button(), uid=99))   # admin emas
+        self.assertEqual(await approved_comments(fk), [])
+
+        await fb.review_callback(fake_call(approve_button(), uid=2))
+        self.assertEqual([c["text"] for c in await approved_comments(fk)], ["Tahrirlangan matn"])
+
+    async def test_comment_count_button_is_refreshed(self):
+        import webapp.api.routes as routes
+        from db.feedback import film_key_of, prompts_for_film, save_comment
+
+        async def settle():
+            await asyncio.gather(*fb._REFRESH_TASKS)
+
+        def edits(bot):
+            return {(c.kwargs["chat_id"], c.kwargs["message_id"]):
+                    c.kwargs["reply_markup"].inline_keyboard[-1][0].text
+                    for c in bot.edit_message_reply_markup.await_args_list}
+
+        fk = await film_key_of(self.ids[3])
+        bot = MagicMock(edit_message_reply_markup=AsyncMock(), send_message=AsyncMock(
+            side_effect=[SimpleNamespace(message_id=n) for n in (50, 51, 60)]))
+        with patch("utils.webapp_link.WEBAPP_URL", "https://app.example"):
+            await fb.send_rating_prompt(bot, 7, self.ids[3])
+            await fb.send_rating_prompt(bot, 7, self.ids[3])     # oxirgisi yangilanadi
+            await fb.send_rating_prompt(bot, 8, self.ids[3])
+
+            c = await save_comment(7, "Ali", self.ids[3], "Zo'r kino")
+            call = fake_call(f"cmok:{c['id']}:0", uid=1)
+            call.bot.edit_message_reply_markup = bot.edit_message_reply_markup
+            await fb.review_callback(call)
+            await settle()
+            self.assertEqual(edits(bot), {(7, 51): "💬 Izohlar (1)", (8, 60): "💬 Izohlar (1)"})
+
+            # Admin o'chirsa son kamayadi; o'chirilgan xabar ro'yxatdan chiqadi.
+            async def edit(chat_id, **kw):
+                if chat_id == 8:
+                    raise TelegramBadRequest(method=MagicMock(), message="message to edit not found")
+            bot.edit_message_reply_markup = AsyncMock(side_effect=edit)
+            request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(bot=bot)))
+            with patch.object(routes, "ADMIN_IDS", {1}):
+                await routes.admin_delete_comment(c["id"], request, user={"id": 1})
+            await settle()
+            self.assertEqual(edits(bot)[(7, 51)], "💬 Izohlar (0)")
+        self.assertEqual([p["user_id"] for p in await prompts_for_film(fk)], [7])
