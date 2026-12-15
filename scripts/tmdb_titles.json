@@ -1,5 +1,5 @@
 {
- "_izoh": "title_norm -> {\"en\": inglizcha nom, \"year\": yil, \"tmdb_id\": aniq id, \"skip\": true}",
+ "_izoh": "title_norm -> {\"en\": inglizcha nom, \"year\": yil, \"tmdb_id\": aniq id, \"skip\": true, \"check\": true (faqat /pending orqali)}",
  "12 jahldor erkak": {
   "en": "12 Angry Men",
   "year": 1957

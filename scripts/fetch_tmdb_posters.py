@@ -4,7 +4,8 @@ Faqat kind='film' qatorlar (Mini App faqat filmlarni ko'rsatadi).
 Har bir kino uchun TMDB'da nomi, aliaslari va ruscha transliteratsiyasi
 ("Renfild" -> "Ренфилд") bo'yicha, yil ma'lum bo'lsa yil bilan qidiriladi;
 scripts/tmdb_titles.json da inglizcha nom (yoki aniq tmdb_id) berilsa,
-avval o'sha ishlatiladi. Natija:
+avval o'sha ishlatiladi; "check": true bo'lsa, u orqali topilgan moslik
+avtomatik tasdiqlanmaydi, /pending ga tushadi. Natija:
 
     approved  - ishonchli moslik, Mini App'da darhol ko'rinadi;
     pending   - shubhali moslik, saqlanadi, lekin ko'rinmaydi;
@@ -256,10 +257,13 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
         hint = {}         # lug'atdagi boshqa film: nomi bir xil, yili boshqa
     year = hint.get("year") or post_year or year_in(m.title)
 
+    # "check": true - taxminiy tarjima: topilsa ham admin /pending da tasdiqlaydi.
+    cap = "pending" if hint.get("check") else "approved"
+
     if hint.get("tmdb_id"):
         d = await api.movie(int(hint["tmdb_id"]))
         if d and d.get("poster_path"):
-            m.tmdb, m.score, m.status, m.via = d, 100, "approved", "tmdb_id"
+            m.tmdb, m.score, m.status, m.via = d, 100, cap, "tmdb_id"
             m.query = f"tmdb:{hint['tmdb_id']}"
         return m
 
@@ -320,6 +324,8 @@ async def match_movie(api: Tmdb, movie: dict, titles: dict) -> Match:
     if m.status == "none":
         m.tmdb = None
         return m
+    if m.status == "approved" and m.via == "en":
+        m.status = cap
     # Qidiruv javobida davomiylik yo'q: to'liq kartadan olinadi.
     details = await api.movie(int(m.tmdb["id"])) or {}
     m.tmdb = {**m.tmdb, **{k: v for k, v in details.items() if v}}

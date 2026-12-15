@@ -98,6 +98,19 @@ class MatchMovieTest(unittest.IsolatedAsyncioTestCase):
                                     "aliases": []}, {"x": {"tmdb_id": 77}})
         self.assertEqual((m.status, m.tmdb["id"]), ("approved", 77))
 
+    async def test_check_hint_goes_to_pending(self):
+        api = FakeTmdb({"brother 2": [res(20992, "Brother 2", "2000")]},
+                       {20992: res(20992, "Brother 2", "2000")})
+        m = await match_movie(api, {"id": 7, "title_raw": "Aka 2", "title_norm": "aka 2",
+                                    "aliases": []},
+                              {"aka 2": {"en": "Brother 2", "year": 2000, "check": True}})
+        self.assertEqual((m.status, m.via, m.tmdb["id"]), ("pending", "en", 20992))
+
+        m = await match_movie(api, {"id": 8, "title_raw": "Aka 2", "title_norm": "aka 2",
+                                    "aliases": []},
+                              {"aka 2": {"tmdb_id": 20992, "check": True}})
+        self.assertEqual((m.status, m.via), ("pending", "tmdb_id"))
+
     async def test_obscure_title_match_is_pending(self):
         api = FakeTmdb({"tor 2": [res(751149, "Tor 2", "1979", votes=3)]})
         m = await match_movie(api, {"id": 6, "title_raw": "Tor 2", "title_norm": "tor 2",
