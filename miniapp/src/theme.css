@@ -470,3 +470,194 @@ body {
     scroll-behavior: auto;
   }
 }
+
+/* Bo'lim tablari: Kinolar / Seriallar */
+.section-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 14px 0 18px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.section-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-family: 'Unbounded', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.section-tabs button small {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(242, 181, 68, 0.14);
+  color: var(--accent);
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.section-tabs button.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.section-tabs button.active small {
+  background: rgba(26, 20, 5, 0.14);
+  color: var(--on-accent);
+}
+
+/* Seriallar ro'yxati */
+.series-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.series-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.series-cover {
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 2 / 3;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.series-cover span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.series-card-info h3 {
+  margin: 8px 0 2px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-card-info p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Serial sahifasi */
+.series-back {
+  margin-bottom: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.series-head {
+  margin-bottom: 18px;
+  padding: 22px 18px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.series-head h2 {
+  margin: 0 0 6px;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.series-head p {
+  margin: 0 0 10px;
+  color: rgba(242, 241, 238, 0.75);
+  font-size: 13px;
+}
+
+.series-head span {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.season-tabs {
+  margin: 0 -16px 16px;
+}
+
+.episodes-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.episode-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.episode-button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.episode-button:active,
+.episode-button[aria-busy='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.episode-button:disabled {
+  cursor: default;
+}
+
+.series-notice {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.series-hint {
+  margin-top: 12px;
+  font-size: 12px;
+}

@@ -21,6 +21,20 @@ except ValueError as exc:
         "ALLOWED_CHANNEL_IDS noto'g'ri. Kanal ID larni vergul bilan ajrating."
     ) from exc
 
+# Seriallar kanallari: bu kanallardagi har bir video/fayl serial qismi
+# sifatida saqlanadi (fasl va qism raqami caption'dan). Seriallar bepul.
+_series_channel_ids_raw = os.getenv("SERIES_CHANNEL_IDS", "").strip()
+try:
+    SERIES_CHANNEL_IDS = {
+        int(item.strip())
+        for item in _series_channel_ids_raw.split(",")
+        if item.strip()
+    }
+except ValueError as exc:
+    raise RuntimeError(
+        "SERIES_CHANNEL_IDS noto'g'ri. Kanal ID larni vergul bilan ajrating."
+    ) from exc
+
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 
 # Mini App manzili (masalan https://kino-moz-api.up.railway.app).

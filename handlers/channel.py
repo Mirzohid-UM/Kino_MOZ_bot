@@ -3,7 +3,7 @@
 from aiogram import Router, types
 import logging
 import re
-from config import ALLOWED_CHANNEL_IDS
+from config import ALLOWED_CHANNEL_IDS, SERIES_CHANNEL_IDS
 from utils.post_parser import parse_movie_post
 from db.movies import add_movie_with_aliases
 from db.audit import auditj
@@ -74,7 +74,53 @@ def extract_title_and_aliases(caption: str) -> tuple[str, list[str]]:
 
     return "", []
 
+async def _save_series_episode(message: types.Message, *, edited: bool,
+                               source: str = "channel", caption: str | None = None) -> int | None:
+    """Postni serial qismi qilib saqlaydi (Seriallar bo'limi). Saqlanmasa None."""
+    from db.series import upsert_episode
+    from service.episodes import parse_episode_post
+
+    info = parse_episode_post(caption if caption is not None else message.caption)
+    if info is None:
+        if edited:
+            logger.info("Edited series post has no title, kept as is (channel=%s msg=%s)",
+                        message.chat.id, message.message_id)
+        return None
+    episode_id = await upsert_episode(
+        info, channel_id=message.chat.id, message_id=message.message_id, source=source)
+    logger.info("%s episode id=%s: %r s=%s e=%s (channel=%s msg=%s)",
+                "Updated" if edited else "Added", episode_id, info.name, info.season,
+                info.episode, message.chat.id, message.message_id)
+    return episode_id
+
+
+async def _mirror_kino_series(message: types.Message) -> None:
+    """Kino kanalidagi post serial deb saqlansa, Seriallar bo'limiga ham qo'shiladi."""
+    from db.core import get_pool
+
+    async with get_pool().acquire() as conn:
+        kind = await conn.fetchval(
+            "SELECT kind FROM movies WHERE channel_id = $1 AND message_id = $2",
+            message.chat.id, message.message_id)
+    if kind == "series":
+        await _save_series_episode(message, edited=False, source="kino_import")
+    else:
+        # Tahrirdan keyin endi serial emas: Seriallar bo'limidan olib tashlanadi.
+        from db.series import delete_episode_by_post
+        await delete_episode_by_post(channel_id=message.chat.id,
+                                     message_id=message.message_id)
+
+
 async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
+    if message.chat.id in SERIES_CHANNEL_IDS:
+        if message.video or message.document:
+            try:
+                await _save_series_episode(message, edited=edited)
+            except Exception:
+                logger.exception("series episode save failed (channel=%s msg=%s)",
+                                 message.chat.id, message.message_id)
+        return
+
     if message.chat.id not in ALLOWED_CHANNEL_IDS:
         logger.debug(
             "Ignoring channel post from unapproved channel_id=%s",
@@ -112,6 +158,12 @@ async def _save_channel_movie(message: types.Message, *, edited: bool) -> None:
         **_file_info(message),
     )
     SEARCH_CACHE.clear()
+
+    try:
+        await _mirror_kino_series(message)
+    except Exception:
+        logger.exception("series mirror failed (channel=%s msg=%s)",
+                         message.chat.id, message.message_id)
 
     # Yangi kino: poster va ma'lumotni fonda topish (TMDB yoki admin).
     if not edited and parsed.kind == "film":

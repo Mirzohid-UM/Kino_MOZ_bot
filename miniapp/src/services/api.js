@@ -127,3 +127,15 @@ export function getTop(initData, period) {
 export function getRandom(initData) {
   return apiRequest('/api/catalog/random', initData)
 }
+
+export function getSeriesList(initData, params, signal) {
+  return apiRequest(`/api/series?${params}`, initData, { signal })
+}
+
+export function getSeries(seriesId, initData) {
+  return apiRequest(`/api/series/${seriesId}`, initData)
+}
+
+export function watchEpisode(episodeId, initData) {
+  return apiRequest(`/api/episodes/${episodeId}/watch`, initData, { method: 'POST' })
+}

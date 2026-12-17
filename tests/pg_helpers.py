@@ -38,7 +38,7 @@ _TABLES = (
     "access_requests", "audit_log", "search_logs", "pending_deletes",
     "movie_ratings", "movie_comments", "film_key_aliases",
     "watch_events", "watch_later", "genre_follows", "alert_prefs", "film_alerts",
-    "rating_prompts",
+    "rating_prompts", "episodes", "seasons", "series_aliases", "series",
 )
 
 
