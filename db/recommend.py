@@ -45,6 +45,44 @@ async def record_watch(user_id: int, movie_id: int) -> None:
         )
 
 
+async def top_films(since: int, limit: int = 10) -> list[dict]:
+    """Davr ichida eng ko'p odam ko'rgan filmlar (har bir odam bir marta sanaladi)."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            f"""
+            WITH films AS MATERIALIZED (SELECT * FROM {FILMS_SQL} x),
+            views AS (
+                SELECT film_key, COUNT(*) AS viewers, MAX(last_at) AS latest
+                FROM watch_events WHERE last_at >= $1
+                GROUP BY film_key
+            )
+            SELECT {CARD_COLS}, v.viewers
+            FROM views v JOIN films f USING (film_key)
+            ORDER BY v.viewers DESC, v.latest DESC, f.id DESC
+            LIMIT $2
+            """,
+            int(since), max(1, min(int(limit), 30)),
+        )
+    return [dict(r) for r in rows]
+
+
+async def random_films(limit: int = 1) -> list[dict]:
+    """Posteri bor tasodifiy filmlar."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            f"""
+            SELECT {CARD_COLS} FROM {FILMS_SQL} f
+            WHERE f.poster_url IS NOT NULL
+            ORDER BY random()
+            LIMIT $1
+            """,
+            max(1, min(int(limit), 30)),
+        )
+    return [dict(r) for r in rows]
+
+
 async def recommend(user_id: int, limit: int = 12) -> tuple[list[dict], str]:
     """Tavsiyalar va asosi: 'genres' yoki 'popular'.
 

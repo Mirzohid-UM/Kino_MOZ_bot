@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
-import { formatTime } from './utils/formatTime'
+import './theme.css'
+import { shortRemaining } from './utils/formatTime'
 import { useTelegram } from './hooks/useTelegram'
 import {
   getMe,
@@ -12,6 +13,7 @@ import {
   getNewMovies,
   getRecommended,
   getWatchLater,
+  getRandom,
 } from './services/api'
 import Brand from './components/Brand'
 import MovieModal from './components/MovieModal'
@@ -21,6 +23,8 @@ import GenreAlerts from './components/GenreAlerts'
 import Footer from './components/Footer'
 import SubscriptionGate from './components/SubscriptionGate'
 import MovieCard from './components/MovieCard'
+import HomeHero from './components/HomeHero'
+import TopTen from './components/TopTen'
 // Botdagi "Izohlar" va "Yangi kino" tugmalari: ?movie=<id> shu kinoni ochadi.
 const LINKED_MOVIE = Number(
   new URLSearchParams(window.location.search).get('movie'),
@@ -62,6 +66,8 @@ function App() {
   const [detailError, setDetailError] = useState('')
   const [watching, setWatching] = useState(false)
   const [watchNotice, setWatchNotice] = useState('')
+  const [randomBusy, setRandomBusy] = useState(false)
+  const [randomNotice, setRandomNotice] = useState('')
 
   const { initData } = useTelegram()
 
@@ -414,6 +420,23 @@ function App() {
     setWatching(false)
   }
 }
+  async function handleRandom() {
+    if (randomBusy || !initData) return
+    setRandomBusy(true)
+    setRandomNotice('')
+    try {
+      const response = await getRandom(initData)
+      const result = response.ok ? await response.json() : null
+      const movie = result?.items?.[0]
+      if (movie) await openMovie(movie.id)
+      else setRandomNotice('Hozircha tasodifiy kino topilmadi.')
+    } catch {
+      setRandomNotice('Server bilan bog‘lanib bo‘lmadi.')
+    } finally {
+      setRandomBusy(false)
+    }
+  }
+
   const data = state.data
   const request = data?.request || {}
 
@@ -494,41 +517,11 @@ function App() {
   if (state.kind === 'active') {
     return (
       <main className="app-shell">
-        <Brand />
-
-        <section className="active-card">
-          <div className="active-icon">✓</div>
-          <span className="eyebrow">PREMIUM STATUS</span>
-          <h1>Obunangiz faol!</h1>
-          <p className="muted">
-            Xush kelibsiz, {data.user.first_name || 'Kinosevar'}!
-          </p>
-
-          <div className="subscription-info">
-            <span>Obuna tugash vaqti</span>
-            <strong>
-              {data.subscription.expires_at
-                ? new Date(
-                    data.subscription.expires_at * 1000
-                  ).toLocaleString('uz-UZ')
-                : '—'}
-            </strong>
-            <span>Qolgan muddat</span>
-            <strong>
-              {formatTime(data.subscription.remaining_seconds)}
-            </strong>
-          </div>
-        </section>
+        <Brand
+          badge={`Obuna: ${shortRemaining(data.subscription.remaining_seconds)}`}
+        />
 
         <section className="catalog-section">
-  <div className="catalog-heading">
-    <div>
-      <span className="eyebrow">KINO MOZ COLLECTION</span>
-      <h2>Kino katalogi</h2>
-      <p className="muted">Sevimli filmingizni toping.</p>
-    </div>
-    <span className="catalog-count">🔤 A–Z</span>
-  </div>
   <form
     className="catalog-search"
     onSubmit={(event) => {
@@ -537,32 +530,35 @@ function App() {
       setCatalogQuery(searchInput.trim())
     }}
   >
-    <span>⌕</span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
     <input
       type="search"
+      aria-label="Kino qidirish"
       value={searchInput}
       onChange={(event) => {
         setSearchInput(event.target.value)
       }}
-      placeholder="Kino nomini yozing..."
+      placeholder="Kino nomi, lotin yoki kirillda"
       maxLength={100}/>
     <button type="submit">Qidirish</button>
   </form>
   {!catalogQuery && !genre && !decade && (
     <>
+      <HomeHero movie={newMovies[0]} onOpen={openMovie} />
+      <TopTen initData={initData} refreshKey={catalogRetry} onOpen={openMovie} />
       <MovieRow
-        title="🆕 Yangi qo‘shilganlar"
+        title="Eng yangilari"
         badge="YANGI"
-        movies={newMovies}
+        movies={newMovies.slice(1)}
         onOpen={openMovie}
       />
       <MovieRow
-        title="🔖 Keyin ko‘raman"
+        title="Keyin ko‘raman"
         movies={watchLater}
         onOpen={openMovie}
       />
       <MovieRow
-        title="✨ Sizga yoqishi mumkin"
+        title="Sizga yoqishi mumkin"
         hint={
           recommendedBasis === 'popular'
             ? 'Yuqori baholangan va yangi'
@@ -571,9 +567,22 @@ function App() {
         movies={recommended}
         onOpen={openMovie}
       />
+      <button
+        type="button"
+        className="random-button"
+        onClick={handleRandom}
+        disabled={randomBusy}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" /></svg>
+        {randomBusy ? 'Tanlanmoqda...' : 'Tasodifiy kino'}
+      </button>
+      {randomNotice && <p className="muted random-notice">{randomNotice}</p>}
       <GenreAlerts initData={initData} />
     </>
   )}
+  <h2 className="catalog-title">
+    {catalogQuery ? `“${catalogQuery}” bo‘yicha` : 'Barcha kinolar'}
+  </h2>
   <CatalogFilters
     facets={facets}
     genre={genre}

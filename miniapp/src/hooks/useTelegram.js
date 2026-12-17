@@ -7,8 +7,8 @@ export function useTelegram() {
     try {
       tg?.ready()
       tg?.expand()
-      tg?.setHeaderColor?.('#090711')
-      tg?.setBackgroundColor?.('#090711')
+      tg?.setHeaderColor?.('#0d0e12')
+      tg?.setBackgroundColor?.('#0d0e12')
     } catch (error) {
       console.warn('Telegram appearance setup failed:', error)
     }

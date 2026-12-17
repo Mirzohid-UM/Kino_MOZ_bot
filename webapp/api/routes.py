@@ -61,7 +61,7 @@ from config import ADMIN_IDS
 from db.admin_delete import get_movie as get_movie_row
 from db.movie_meta import poster_file_id, set_manual_poster
 from db.catalog import get_new_movies
-from db.recommend import recommend, record_watch
+from db.recommend import random_films, recommend, record_watch, top_films
 from db.alerts import get_alert_settings, save_alert_settings
 from service.caption_meta import GENRES_UZ
 from db.watch_later import ListFull, is_saved, remove_from_later, save_for_later, saved_movies
@@ -407,6 +407,27 @@ async def admin_set_poster(
 async def catalog_new(user: dict = Depends(get_current_user)):
     await require_active_subscription(int(user["id"]))
     return {"items": await _with_ratings(await get_new_movies(10))}
+
+
+TOP_PERIODS = {"day": 86400, "week": 7 * 86400, "month": 30 * 86400}
+
+
+@router.get("/api/catalog/top")
+async def catalog_top(period: str = "week", user: dict = Depends(get_current_user)):
+    """Top-10: kun, hafta yoki oy ichida eng ko'p ko'rilgan filmlar."""
+    await require_active_subscription(int(user["id"]))
+    seconds = TOP_PERIODS.get(period)
+    if seconds is None:
+        raise HTTPException(status_code=400, detail="Noma'lum davr.")
+    items = await top_films(int(time.time()) - seconds, 10)
+    return {"items": await _with_ratings(items), "period": period}
+
+
+@router.get("/api/catalog/random")
+async def catalog_random(user: dict = Depends(get_current_user)):
+    """Tasodifiy kino tugmasi uchun bitta film."""
+    await require_active_subscription(int(user["id"]))
+    return {"items": await _with_ratings(await random_films(1))}
 
 
 @router.get("/api/catalog/recommended")

@@ -117,3 +117,12 @@ export function editMovie(movieId, initData, changes) {
     body: JSON.stringify(changes),
   })
 }
+
+// period: 'day' | 'week' | 'month'
+export function getTop(initData, period) {
+  return apiRequest(`/api/catalog/top?period=${encodeURIComponent(period)}`, initData)
+}
+
+export function getRandom(initData) {
+  return apiRequest('/api/catalog/random', initData)
+}
