@@ -951,6 +951,81 @@ async def migrate_search_indexes(conn) -> None:
         logger.warning("Trigram search indexes could not be created: %s", e)
 
 
+async def migrate_series_tables(conn) -> None:
+    """Seriallar (Serial MOZ bot bilan bir xil tuzilish): serial -> fasl -> qism.
+
+    Har bir qism - kanal posti (channel_id, message_id noyob). source:
+    'channel' (seriallar kanali), 'kino_import' (Kino MOZ kanalidagi serial
+    postlari), 'serial_import' (eski Serial MOZ bot bazasidan).
+    """
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS series (
+            id BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            name_norm TEXT NOT NULL UNIQUE,
+            created_at BIGINT NOT NULL,
+            updated_at BIGINT NOT NULL
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS series_aliases (
+            id BIGSERIAL PRIMARY KEY,
+            series_id BIGINT NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+            alias TEXT NOT NULL,
+            alias_norm TEXT NOT NULL,
+            UNIQUE (series_id, alias_norm)
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS seasons (
+            id BIGSERIAL PRIMARY KEY,
+            series_id BIGINT NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+            number INTEGER NOT NULL CHECK (number >= 0),
+            UNIQUE (series_id, number)
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS episodes (
+            id BIGSERIAL PRIMARY KEY,
+            series_id BIGINT NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+            season_id BIGINT NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+            episode INTEGER CHECK (episode IS NULL OR episode >= 0),
+            title_raw TEXT NOT NULL,
+            channel_id BIGINT NOT NULL,
+            message_id BIGINT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'channel'
+                CHECK (source IN ('channel', 'kino_import', 'serial_import')),
+            created_at BIGINT NOT NULL,
+            updated_at BIGINT NOT NULL,
+            UNIQUE (channel_id, message_id)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_episodes_season_order "
+        "ON episodes (season_id, episode, message_id)")
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_episodes_series ON episodes (series_id)")
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_series_aliases_norm ON series_aliases (alias_norm)")
+    has_trgm = await conn.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")
+    if has_trgm:
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_series_name_trgm "
+            "ON series USING GIN (name_norm gin_trgm_ops)")
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_series_aliases_trgm "
+            "ON series_aliases USING GIN (alias_norm gin_trgm_ops)")
+
+
 # Bir vaqtda ikki nusxa (masalan, redeploy paytida) migratsiya qilmasligi uchun.
 _MIGRATION_LOCK_KEY = 728_311_905
 
@@ -980,6 +1055,7 @@ async def init_db(pool=None) -> None:
             await migrate_movie_metadata_table(conn)
             await migrate_manual_posters(conn)
             await migrate_original_language(conn)
+            await migrate_series_tables(conn)
             await migrate_aliases_table(conn)
             await migrate_users_table(conn)
             await migrate_access_tables(conn)

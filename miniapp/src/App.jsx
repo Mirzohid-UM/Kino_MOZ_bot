@@ -26,6 +26,8 @@ import MovieCard from './components/MovieCard'
 import HomeHero from './components/HomeHero'
 import TopTen from './components/TopTen'
 import CategoryChips from './components/CategoryChips'
+import SectionTabs from './components/SectionTabs'
+import SeriesSection from './components/SeriesSection'
 // Botdagi "Izohlar" va "Yangi kino" tugmalari: ?movie=<id> shu kinoni ochadi.
 const LINKED_MOVIE = Number(
   new URLSearchParams(window.location.search).get('movie'),
@@ -54,6 +56,7 @@ function App() {
   const [genre, setGenre] = useState('')
   const [decade, setDecade] = useState(null)
   const [category, setCategory] = useState('')
+  const [section, setSection] = useState('films')
   const [facets, setFacets] = useState({ genres: [], decades: [] })
   const [newMovies, setNewMovies] = useState([])
   const [recommended, setRecommended] = useState([])
@@ -517,12 +520,28 @@ function App() {
     )
   }
 
+  const subscribed = state.kind === 'active'
+  const badge = subscribed
+    ? `Obuna: ${shortRemaining(data.subscription.remaining_seconds)}`
+    : undefined
+
+  // Seriallar bepul: obunasiz foydalanuvchi ham ko'radi.
+  if ((subscribed || state.kind === 'gate') && section === 'series' && initData) {
+    return (
+      <main className="app-shell">
+        <Brand badge={badge} />
+        <SectionTabs value={section} onChange={setSection} />
+        <SeriesSection initData={initData} />
+        <Footer />
+      </main>
+    )
+  }
+
   if (state.kind === 'active') {
     return (
       <main className="app-shell">
-        <Brand
-          badge={`Obuna: ${shortRemaining(data.subscription.remaining_seconds)}`}
-        />
+        <Brand badge={badge} />
+        <SectionTabs value={section} onChange={setSection} />
 
         <section className="catalog-section">
   <form
@@ -719,6 +738,7 @@ function App() {
   }
   return (
   <SubscriptionGate
+    tabs={initData ? <SectionTabs value={section} onChange={setSection} /> : null}
     request={request}
     sending={sending}
     notice={notice}

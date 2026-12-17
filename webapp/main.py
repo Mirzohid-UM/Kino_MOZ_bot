@@ -12,6 +12,7 @@ from config import TOKEN
 from db.core import init_pool, get_pool
 from db.migrations import init_db
 from webapp.api.routes import router as api_router
+from webapp.api.series_routes import router as series_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -69,6 +70,7 @@ app = FastAPI(
 
 # 1) API yo'llari
 app.include_router(api_router)
+app.include_router(series_router)
 
 
 @app.get("/health")

@@ -4,6 +4,7 @@ import Brand from './Brand'
 import Footer from './Footer'
 
 function SubscriptionGate({
+  tabs,
   request,
   sending,
   notice,
@@ -14,6 +15,7 @@ function SubscriptionGate({
   return (
     <main className="app-shell">
       <Brand />
+      {tabs}
 
       <div className="welcome-block">
         <span className="eyebrow">KINO MOZ PREMIUM</span>
