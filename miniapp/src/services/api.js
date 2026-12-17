@@ -60,8 +60,9 @@ export function replyComment(commentId, initData, text) {
   return postJson(`/api/comments/${commentId}/reply`, initData, { text })
 }
 
-export function getFacets(initData) {
-  return apiRequest('/api/catalog/facets', initData)
+export function getFacets(initData, category = '') {
+  const query = category ? `?category=${encodeURIComponent(category)}` : ''
+  return apiRequest(`/api/catalog/facets${query}`, initData)
 }
 
 export function deleteMovie(movieId, initData, fromChannel) {

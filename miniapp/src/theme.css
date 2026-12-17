@@ -108,6 +108,39 @@ body {
   font-weight: 700;
 }
 
+/* Bo'limlar */
+.category-chips {
+  display: flex;
+  gap: 8px;
+  margin: -8px -16px 24px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.category-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.category-chips button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.category-chips button.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 /* Premyera bloki */
 .home-hero {
   position: relative;

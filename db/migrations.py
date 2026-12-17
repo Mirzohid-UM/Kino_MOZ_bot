@@ -242,6 +242,13 @@ async def migrate_movie_kind(conn) -> None:
     )
 
 
+async def migrate_original_language(conn) -> None:
+    """TMDB'dagi asl til (ISO 639-1: 'ja', 'ko', 'hi'...): kategoriyalar uchun."""
+    await conn.execute(
+        "ALTER TABLE movie_metadata ADD COLUMN IF NOT EXISTS original_language TEXT"
+    )
+
+
 async def migrate_manual_posters(conn) -> None:
     """Admin qo'lda yuklagan poster: Telegram file_id (rasm /api/posters/<id> orqali)."""
     await conn.execute(
@@ -972,6 +979,7 @@ async def init_db(pool=None) -> None:
             await migrate_rating_prompts(conn)
             await migrate_movie_metadata_table(conn)
             await migrate_manual_posters(conn)
+            await migrate_original_language(conn)
             await migrate_aliases_table(conn)
             await migrate_users_table(conn)
             await migrate_access_tables(conn)

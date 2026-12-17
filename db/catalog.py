@@ -7,6 +7,21 @@ def _safe_limit(limit: int) -> int:
     return max(1, min(int(limit), 50))
 
 
+# Bo'limlar: janr va TMDB'dagi asl tildan hisoblanadi (alohida saqlanmaydi).
+# Animatsiya + yapon tili = anime, boshqa animatsiya = multfilm; koreys = K-drama;
+# hind tillari = hind kinolari; turk = turk kinolari; qolgani oddiy kino.
+# Til faqat tasdiqlangan TMDB moslikdan olinadi, multfilm esa post matnidagi
+# janrdan ham aniqlanadi.
+INDIAN_LANGUAGES = ("hi", "ta", "te", "ml", "kn", "bn", "mr", "pa")
+CATEGORIES = {
+    "kino": "Kinolar",
+    "multfilm": "Multfilmlar",
+    "anime": "Anime",
+    "kdrama": "K-drama",
+    "hind": "Hind kinolari",
+    "turk": "Turk kinolari",
+}
+
 # Katalogda ko'rinadigan ma'lumot. Tasdiqlanmagan (pending / rejected) yozuvda
 # TMDB taklifi yashirin, faqat post matnidagi yil va janrlar ko'rinadi.
 META_SQL = """(
@@ -16,16 +31,29 @@ META_SQL = """(
                        CASE WHEN ok THEN description END AS description,
                        CASE WHEN ok THEN release_year ELSE caption_year END AS release_year,
                        CASE WHEN ok THEN genres ELSE caption_genres END AS genres,
-                       CASE WHEN ok THEN duration_minutes END AS duration_minutes
+                       CASE WHEN ok THEN duration_minutes END AS duration_minutes,
+                       CASE WHEN ok THEN original_language END AS original_language,
+                       CASE
+                           WHEN (CASE WHEN ok THEN genres ELSE caption_genres END)
+                                @> ARRAY['Multfilm']
+                           THEN CASE WHEN ok AND original_language = 'ja'
+                                     THEN 'anime' ELSE 'multfilm' END
+                           WHEN ok AND original_language = 'ko' THEN 'kdrama'
+                           WHEN ok AND original_language IN (%s) THEN 'hind'
+                           WHEN ok AND original_language = 'tr' THEN 'turk'
+                           ELSE 'kino'
+                       END AS category
                 FROM (SELECT *, review_status = 'approved' AS ok FROM movie_metadata) x
-            )"""
+            )""" % ", ".join(f"'{c}'" for c in INDIAN_LANGUAGES)
 
 
 # Janr / yil filtri: katalogda ko'rinadigan metadata (META_SQL) bo'yicha.
-# $G - janr (NULL = hammasi), $Y - o'n yillik boshi, masalan 2010 (NULL = hammasi).
-def _filter_sql(g: str, y: str) -> str:
+# $G - janr (NULL = hammasi), $Y - o'n yillik boshi, masalan 2010 (NULL = hammasi),
+# $C - bo'lim (CATEGORIES kaliti, NULL = hammasi).
+def _filter_sql(g: str, y: str, c: str) -> str:
     return f"""
               AND ({g}::text IS NULL OR md.genres @> ARRAY[{g}::text])
+              AND ({c}::text IS NULL OR COALESCE(md.category, 'kino') = {c}::text)
               AND ({y}::int IS NULL
                    OR md.release_year BETWEEN {y}::int AND {y}::int + 9)
     """
@@ -48,10 +76,11 @@ async def get_catalog_movies(
     offset: int = 0,
     genre: str | None = None,
     decade: int | None = None,
+    category: str | None = None,
 ) -> list[dict]:
     """Mini App uchun kinolar katalogini qaytaradi (faqat filmlar).
 
-    genre / decade berilsa, faqat shu janr / o'n yillikdagi kinolar
+    genre / decade / category berilsa, faqat shu janr / o'n yillik / bo'limdagi kinolar
     (tasdiqlangan ma'lumot yoki post matni bo'yicha).
     """
 
@@ -73,7 +102,7 @@ async def get_catalog_movies(
             FROM movies m
             LEFT JOIN {META_SQL} md ON md.movie_id = m.id
             WHERE m.kind = 'film'
-              {_filter_sql("$3", "$4")}
+              {_filter_sql("$3", "$4", "$5")}
               -- bitta kinoning boshqa sifatdagi postlari bitta kartochka
               -- (sifat kino oynasida tanlanadi)
               -- (guruhda kamida ikki xil sifat bo'lsa, eng yangi post qoladi)
@@ -109,6 +138,7 @@ async def get_catalog_movies(
             offset,
             genre or None,
             _decade(decade),
+            category or None,
         )
 
     return [dict(row) for row in rows]
@@ -119,6 +149,7 @@ async def search_catalog_movies(
     limit: int = 24,
     genre: str | None = None,
     decade: int | None = None,
+    category: str | None = None,
 ) -> list[dict]:
     """Bot bilan bir xil qidiruv orqali Mini App kinolarini topadi.
 
@@ -135,7 +166,7 @@ async def search_catalog_movies(
     matches = [m for m in matches if m.get("kind", "film") == "film"]
     from db.feedback import collapse_variants
     matches = await collapse_variants(matches)
-    if not (genre or decade):
+    if not (genre or decade or category):
         matches = matches[:limit]
 
     if not matches:
@@ -170,13 +201,14 @@ async def search_catalog_movies(
                 AND m.kind = 'film'
             LEFT JOIN {META_SQL} md ON md.movie_id = m.id
             WHERE TRUE
-              {_filter_sql("$3", "$4")}
+              {_filter_sql("$3", "$4", "$5")}
             ORDER BY requested.position
             """,
             channel_ids,
             message_ids,
             genre or None,
             _decade(decade),
+            category or None,
         )
 
     return [dict(row) for row in rows][:limit]
@@ -247,8 +279,13 @@ async def get_movie_variants(movie_id: int) -> list[dict]:
     ]
 
 
-async def get_catalog_facets() -> dict:
-    """Filtr tugmalari: janrlar va o'n yilliklar (kinolar soni bilan)."""
+async def get_catalog_facets(category: str | None = None) -> dict:
+    """Filtr tugmalari: janrlar, o'n yilliklar va bo'limlar (kinolar soni bilan).
+
+    Bo'lim berilsa, janr va yil sonlari faqat shu bo'lim ichida sanaladi;
+    bo'limlar sonlari doim butun katalog bo'yicha.
+    """
+    in_category = "($1::text IS NULL OR COALESCE(md.category, 'kino') = $1::text)"
     pool = get_pool()
     async with pool.acquire() as conn:
         genres = await conn.fetch(
@@ -257,24 +294,39 @@ async def get_catalog_facets() -> dict:
             FROM movies m
             JOIN {META_SQL} md ON md.movie_id = m.id
             CROSS JOIN LATERAL unnest(md.genres) AS g
-            WHERE m.kind = 'film'
+            WHERE m.kind = 'film' AND {in_category}
             GROUP BY g
             ORDER BY n DESC, g
-            """
+            """,
+            category,
         )
         decades = await conn.fetch(
             f"""
             SELECT (md.release_year / 10) * 10 AS decade, COUNT(*) AS n
             FROM movies m
             JOIN {META_SQL} md ON md.movie_id = m.id
-            WHERE m.kind = 'film' AND md.release_year IS NOT NULL
+            WHERE m.kind = 'film' AND md.release_year IS NOT NULL AND {in_category}
             GROUP BY 1
             ORDER BY 1 DESC
+            """,
+            category,
+        )
+        categories = await conn.fetch(
+            f"""
+            SELECT COALESCE(md.category, 'kino') AS key, COUNT(*) AS n
+            FROM movies m
+            LEFT JOIN {META_SQL} md ON md.movie_id = m.id
+            WHERE m.kind = 'film'
+            GROUP BY 1
             """
         )
+    counts = {r["key"]: int(r["n"]) for r in categories}
     return {
         "genres": [{"name": r["name"], "count": int(r["n"])} for r in genres],
         "decades": [{"decade": int(r["decade"]), "count": int(r["n"])} for r in decades],
+        # Bo'limlar doim bir xil tartibda; bo'shlari (0) ham qaytadi.
+        "categories": [{"key": k, "name": v, "count": counts.get(k, 0)}
+                       for k, v in CATEGORIES.items()],
     }
 
 

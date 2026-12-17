@@ -1,5 +1,6 @@
 import logging
 import time
+from typing import Annotated
 
 from aiogram.exceptions import (
     TelegramAPIError,
@@ -60,7 +61,7 @@ from utils.copy import safe_copy_with_ttl
 from config import ADMIN_IDS
 from db.admin_delete import get_movie as get_movie_row
 from db.movie_meta import poster_file_id, set_manual_poster
-from db.catalog import get_new_movies
+from db.catalog import CATEGORIES, get_new_movies
 from db.recommend import random_films, recommend, record_watch, top_films
 from db.alerts import get_alert_settings, save_alert_settings
 from service.caption_meta import GENRES_UZ
@@ -267,11 +268,15 @@ async def catalog_movies(
     offset: int = Query(default=0, ge=0, le=100000),
     genre: str | None = Query(default=None, max_length=40),
     decade: int | None = Query(default=None, ge=1880, le=2200),
+    category: Annotated[str | None, Query(max_length=20)] = None,
     user: dict = Depends(get_current_user),
 ):
     user_id = int(user["id"])
 
     await require_active_subscription(user_id)
+
+    if category and category not in CATEGORIES:
+        raise HTTPException(status_code=400, detail="Noma'lum bo'lim.")
 
     if q and q.strip():
         items = await search_catalog_movies(
@@ -279,6 +284,7 @@ async def catalog_movies(
             limit=limit,
             genre=genre,
             decade=decade,
+            category=category,
         )
     else:
         items = await get_catalog_movies(
@@ -286,6 +292,7 @@ async def catalog_movies(
             offset=offset,
             genre=genre,
             decade=decade,
+            category=category,
         )
 
     await _with_ratings(items)
@@ -534,9 +541,14 @@ async def manual_poster(movie_id: int, request: Request):
 
 
 @router.get("/api/catalog/facets")
-async def catalog_facets(user: dict = Depends(get_current_user)):
+async def catalog_facets(
+    category: Annotated[str | None, Query(max_length=20)] = None,
+    user: dict = Depends(get_current_user),
+):
     await require_active_subscription(int(user["id"]))
-    return await get_catalog_facets()
+    if category is not None and category not in CATEGORIES:
+        raise HTTPException(status_code=400, detail="Noma'lum bo'lim.")
+    return await get_catalog_facets(category)
 
 
 @router.post("/api/movies/{movie_id}/watch")
