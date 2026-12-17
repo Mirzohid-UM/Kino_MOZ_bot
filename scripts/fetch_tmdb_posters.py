@@ -364,15 +364,18 @@ def metadata_row(m: Match, overview: str) -> dict:
         "duration_minutes": runtime if runtime and runtime > 0 else None,
         "metadata_source": f"tmdb:{int(d['id'])}",
         "review_status": m.status,
+        # Bo'limlar uchun (anime, K-drama...): 'ja', 'ko', 'hi'...
+        "original_language": (d.get("original_language") or "").lower() or None,
     }
 
 
 UPSERT_SQL = """
 INSERT INTO movie_metadata (
     movie_id, poster_url, description, release_year, genres,
-    duration_minutes, metadata_source, review_status, created_at, updated_at
+    duration_minutes, metadata_source, review_status, created_at, updated_at,
+    original_language
 )
-VALUES ($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $9)
+VALUES ($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $9, $10)
 ON CONFLICT (movie_id) DO UPDATE SET
     poster_url = EXCLUDED.poster_url,
     description = EXCLUDED.description,
@@ -383,7 +386,9 @@ ON CONFLICT (movie_id) DO UPDATE SET
     duration_minutes = EXCLUDED.duration_minutes,
     metadata_source = EXCLUDED.metadata_source,
     review_status = EXCLUDED.review_status,
-    updated_at = EXCLUDED.updated_at
+    updated_at = EXCLUDED.updated_at,
+    original_language = COALESCE(EXCLUDED.original_language,
+                                 movie_metadata.original_language)
 WHERE (movie_metadata.metadata_source LIKE 'tmdb%'
        OR movie_metadata.metadata_source = 'caption')
   AND movie_metadata.review_status <> 'rejected'
@@ -398,7 +403,8 @@ UPDATE movie_metadata SET
     release_year = COALESCE(release_year, $4),
     genres = CASE WHEN genres = '{}' THEN $5::text[] ELSE genres END,
     duration_minutes = COALESCE(duration_minutes, $6),
-    updated_at = $7
+    updated_at = $7,
+    original_language = COALESCE(original_language, $8)
 WHERE movie_id = $1 AND metadata_source = 'manual' AND review_status = 'approved'
   AND poster_url IS NULL AND poster_file_id IS NULL
 """
@@ -410,12 +416,12 @@ async def write_rows(conn, rows: list[dict]) -> int:
         await conn.executemany(UPSERT_SQL, [
             (r["movie_id"], r["poster_url"], r["description"], r["release_year"],
              r["genres"], r["duration_minutes"], r["metadata_source"],
-             r["review_status"], now)
+             r["review_status"], now, r.get("original_language"))
             for r in rows
         ])
         await conn.executemany(FILL_MANUAL_SQL, [
             (r["movie_id"], r["poster_url"], r["description"], r["release_year"],
-             r["genres"], r["duration_minutes"], now)
+             r["genres"], r["duration_minutes"], now, r.get("original_language"))
             for r in rows if r["review_status"] == "approved"
         ])
     return len(rows)

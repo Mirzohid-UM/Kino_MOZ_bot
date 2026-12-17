@@ -8,7 +8,8 @@ import time
 from db.core import get_pool
 
 _COPY_COLS = ("poster_url", "poster_file_id", "trailer_url", "description",
-              "release_year", "genres", "duration_minutes", "metadata_source")
+              "release_year", "genres", "duration_minutes", "metadata_source",
+              "original_language")
 
 
 async def film_for_meta(channel_id: int, message_id: int) -> dict | None:

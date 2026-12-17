@@ -25,6 +25,7 @@ import SubscriptionGate from './components/SubscriptionGate'
 import MovieCard from './components/MovieCard'
 import HomeHero from './components/HomeHero'
 import TopTen from './components/TopTen'
+import CategoryChips from './components/CategoryChips'
 // Botdagi "Izohlar" va "Yangi kino" tugmalari: ?movie=<id> shu kinoni ochadi.
 const LINKED_MOVIE = Number(
   new URLSearchParams(window.location.search).get('movie'),
@@ -52,6 +53,7 @@ function App() {
   const [catalogRetry, setCatalogRetry] = useState(0)
   const [genre, setGenre] = useState('')
   const [decade, setDecade] = useState(null)
+  const [category, setCategory] = useState('')
   const [facets, setFacets] = useState({ genres: [], decades: [] })
   const [newMovies, setNewMovies] = useState([])
   const [recommended, setRecommended] = useState([])
@@ -170,6 +172,7 @@ function App() {
       }
       if (genre) params.set('genre', genre)
       if (decade) params.set('decade', String(decade))
+      if (category) params.set('category', category)
 
       const response = await getMovies(
           initData,
@@ -231,7 +234,7 @@ function App() {
     window.clearTimeout(timer)
     controller.abort()
   }
-}, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry, genre, decade])
+}, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry, genre, decade, category])
 
   // Yangi qo'shilgan 10 kino (xato bo'lsa bu qator shunchaki chiqmaydi).
   useEffect(() => {
@@ -280,11 +283,11 @@ function App() {
     }
   }, [state.kind, initData, catalogRetry, laterVersion])
 
-  // Janr va yil tugmalari (bir marta yuklanadi; xato bo'lsa filtrlar chiqmaydi).
+  // Janr va yil tugmalari tanlangan bo'lim bo'yicha (xato bo'lsa filtrlar chiqmaydi).
   useEffect(() => {
     if (state.kind !== 'active' || !initData) return
     let cancelled = false
-    getFacets(initData)
+    getFacets(initData, category)
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
         if (!cancelled && result) setFacets(result)
@@ -293,7 +296,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [state.kind, initData])
+  }, [state.kind, initData, category])
 
   async function handleRequest() {
     if (sending) return
@@ -542,7 +545,17 @@ function App() {
       maxLength={100}/>
     <button type="submit">Qidirish</button>
   </form>
-  {!catalogQuery && !genre && !decade && (
+  <CategoryChips
+    categories={facets.categories}
+    value={category}
+    onChange={(value) => {
+      setCatalogOffset(0)
+      setGenre('')
+      setDecade(null)
+      setCategory(value)
+    }}
+  />
+  {!catalogQuery && !genre && !decade && !category && (
     <>
       <HomeHero movie={newMovies[0]} onOpen={openMovie} />
       <TopTen initData={initData} refreshKey={catalogRetry} onOpen={openMovie} />
@@ -581,7 +594,9 @@ function App() {
     </>
   )}
   <h2 className="catalog-title">
-    {catalogQuery ? `“${catalogQuery}” bo‘yicha` : 'Barcha kinolar'}
+    {catalogQuery
+      ? `“${catalogQuery}” bo‘yicha`
+      : facets.categories?.find((c) => c.key === category)?.name || 'Barcha kinolar'}
   </h2>
   <CatalogFilters
     facets={facets}
