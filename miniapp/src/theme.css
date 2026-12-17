@@ -1,0 +1,439 @@
+/* Kino MOZ yangi ko'rinishi: to'q kino zali, amber urg'u, Unbounded sarlavhalar.
+   App.css ustidan yuklanadi; bu yerda faqat ko'rinish, mantiq yo'q. */
+
+:root {
+  --bg: #0d0e12;
+  --surface: #17191f;
+  --line: #262932;
+  --line-strong: #2f323c;
+  --text: #f2f1ee;
+  --muted: #9a9ca6;
+  --accent: #f2b544;
+  --on-accent: #1a1405;
+  --display: Unbounded, Inter, system-ui, sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app-shell {
+  padding: 16px 16px 32px;
+}
+
+.app-shell::before {
+  display: none;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Sarlavhalar */
+.app-shell h1,
+.app-shell h2,
+.app-shell h3,
+.new-movies-head h3,
+.catalog-title {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+/* Logotip qatori */
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.brand-name strong {
+  font-family: var(--display);
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.brand-badge {
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.catalog-section {
+  margin-top: 16px;
+}
+
+/* Qidiruv */
+.catalog-search {
+  min-height: 52px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+.catalog-search:focus-within {
+  border-color: var(--accent);
+}
+
+.catalog-search input {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.catalog-search input::placeholder {
+  color: var(--muted);
+}
+
+.catalog-search button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Premyera bloki */
+.home-hero {
+  position: relative;
+  min-height: 236px;
+  margin-bottom: 28px;
+  padding: 18px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #2a2140;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.home-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Poster ustidagi matn o'qilishi uchun pastki qorong'ilik. */
+.home-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(13, 14, 18, 0) 30%, rgba(13, 14, 18, 0.92) 100%);
+}
+
+.home-hero-label {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  left: 18px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.home-hero-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.home-hero-body h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.15;
+}
+
+.home-hero-body p {
+  margin: 0;
+  color: #d9d7d2;
+  font-size: 13px;
+}
+
+.home-hero-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Top-10 */
+.top-ten {
+  margin: 0 0 28px;
+}
+
+.top-ten-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.top-ten-head h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.top-ten-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.top-ten-tabs button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.top-ten-tabs button.active {
+  background: var(--line-strong);
+  color: var(--text);
+}
+
+.top-ten-empty {
+  margin: 0;
+  font-size: 13px;
+}
+
+.top-ten-row {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px 4px;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.top-ten-row::-webkit-scrollbar {
+  display: none;
+}
+
+.top-ten-row button {
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.top-ten-rank {
+  margin-right: 4px;
+  font-family: var(--display);
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 0.8;
+  color: #4a4e5c;
+}
+
+.top-ten-poster {
+  position: relative;
+  width: 104px;
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+  display: flex;
+  align-items: flex-end;
+}
+
+.top-ten-fallback {
+  padding: 10px;
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.top-ten-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Gorizontal qatorlar */
+.new-movies {
+  margin: 0 0 28px;
+}
+
+.new-movies-head {
+  margin-bottom: 12px;
+}
+
+.new-movies-head h3 {
+  font-size: 18px;
+}
+
+.new-movies-head .muted {
+  font-size: 13px;
+}
+
+.new-movies-row {
+  margin: 0 -16px;
+  padding: 0 16px 6px;
+  scroll-padding-inline: 16px;
+}
+
+.new-movie {
+  width: 124px;
+  gap: 6px;
+}
+
+.new-movie-poster {
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.new-movie small {
+  font-size: 12px;
+}
+
+.new-badge {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Tasodifiy kino */
+.random-button {
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.random-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.random-notice {
+  margin: -18px 0 24px;
+  text-align: center;
+  font-size: 13px;
+}
+
+/* Katalog */
+.catalog-title {
+  margin: 4px 0 14px;
+  font-size: 18px;
+}
+
+.movie-card {
+  border-radius: 12px;
+}
+
+.movie-poster {
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.movie-card-info h3 {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.movie-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.filter-chip {
+  min-height: 40px;
+  border-radius: 999px;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.filter-chip.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Obuna sahifasi va xizmat ekranlari */
+.gate-card {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.lock-icon {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+
+.primary-button {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-movies-row,
+  .top-ten-row {
+    scroll-behavior: auto;
+  }
+}

@@ -2,8 +2,8 @@
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
 
-  color: #f4f0ff;
-  background: #090711;
+  color: #f2f1ee;
+  background: #0a0b0d;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -22,7 +22,7 @@
 html {
   min-width: 320px;
   min-height: 100%;
-  background: #090711;
+  background: #0a0b0d;
 }
 
 body {
@@ -32,10 +32,10 @@ body {
   background:
     radial-gradient(
       ellipse at 50% 0%,
-      rgba(95, 53, 170, 0.14),
+      rgba(239, 169, 39, 0.14),
       transparent 47%
     ),
-    #090711;
+    #0a0b0d;
 }
 
 button {
@@ -44,7 +44,7 @@ button {
 }
 
 button:focus-visible {
-  outline: 2px solid #b291ff;
+  outline: 2px solid #f2f1ee;
   outline-offset: 3px;
 }
 
@@ -55,7 +55,7 @@ button:focus-visible {
 
 ::selection {
   color: #ffffff;
-  background: #7542d5;
+  background: #f1b23f;
 }
 
 ::-webkit-scrollbar {
@@ -63,6 +63,6 @@ button:focus-visible {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #33254e;
+  background: #30333d;
   border-radius: 10px;
 }
