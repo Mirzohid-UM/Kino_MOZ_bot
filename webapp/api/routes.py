@@ -269,6 +269,7 @@ async def catalog_movies(
     genre: str | None = Query(default=None, max_length=40),
     decade: int | None = Query(default=None, ge=1880, le=2200),
     category: Annotated[str | None, Query(max_length=20)] = None,
+    year: Annotated[int | None, Query(ge=1880, le=2200)] = None,
     user: dict = Depends(get_current_user),
 ):
     user_id = int(user["id"])
@@ -285,6 +286,7 @@ async def catalog_movies(
             genre=genre,
             decade=decade,
             category=category,
+            year=year,
         )
     else:
         items = await get_catalog_movies(
@@ -293,6 +295,7 @@ async def catalog_movies(
             genre=genre,
             decade=decade,
             category=category,
+            year=year,
         )
 
     await _with_ratings(items)

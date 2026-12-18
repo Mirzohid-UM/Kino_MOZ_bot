@@ -55,9 +55,10 @@ function App() {
   const [catalogRetry, setCatalogRetry] = useState(0)
   const [genre, setGenre] = useState('')
   const [decade, setDecade] = useState(null)
+  const [year, setYear] = useState(null)
   const [category, setCategory] = useState('')
   const [section, setSection] = useState('films')
-  const [facets, setFacets] = useState({ genres: [], decades: [] })
+  const [facets, setFacets] = useState({ genres: [], decades: [], years: [] })
   const [newMovies, setNewMovies] = useState([])
   const [recommended, setRecommended] = useState([])
   const [recommendedBasis, setRecommendedBasis] = useState('genres')
@@ -175,6 +176,7 @@ function App() {
       }
       if (genre) params.set('genre', genre)
       if (decade) params.set('decade', String(decade))
+      if (year) params.set('year', String(year))
       if (category) params.set('category', category)
 
       const response = await getMovies(
@@ -237,7 +239,7 @@ function App() {
     window.clearTimeout(timer)
     controller.abort()
   }
-}, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry, genre, decade, category])
+}, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry, genre, decade, year, category])
 
   // Yangi qo'shilgan 10 kino (xato bo'lsa bu qator shunchaki chiqmaydi).
   useEffect(() => {
@@ -571,10 +573,11 @@ function App() {
       setCatalogOffset(0)
       setGenre('')
       setDecade(null)
+      setYear(null)
       setCategory(value)
     }}
   />
-  {!catalogQuery && !genre && !decade && !category && (
+  {!catalogQuery && !genre && !decade && !year && !category && (
     <>
       <HomeHero movie={newMovies[0]} onOpen={openMovie} />
       <TopTen initData={initData} refreshKey={catalogRetry} onOpen={openMovie} />
@@ -621,6 +624,7 @@ function App() {
     facets={facets}
     genre={genre}
     decade={decade}
+    year={year}
     onGenre={(value) => {
       setCatalogOffset(0)
       setGenre(value)
@@ -628,6 +632,12 @@ function App() {
     onDecade={(value) => {
       setCatalogOffset(0)
       setDecade(value)
+      setYear(null)
+    }}
+    onYear={(value) => {
+      setCatalogOffset(0)
+      setYear(value)
+      setDecade(null)
     }}
   />
   {catalogError && (
