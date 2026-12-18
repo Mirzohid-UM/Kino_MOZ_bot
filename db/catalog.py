@@ -50,12 +50,13 @@ META_SQL = """(
 # Janr / yil filtri: katalogda ko'rinadigan metadata (META_SQL) bo'yicha.
 # $G - janr (NULL = hammasi), $Y - o'n yillik boshi, masalan 2010 (NULL = hammasi),
 # $C - bo'lim (CATEGORIES kaliti, NULL = hammasi).
-def _filter_sql(g: str, y: str, c: str) -> str:
+def _filter_sql(g: str, y: str, c: str, yr: str) -> str:
     return f"""
               AND ({g}::text IS NULL OR md.genres @> ARRAY[{g}::text])
               AND ({c}::text IS NULL OR COALESCE(md.category, 'kino') = {c}::text)
               AND ({y}::int IS NULL
                    OR md.release_year BETWEEN {y}::int AND {y}::int + 9)
+              AND ({yr}::int IS NULL OR md.release_year = {yr}::int)
     """
 
 
@@ -77,6 +78,7 @@ async def get_catalog_movies(
     genre: str | None = None,
     decade: int | None = None,
     category: str | None = None,
+    year: int | None = None,
 ) -> list[dict]:
     """Mini App uchun kinolar katalogini qaytaradi (faqat filmlar).
 
@@ -102,7 +104,7 @@ async def get_catalog_movies(
             FROM movies m
             LEFT JOIN {META_SQL} md ON md.movie_id = m.id
             WHERE m.kind = 'film'
-              {_filter_sql("$3", "$4", "$5")}
+              {_filter_sql("$3", "$4", "$5", "$6")}
               -- bitta kinoning boshqa sifatdagi postlari bitta kartochka
               -- (sifat kino oynasida tanlanadi)
               -- (guruhda kamida ikki xil sifat bo'lsa, eng yangi post qoladi)
@@ -139,6 +141,7 @@ async def get_catalog_movies(
             genre or None,
             _decade(decade),
             category or None,
+            year,
         )
 
     return [dict(row) for row in rows]
@@ -150,6 +153,7 @@ async def search_catalog_movies(
     genre: str | None = None,
     decade: int | None = None,
     category: str | None = None,
+    year: int | None = None,
 ) -> list[dict]:
     """Bot bilan bir xil qidiruv orqali Mini App kinolarini topadi.
 
@@ -166,7 +170,7 @@ async def search_catalog_movies(
     matches = [m for m in matches if m.get("kind", "film") == "film"]
     from db.feedback import collapse_variants
     matches = await collapse_variants(matches)
-    if not (genre or decade or category):
+    if not (genre or decade or category or year):
         matches = matches[:limit]
 
     if not matches:
@@ -201,7 +205,7 @@ async def search_catalog_movies(
                 AND m.kind = 'film'
             LEFT JOIN {META_SQL} md ON md.movie_id = m.id
             WHERE TRUE
-              {_filter_sql("$3", "$4", "$5")}
+              {_filter_sql("$3", "$4", "$5", "$6")}
             ORDER BY requested.position
             """,
             channel_ids,
@@ -209,6 +213,7 @@ async def search_catalog_movies(
             genre or None,
             _decade(decade),
             category or None,
+            year,
         )
 
     return [dict(row) for row in rows][:limit]
@@ -280,7 +285,7 @@ async def get_movie_variants(movie_id: int) -> list[dict]:
 
 
 async def get_catalog_facets(category: str | None = None) -> dict:
-    """Filtr tugmalari: janrlar, o'n yilliklar va bo'limlar (kinolar soni bilan).
+    """Filtr tugmalari: janrlar, yangi yillar, o'n yilliklar va bo'limlar (kinolar soni bilan).
 
     Bo'lim berilsa, janr va yil sonlari faqat shu bo'lim ichida sanaladi;
     bo'limlar sonlari doim butun katalog bo'yicha.
@@ -311,6 +316,20 @@ async def get_catalog_facets(category: str | None = None) -> dict:
             """,
             category,
         )
+        # Yangi kinolar uchun alohida yil tugmalari (o'tgan yildan boshlab)
+        years = await conn.fetch(
+            f"""
+            SELECT md.release_year AS year, COUNT(*) AS n
+            FROM movies m
+            JOIN {META_SQL} md ON md.movie_id = m.id
+            WHERE m.kind = 'film'
+              AND md.release_year >= EXTRACT(YEAR FROM now())::int - 1
+              AND {in_category}
+            GROUP BY 1
+            ORDER BY 1 DESC
+            """,
+            category,
+        )
         categories = await conn.fetch(
             f"""
             SELECT COALESCE(md.category, 'kino') AS key, COUNT(*) AS n
@@ -323,6 +342,7 @@ async def get_catalog_facets(category: str | None = None) -> dict:
     counts = {r["key"]: int(r["n"]) for r in categories}
     return {
         "genres": [{"name": r["name"], "count": int(r["n"])} for r in genres],
+        "years": [{"year": int(r["year"]), "count": int(r["n"])} for r in years],
         "decades": [{"decade": int(r["decade"]), "count": int(r["n"])} for r in decades],
         # Bo'limlar doim bir xil tartibda; bo'shlari (0) ham qaytadi.
         "categories": [{"key": k, "name": v, "count": counts.get(k, 0)}

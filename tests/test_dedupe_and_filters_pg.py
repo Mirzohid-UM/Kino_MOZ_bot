@@ -165,6 +165,38 @@ class DedupeApplyAndFiltersPgTest(PgTestCase):
         self.assertEqual(facets["genres"][0], {"name": "Jangari", "count": 2})
         self.assertEqual([d["decade"] for d in facets["decades"]], [2020, 2000, 1990])
 
+    async def test_exact_year_filter_and_recent_year_facets(self):
+        import datetime
+        from db.catalog import get_catalog_facets, get_catalog_movies, search_catalog_movies
+
+        now = datetime.date.today().year
+        meta = {1: ("Yangi", now), 2: ("O'tgan", now - 1),
+                3: ("Eski", now - 2), 4: ("Kelgusi", now + 1)}
+        ids = {}
+        async with self.pool.acquire() as conn:
+            for mid, (title, year) in meta.items():
+                ids[mid] = await self._post(mid, title)
+                await conn.execute(
+                    "INSERT INTO movie_metadata (movie_id, release_year, genres, review_status) "
+                    "VALUES ($1, $2, '{}', 'approved')", ids[mid], year)
+
+        async def cat(**kw):
+            return sorted(m["id"] for m in await get_catalog_movies(24, 0, **kw))
+
+        self.assertEqual(await cat(year=now), [ids[1]])
+        self.assertEqual(await cat(year=now - 2), [ids[3]])
+        self.assertEqual(await cat(year=1950), [])
+        found = await search_catalog_movies("yangi", 10, year=now - 1)
+        self.assertEqual(found, [])
+
+        facets = await get_catalog_facets()
+        # Faqat o'tgan yildan boshlab: 3 yil oldingi kino yil tugmasida yo'q
+        self.assertEqual(facets["years"], [
+            {"year": now + 1, "count": 1},
+            {"year": now, "count": 1},
+            {"year": now - 1, "count": 1},
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

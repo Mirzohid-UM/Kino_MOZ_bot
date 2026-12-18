@@ -1,4 +1,4 @@
-// Janr va yil (o'n yillik) bo'yicha filtr: gorizontal aylantiriladigan tugmalar.
+// Janr va yil (yangi yillar alohida, eskilari o'n yillik) bo'yicha filtr: gorizontal aylantiriladigan tugmalar.
 function Chip({ active, onClick, children }) {
   return (
     <button
@@ -12,10 +12,11 @@ function Chip({ active, onClick, children }) {
   )
 }
 
-function CatalogFilters({ facets, genre, decade, onGenre, onDecade }) {
+function CatalogFilters({ facets, genre, decade, year, onGenre, onDecade, onYear }) {
   const genres = facets?.genres || []
   const decades = facets?.decades || []
-  if (!genres.length && !decades.length) return null
+  const years = facets?.years || []
+  if (!genres.length && !decades.length && !years.length) return null
 
   return (
     <div className="catalog-filters">
@@ -36,11 +37,20 @@ function CatalogFilters({ facets, genre, decade, onGenre, onDecade }) {
         </div>
       )}
 
-      {decades.length > 0 && (
+      {(decades.length > 0 || years.length > 0) && (
         <div className="filter-row" role="group" aria-label="Yil">
-          <Chip active={!decade} onClick={() => onDecade(null)}>
+          <Chip active={!decade && !year} onClick={() => onDecade(null)}>
             📅 Barcha yillar
           </Chip>
+          {years.map((y) => (
+            <Chip
+              key={`y${y.year}`}
+              active={year === y.year}
+              onClick={() => onYear(year === y.year ? null : y.year)}
+            >
+              {y.year} <small>{y.count}</small>
+            </Chip>
+          ))}
           {decades.map((d) => (
             <Chip
               key={d.decade}
