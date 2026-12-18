@@ -291,7 +291,7 @@ async def list_series(*, offset: int = 0, limit: int = 24) -> tuple[list[dict], 
             "WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.series_id = s.id)")
         rows = await conn.fetch(
             """
-            SELECT s.id, s.name, COUNT(DISTINCT e.season_id::text || ':' || COALESCE(e.episode, -e.id)::text) AS episodes,
+            SELECT s.id, s.name, s.poster_url, s.first_year, COUNT(DISTINCT e.season_id::text || ':' || COALESCE(e.episode, -e.id)::text) AS episodes,
                    COUNT(DISTINCT e.season_id) AS seasons,
                    MAX(e.created_at) AS last_added
             FROM series s
@@ -312,7 +312,7 @@ async def series_cards(ids: list[int]) -> list[dict]:
     async with get_pool().acquire() as conn:
         rows = await conn.fetch(
             """
-            SELECT s.id, s.name, COUNT(DISTINCT e.season_id::text || ':' || COALESCE(e.episode, -e.id)::text) AS episodes,
+            SELECT s.id, s.name, s.poster_url, s.first_year, COUNT(DISTINCT e.season_id::text || ':' || COALESCE(e.episode, -e.id)::text) AS episodes,
                    COUNT(DISTINCT e.season_id) AS seasons,
                    MAX(e.created_at) AS last_added
             FROM series s
@@ -333,6 +333,8 @@ def _card(r) -> dict:
         "episodes": int(r["episodes"]),
         "seasons": int(r["seasons"]),
         "last_added": int(r["last_added"] or 0),
+        "poster_url": r["poster_url"],
+        "year": r["first_year"],
     }
 
 
@@ -340,7 +342,8 @@ async def get_series_detail(series_id: int) -> Optional[dict]:
     """Serial sahifasi: nomi, muqobil nomlari va fasllar bo'yicha barcha qismlar."""
     async with get_pool().acquire() as conn:
         s = await conn.fetchrow(
-            "SELECT id, name FROM series WHERE id = $1", int(series_id))
+            "SELECT id, name, poster_url, overview, first_year, genres "
+            "FROM series WHERE id = $1", int(series_id))
         if not s:
             return None
         aliases = await conn.fetch(
@@ -378,6 +381,10 @@ async def get_series_detail(series_id: int) -> Optional[dict]:
         "id": int(s["id"]),
         "name": s["name"],
         "aliases": [a["alias"] for a in aliases],
+        "poster_url": s["poster_url"],
+        "overview": s["overview"],
+        "year": s["first_year"],
+        "genres": list(s["genres"] or []),
         "episodes": len(rows),
         "seasons": [{"number": n, "episodes": eps} for n, eps in seasons.items()],
     }

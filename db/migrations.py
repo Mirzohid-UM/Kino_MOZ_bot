@@ -1015,6 +1015,21 @@ async def migrate_series_tables(conn) -> None:
         "CREATE INDEX IF NOT EXISTS idx_episodes_series ON episodes (series_id)")
     await conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_series_aliases_norm ON series_aliases (alias_norm)")
+    # TMDB ma'lumoti: poster, tavsif, yil, janrlar. meta_status: auto (TMDB'dan
+    # avtomatik), manual (admin tanlagan), none (topilmadi). meta_checked_at -
+    # oxirgi qidiruv vaqti (NULL - hali qidirilmagan).
+    await conn.execute(
+        """
+        ALTER TABLE series
+            ADD COLUMN IF NOT EXISTS tmdb_id BIGINT,
+            ADD COLUMN IF NOT EXISTS poster_url TEXT,
+            ADD COLUMN IF NOT EXISTS overview TEXT,
+            ADD COLUMN IF NOT EXISTS first_year INTEGER,
+            ADD COLUMN IF NOT EXISTS genres TEXT[],
+            ADD COLUMN IF NOT EXISTS meta_status TEXT,
+            ADD COLUMN IF NOT EXISTS meta_checked_at BIGINT
+        """
+    )
     has_trgm = await conn.fetchval(
         "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")
     if has_trgm:
