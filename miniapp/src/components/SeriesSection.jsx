@@ -15,10 +15,21 @@ function SeriesCard({ item, onOpen }) {
     <button type="button" className="series-card" onClick={() => onOpen(item.id)}>
       <div className="series-cover" style={{ background: tone(item.name) }}>
         <span>{item.name}</span>
+        {item.poster_url && (
+          <img
+            src={item.poster_url}
+            alt=""
+            loading="lazy"
+            onError={(event) => {
+              event.currentTarget.style.display = 'none'
+            }}
+          />
+        )}
       </div>
       <div className="series-card-info">
         <h3>{item.name}</h3>
         <p>
+          {item.year && `${item.year} · `}
           {item.seasons > 1 && `${item.seasons} fasl · `}
           {item.episodes} qism
         </p>
@@ -90,13 +101,23 @@ function SeriesPage({ initData, seriesId, onBack }) {
       {detail && (
         <>
           <div className="series-head" style={{ background: tone(detail.name) }}>
-            <h2>{detail.name}</h2>
-            {detail.aliases.length > 0 && <p>{detail.aliases.join(' · ')}</p>}
-            <span>
-              {detail.seasons.length > 1 && `${detail.seasons.length} fasl · `}
-              {detail.episodes} qism · bepul
-            </span>
+            {detail.poster_url && (
+              <img className="series-poster" src={detail.poster_url} alt={detail.name} />
+            )}
+            <div>
+              <h2>{detail.name}</h2>
+              {detail.aliases.length > 0 && <p>{detail.aliases.join(' · ')}</p>}
+              <span>
+                {detail.year && `${detail.year} · `}
+                {detail.seasons.length > 1 && `${detail.seasons.length} fasl · `}
+                {detail.episodes} qism · bepul
+              </span>
+              {detail.genres?.length > 0 && (
+                <p className="series-genres">{detail.genres.join(', ')}</p>
+              )}
+            </div>
           </div>
+          {detail.overview && <p className="series-overview">{detail.overview}</p>}
 
           {detail.seasons.length > 1 && (
             <nav className="category-chips season-tabs" aria-label="Fasllar">

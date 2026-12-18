@@ -253,3 +253,80 @@ class FixesTest(SeriesCase):
             await apply_fixes(conn, plan)
             self.assertEqual(await conn.fetchval("SELECT COUNT(*) FROM series"), 1)
         self.assertEqual(sorted(r[2] for r in await self.episodes()), [1, 4])
+
+
+class FakeTmdb:
+    """TMDB o'rniga: qidiruv natijalari, fasllar va tarjimalar qo'lda berilgan."""
+
+    def __init__(self):
+        self.shows = {
+            37854: {"name": "One Piece", "original_name": "ワンピース", "popularity": 300,
+                    "first_air_date": "1999-10-20", "poster_path": "/anime.jpg",
+                    "seasons": [{"season_number": 2, "episode_count": 16}],
+                    "genres": [{"id": 16}], "names": []},
+            111110: {"name": "ONE PIECE", "original_name": "ONE PIECE", "popularity": 100,
+                     "first_air_date": "2023-08-31", "poster_path": "/live.jpg",
+                     "seasons": [{"season_number": 2, "episode_count": 8}],
+                     "genres": [{"id": 10759}], "names": []},
+            220000: {"name": "Red Roses", "original_name": "Kızıl Goncalar", "popularity": 50,
+                     "first_air_date": "2023-06-05", "poster_path": "/red.jpg",
+                     "seasons": [], "genres": [{"id": 18}], "names": []},
+            34524: {"name": "Teen Wolf", "original_name": "Teen Wolf", "popularity": 80,
+                    "first_air_date": "2011-06-05", "poster_path": "/wolf.jpg",
+                    "seasons": [], "genres": [{"id": 18}], "names": ["Tungi boʻrilar"]},
+        }
+
+    async def search_tv(self, query, lang="en-US"):
+        from db.utils import normalize
+        q = normalize(query)
+        return [{"id": i, **v} for i, v in self.shows.items()
+                if q and (q in normalize(v["name"]) or q in normalize(v["original_name"])
+                          or q in normalize(v["original_name"].replace("ı", "i"))
+                          or any(q in normalize(n) for n in v["names"]) or q == "tungi")]
+
+    async def tv(self, tmdb_id, lang="en-US"):
+        v = self.shows[int(tmdb_id)]
+        return {**v, "overview": "" if lang == "uz-UZ" else f"About {v['name']}"}
+
+    async def tv_names(self, tmdb_id):
+        return self.shows[int(tmdb_id)]["names"]
+
+
+class SeriesMetaTest(SeriesCase):
+
+    async def test_matching_rules(self):
+        from service.series_meta import match_series
+
+        api = FakeTmdb()
+        # bir xil nom: fasl/qism soni mos kelgani (film-serial, anime emas)
+        found = await match_series(api, "Van Pis", ["One Piece"], {2: 8})
+        self.assertEqual(found["tmdb_id"], 111110)
+        # turkcha harflar
+        found = await match_series(api, "Qizil gʻunchalar", ["Kizil goncalar"], {1: 19})
+        self.assertEqual(found["tmdb_id"], 220000)
+        # o'zbekcha nom faqat tarjimada
+        found = await match_series(api, "Tungi boʻrilar", [], {1: 12})
+        self.assertEqual((found["tmdb_id"], found["via"]), (34524, "tarjima"))
+        # o'xshash, lekin ishonchsiz - olinmaydi
+        self.assertIsNone(await match_series(api, "Ajal oʻyini", [], {1: 22}))
+
+    async def test_lookup_saves_and_api_shows_poster(self):
+        import webapp.api.series_routes as sr
+        from service.series_meta import lookup_and_save
+
+        await self.channel("Van Pis | One Piece 2-mavsum 1-qism", 1)
+        await self.channel("Ajal oʻyini 1-qism", 2)
+        async with self.pool.acquire() as conn:
+            ids = {r["name"]: r["id"] for r in await conn.fetch("SELECT id, name FROM series")}
+            await lookup_and_save(conn, FakeTmdb(), ids["Van Pis"])
+            await lookup_and_save(conn, FakeTmdb(), ids["Ajal oʻyini"])
+            status = dict(await conn.fetch("SELECT name, meta_status FROM series"))
+        self.assertEqual(status, {"Van Pis": "auto", "Ajal oʻyini": "none"})
+
+        items = {i["name"]: i for i in
+                 (await sr.series_list(q=None, limit=24, offset=0, user_id=7))["items"]}
+        self.assertEqual(items["Van Pis"]["poster_url"], "https://image.tmdb.org/t/p/w500/live.jpg")
+        self.assertEqual(items["Van Pis"]["year"], 2023)
+        self.assertIsNone(items["Ajal oʻyini"]["poster_url"])
+        detail = await sr.series_detail(ids["Van Pis"], user_id=7)
+        self.assertEqual((detail["overview"], detail["genres"]), ("About ONE PIECE", ["Jangari"]))

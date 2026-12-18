@@ -88,6 +88,8 @@ async def _save_series_episode(message: types.Message, *, edited: bool,
         return None
     episode_id = await upsert_episode(
         info, channel_id=message.chat.id, message_id=message.message_id, source=source)
+    from service import series_meta
+    series_meta.schedule_for_episode(episode_id)
     logger.info("%s episode id=%s: %r s=%s e=%s (channel=%s msg=%s)",
                 "Updated" if edited else "Added", episode_id, info.name, info.season,
                 info.episode, message.chat.id, message.message_id)

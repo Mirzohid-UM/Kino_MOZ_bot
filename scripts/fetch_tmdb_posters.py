@@ -201,6 +201,23 @@ class Tmdb:
     async def movie(self, tmdb_id: int, lang: str = "en-US") -> dict | None:
         return await self._get(f"/movie/{int(tmdb_id)}", language=lang)
 
+    async def search_tv(self, query: str, lang: str = "en-US") -> list[dict]:
+        data = await self._get("/search/tv", query=query, include_adult="false",
+                               language=lang)
+        return (data or {}).get("results", [])
+
+    async def tv(self, tmdb_id: int, lang: str = "en-US") -> dict | None:
+        return await self._get(f"/tv/{int(tmdb_id)}", language=lang)
+
+    async def tv_names(self, tmdb_id: int) -> list[str]:
+        """Serialning barcha nomlari: muqobil nomlar va tarjimalar (uz, ru, tr...)."""
+        d = await self._get(f"/tv/{int(tmdb_id)}", language="en-US",
+                            append_to_response="alternative_titles,translations") or {}
+        out = [t.get("title") for t in (d.get("alternative_titles") or {}).get("results", [])]
+        out += [(t.get("data") or {}).get("name")
+                for t in (d.get("translations") or {}).get("translations", [])]
+        return [t for t in out if t]
+
     async def overview(self, tmdb_id: int) -> str:
         """Tavsif: o'zbekcha, bo'lmasa inglizcha. Ruscha hech qachon olinmaydi."""
         for lang in ("uz-UZ", "en-US"):
