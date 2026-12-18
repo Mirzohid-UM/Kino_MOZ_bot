@@ -49,7 +49,11 @@ async def _upsert(conn, info: EpisodeInfo, channel_id, message_id, source) -> in
         int(channel_id), int(message_id),
     )
 
-    series_id = await conn.fetchval(
+    series_id = await _find_series(conn, info)
+    if series_id is not None:
+        await conn.execute("UPDATE series SET updated_at = $2 WHERE id = $1", series_id, now)
+    else:
+        series_id = await conn.fetchval(
         """
         INSERT INTO series (name, name_norm, created_at, updated_at)
         VALUES ($1, $2, $3, $3)
@@ -57,7 +61,7 @@ async def _upsert(conn, info: EpisodeInfo, channel_id, message_id, source) -> in
         RETURNING id
         """,
         info.name[:200], info.name_norm[:200], now,
-    )
+        )
 
     for alias in info.aliases:
         alias_norm = normalize(alias)
@@ -105,6 +109,26 @@ async def _upsert(conn, info: EpisodeInfo, channel_id, message_id, source) -> in
     return int(episode_id)
 
 
+async def _find_series(conn, info: EpisodeInfo):
+    """Mavjud serial: nomi bir xil, yoki nomi boshqa serialning muqobil nomi
+    ("Wednesday" -> "Venzday | Wednesday"), yoki muqobil nomi boshqa serialning nomi."""
+    alias_norms = [k for k in (normalize(a) for a in info.aliases) if k]
+    return await conn.fetchval(
+        """
+        SELECT id FROM (
+            SELECT id, 0 AS rank FROM series WHERE name_norm = $1
+            UNION ALL
+            SELECT series_id, 1 FROM series_aliases WHERE alias_norm = $1
+            UNION ALL
+            SELECT id, 2 FROM series WHERE name_norm = ANY($2::text[])
+        ) found
+        ORDER BY rank, id
+        LIMIT 1
+        """,
+        info.name_norm[:200], alias_norms,
+    )
+
+
 async def _drop_empty(conn, series_id: int) -> None:
     await conn.execute(
         """
@@ -137,6 +161,49 @@ async def delete_episode_by_post(*, channel_id: int, message_id: int) -> bool:
                 return False
             await _drop_empty(conn, series_id)
     return True
+
+
+async def merge_series(conn, src_id: int, dst_id: int) -> int:
+    """src serialning qismlari va muqobil nomlari dst ga o'tadi, src o'chiriladi.
+
+    Qaytaradi: ko'chirilgan qismlar soni. src nomi dst ga muqobil nom bo'ladi.
+    """
+    src_id, dst_id = int(src_id), int(dst_id)
+    if src_id == dst_id:
+        return 0
+    async with conn.transaction():
+        src = await conn.fetchrow("SELECT name, name_norm FROM series WHERE id = $1", src_id)
+        dst = await conn.fetchrow("SELECT name_norm FROM series WHERE id = $1", dst_id)
+        if not src or not dst:
+            return 0
+        moved = await conn.fetchval(
+            "SELECT COUNT(*) FROM episodes WHERE series_id = $1", src_id)
+        for se in await conn.fetch(
+                "SELECT id, number FROM seasons WHERE series_id = $1", src_id):
+            target = await conn.fetchval(
+                """
+                INSERT INTO seasons (series_id, number) VALUES ($1, $2)
+                ON CONFLICT (series_id, number) DO UPDATE SET number = EXCLUDED.number
+                RETURNING id
+                """,
+                dst_id, se["number"],
+            )
+            await conn.execute(
+                "UPDATE episodes SET series_id = $1, season_id = $2 WHERE season_id = $3",
+                dst_id, target, se["id"])
+        aliases = [(r["alias"], r["alias_norm"]) for r in await conn.fetch(
+            "SELECT alias, alias_norm FROM series_aliases WHERE series_id = $1", src_id)]
+        aliases.append((src["name"], src["name_norm"]))
+        for alias, norm in aliases:
+            if norm != dst["name_norm"]:
+                await conn.execute(
+                    """
+                    INSERT INTO series_aliases (series_id, alias, alias_norm)
+                    VALUES ($1, $2, $3) ON CONFLICT (series_id, alias_norm) DO NOTHING
+                    """,
+                    dst_id, alias, norm)
+        await conn.execute("DELETE FROM series WHERE id = $1", src_id)
+    return int(moved or 0)
 
 
 # ------------------------------------------------------------------
@@ -224,7 +291,7 @@ async def list_series(*, offset: int = 0, limit: int = 24) -> tuple[list[dict], 
             "WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.series_id = s.id)")
         rows = await conn.fetch(
             """
-            SELECT s.id, s.name, COUNT(e.id) AS episodes,
+            SELECT s.id, s.name, COUNT(DISTINCT e.season_id::text || ':' || COALESCE(e.episode, -e.id)::text) AS episodes,
                    COUNT(DISTINCT e.season_id) AS seasons,
                    MAX(e.created_at) AS last_added
             FROM series s
@@ -245,7 +312,7 @@ async def series_cards(ids: list[int]) -> list[dict]:
     async with get_pool().acquire() as conn:
         rows = await conn.fetch(
             """
-            SELECT s.id, s.name, COUNT(e.id) AS episodes,
+            SELECT s.id, s.name, COUNT(DISTINCT e.season_id::text || ':' || COALESCE(e.episode, -e.id)::text) AS episodes,
                    COUNT(DISTINCT e.season_id) AS seasons,
                    MAX(e.created_at) AS last_added
             FROM series s
@@ -279,13 +346,22 @@ async def get_series_detail(series_id: int) -> Optional[dict]:
         aliases = await conn.fetch(
             "SELECT alias FROM series_aliases WHERE series_id = $1 ORDER BY id",
             int(series_id))
+        # Bir qism ikki marta joylangan bo'lsa (ikki kanalda yoki qayta post),
+        # bittasi ko'rsatiladi: seriallar kanalidagisi, keyin eng oxirgisi.
         rows = await conn.fetch(
             """
-            SELECT e.id, e.episode, se.number AS season
-            FROM episodes e
-            JOIN seasons se ON se.id = e.season_id
-            WHERE e.series_id = $1
-            ORDER BY se.number, e.episode NULLS LAST, e.message_id
+            SELECT id, episode, season FROM (
+                SELECT e.id, e.episode, e.message_id, se.number AS season,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY se.number, COALESCE(e.episode, -e.id)
+                           ORDER BY (e.source = 'channel') DESC, e.message_id DESC
+                       ) AS pick
+                FROM episodes e
+                JOIN seasons se ON se.id = e.season_id
+                WHERE e.series_id = $1
+            ) x
+            WHERE pick = 1
+            ORDER BY season, episode NULLS LAST, message_id
             """,
             int(series_id),
         )
@@ -436,5 +512,5 @@ async def content_counts() -> dict:
 __all__ = [
     "upsert_episode", "delete_episode_by_post", "get_series", "list_seasons",
     "list_episodes", "get_episode", "search_series", "content_counts",
-    "list_series", "series_cards", "get_series_detail",
+    "list_series", "series_cards", "get_series_detail", "merge_series",
 ]

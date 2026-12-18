@@ -28,6 +28,26 @@ _MARKERS = re.compile(
 )
 _TRAILING_NUM = re.compile(r"(?:^|\s)(\d{1,3})\s*$")
 _EDGE_JUNK = " -–—|:;.,_/📂📁🎬🎥🎞"
+# Muqobil nom emas: "Nomi:" yorlig'i, bo'sh qavs/qo'shtirnoq, "Final" kabi so'zlar
+_ALIAS_LABEL = re.compile(r"^\s*(?:nomi|name|название)\s*:\s*", re.I)
+_ALIAS_WRAP = re.compile(r"[\"«»“”„()\[\]]+")
+_NOT_ALIASES = {"final", "finali", "yakuniy", "yakuniy qism", "trailer", "treyler"}
+
+
+def clean_alias(alias: str, name_norm: str) -> str | None:
+    """Muqobil nomni tozalaydi; serial nomining bir qismi yoki shovqin bo'lsa None."""
+    a = _ALIAS_WRAP.sub(" ", _ALIAS_LABEL.sub("", alias or ""))
+    a = re.sub(r"\s+", " ", a).strip(_EDGE_JUNK + " ")
+    key = normalize(a)
+    if not key or len(key) < 3 or key.isdigit():
+        return None
+    words = key.split()
+    if key in _NOT_ALIASES or (words[0].isdigit() and " ".join(words[1:]) in _NOT_ALIASES):
+        return None
+    # "Godzilla: maxluqlar merosi" ning "maxluqlar merosi" qismi - muqobil nom emas
+    if key in name_norm or name_norm in key:
+        return None
+    return a
 
 
 @dataclass(frozen=True)
@@ -92,7 +112,8 @@ def parse_episode_post(caption: str | None) -> Optional[EpisodeInfo]:
         alias, alias_ep = series_name(a)
         if episode is None and alias_ep is not None:
             episode = alias_ep          # "Qasoskorlar | Avengers 2"
-        key = normalize(alias)
+        alias = clean_alias(alias, name_norm)
+        key = normalize(alias) if alias else ""
         if key and key not in seen:
             seen.add(key)
             aliases.append(alias)
