@@ -188,3 +188,68 @@ class ImportTest(SeriesCase):
         self.assertIn(("Lyuter", 2, 3, KINO, 6, "kino_import"), await self.episodes())
         self.assertIn(("Jigar", 1, 2, SERIAL, 9, "serial_import"), await self.episodes())
         self.assertEqual(alias, "Heart")
+
+
+class FixesTest(SeriesCase):
+
+    async def test_alias_cleaning(self):
+        from service.episodes import clean_alias, parse_episode_post
+
+        self.assertIsNone(clean_alias("Final", "gassol"))
+        self.assertIsNone(clean_alias("12 Final", "biz barchamiz olikmiz"))
+        self.assertIsNone(clean_alias("maxluqlar merosi", "godzilla maxluqlar merosi"))
+        self.assertEqual(clean_alias('Nomi: "Wednesday" ( )', "venzday"), "Wednesday")
+        info = parse_episode_post("Qizil gʻunchalar | Kizil goncalar\nMavsum: 2\nQism: 7")
+        self.assertEqual((info.name, info.season, info.episode, info.aliases),
+                         ("Qizil gʻunchalar", 2, 7, ["Kizil goncalar"]))
+
+    async def test_name_matching_alias_joins_existing_series(self):
+        await self.channel("Venzday | Wednesday 1-mavsum 1-qism", 1)
+        await self.channel("Wednesday 1-mavsum 2-qism", 5, chat=KINO)   # serial deb aniqlanadi
+        await self.channel("Wednesday | Venzday 1-mavsum 3-qism", 2)
+        names = {r[0] for r in await self.episodes()}
+        self.assertEqual(names, {"Venzday"})
+
+    async def test_detail_hides_duplicate_episodes(self):
+        import webapp.api.series_routes as sr
+
+        await self.channel("🎬 Derryga xush kelibsiz\n📂 1-fasl 1-qism", 7, chat=KINO)
+        await self.channel("Derryga xush kelibsiz 1-fasl 1-qism", 3)
+        await self.channel("Derryga xush kelibsiz 1-fasl 2-qism", 4)
+        await self.channel("Derryga xush kelibsiz 1-fasl 2-qism", 9)      # qayta joylangan
+        item = (await sr.series_list(q=None, limit=24, offset=0, user_id=7))["items"][0]
+        self.assertEqual(item["episodes"], 2)
+        eps = (await sr.series_detail(item["id"], user_id=7))["seasons"][0]["episodes"]
+        self.assertEqual([e["label"] for e in eps], [1, 2])
+        async with self.pool.acquire() as conn:
+            picked = await conn.fetch(
+                "SELECT channel_id, message_id FROM episodes WHERE id = ANY($1::bigint[]) "
+                "ORDER BY message_id", [e["id"] for e in eps])
+        # seriallar kanalidagisi va eng oxirgisi tanlanadi
+        self.assertEqual([tuple(r) for r in picked], [(SERIAL, 3), (SERIAL, 9)])
+
+    async def test_fix_script_merges_and_drops_bad_aliases(self):
+        from scripts.fix_series_data import apply_fixes, plan_fixes
+
+        await self.channel("Venzday | Wednesday 1-mavsum 1-qism", 1)
+        async with self.pool.acquire() as conn:
+            # eski ma'lumot: alohida "Wednesday" serial va keraksiz muqobil nom
+            sid = await conn.fetchval(
+                "INSERT INTO series (name, name_norm, created_at, updated_at) "
+                "VALUES ('Wednesday', 'wednesday', 0, 0) RETURNING id")
+            se = await conn.fetchval(
+                "INSERT INTO seasons (series_id, number) VALUES ($1, 1) RETURNING id", sid)
+            await conn.execute(
+                "INSERT INTO episodes (series_id, season_id, episode, title_raw, channel_id,"
+                " message_id, source, created_at, updated_at)"
+                " VALUES ($1, $2, 4, 'Wednesday', $3, 50, 'kino_import', 0, 0)", sid, se, KINO)
+            await conn.execute(
+                "INSERT INTO series_aliases (series_id, alias, alias_norm) "
+                "VALUES ($1, 'Final', 'final')", sid)
+            plan = await plan_fixes(conn)
+            self.assertEqual([a["alias"] for a in plan["bad_aliases"]], ["Final"])
+            self.assertEqual([(m["src_name"], m["dst_name"]) for m in plan["merges"]],
+                             [("Wednesday", "Venzday")])
+            await apply_fixes(conn, plan)
+            self.assertEqual(await conn.fetchval("SELECT COUNT(*) FROM series"), 1)
+        self.assertEqual(sorted(r[2] for r in await self.episodes()), [1, 4])
