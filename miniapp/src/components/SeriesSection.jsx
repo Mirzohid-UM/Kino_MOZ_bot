@@ -21,7 +21,7 @@ function tone(name) {
   return `hsl(${h} 32% 24%)`
 }
 
-function SeriesCard({ item, onOpen }) {
+export function SeriesCard({ item, onOpen }) {
   return (
     <button type="button" className="series-card" onClick={() => onOpen(item.id)}>
       <div className="series-cover" style={{ background: tone(item.name) }}>
@@ -49,7 +49,14 @@ function SeriesCard({ item, onOpen }) {
   )
 }
 
-function SeriesPage({ initData, seriesId, isAdmin, onChanged, onBack }) {
+export function SeriesPage({
+  initData,
+  seriesId,
+  isAdmin,
+  onChanged,
+  onBack,
+  backLabel = '← Seriallar',
+}) {
   const [result, setResult] = useState({ id: null, detail: null, error: '' })
   const [season, setSeason] = useState(null)
   const [sendingId, setSendingId] = useState(null)
@@ -103,7 +110,7 @@ function SeriesPage({ initData, seriesId, isAdmin, onChanged, onBack }) {
   return (
     <section className="series-page">
       <button type="button" className="series-back" onClick={onBack}>
-        ← Seriallar
+        {backLabel}
       </button>
 
       {loading && (
@@ -204,24 +211,21 @@ function SeriesPage({ initData, seriesId, isAdmin, onChanged, onBack }) {
 }
 
 function SeriesSection({ initData, isAdmin }) {
-  const [input, setInput] = useState('')
-  const [query, setQuery] = useState('')
   const [offset, setOffset] = useState(0)
   const [page, setPage] = useState({ key: null, items: [], total: 0, error: '' })
   const [openId, setOpenId] = useState(null)
 
-  const key = `${query}|${offset}`
+  const key = String(offset)
 
   useEffect(() => {
     const controller = new AbortController()
     const params = new URLSearchParams({ limit: String(PAGE), offset: String(offset) })
-    if (query) params.set('q', query)
     getSeriesList(initData, params, controller.signal)
       .then(async (response) => {
         const body = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(body.detail || 'Seriallar yuklanmadi.')
         setPage((prev) => ({
-          key: `${query}|${offset}`,
+          key: String(offset),
           items: offset > 0 ? [...prev.items, ...body.items] : body.items,
           total: body.total,
           error: '',
@@ -229,10 +233,10 @@ function SeriesSection({ initData, isAdmin }) {
       })
       .catch((error) => {
         if (error.name === 'AbortError') return
-        setPage((prev) => ({ ...prev, key: `${query}|${offset}`, error: error.message }))
+        setPage((prev) => ({ ...prev, key: String(offset), error: error.message }))
       })
     return () => controller.abort()
-  }, [initData, query, offset])
+  }, [initData, offset])
 
   // Tahrirdan keyin ro'yxatdagi kartochka ham yangilanadi.
   function updateCard(id, changes) {
@@ -264,37 +268,16 @@ function SeriesSection({ initData, isAdmin }) {
   }
 
   const loading = page.key !== key
-  const hasMore = !query && page.items.length < page.total
+  const hasMore = page.items.length < page.total
 
   return (
     <section className="catalog-section series-section">
-      <form
-        className="catalog-search"
-        onSubmit={(event) => {
-          event.preventDefault()
-          setOffset(0)
-          setQuery(input.trim())
-        }}
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input
-          type="search"
-          aria-label="Serial qidirish"
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          placeholder="Serial nomi, lotin yoki kirillda"
-          maxLength={100}
-        />
-        <button type="submit">Qidirish</button>
-      </form>
-
-      <h2 className="catalog-title">{query ? `“${query}”` : 'Seriallar'}</h2>
+      <h2 className="catalog-title">Seriallar</h2>
 
       {page.error && !loading && <p className="catalog-end">{page.error}</p>}
       {!loading && !page.error && page.items.length === 0 && (
         <div className="empty-catalog">
           <h3>Serial topilmadi</h3>
-          <p className="muted">Boshqa nom bilan qidirib ko‘ring.</p>
         </div>
       )}
 

@@ -19,7 +19,6 @@ import Brand from './components/Brand'
 import MovieModal from './components/MovieModal'
 import CatalogFilters from './components/CatalogFilters'
 import MovieRow from './components/MovieRow'
-import GenreAlerts from './components/GenreAlerts'
 import Footer from './components/Footer'
 import SubscriptionGate from './components/SubscriptionGate'
 import MovieCard from './components/MovieCard'
@@ -28,6 +27,9 @@ import TopTen from './components/TopTen'
 import CategoryChips from './components/CategoryChips'
 import SectionTabs from './components/SectionTabs'
 import SeriesSection from './components/SeriesSection'
+import BottomNav from './components/BottomNav'
+import SearchSection from './components/SearchSection'
+import ProfileSection from './components/ProfileSection'
 // Botdagi "Izohlar" va "Yangi kino" tugmalari: ?movie=<id> shu kinoni ochadi.
 const LINKED_MOVIE = Number(
   new URLSearchParams(window.location.search).get('movie'),
@@ -45,8 +47,10 @@ function App() {
 
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
-  const [searchInput, setSearchInput] = useState('')
-  const [catalogQuery, setCatalogQuery] = useState('')
+  const [tab, setTab] = useState('home')
+  const [searchQuery, setSearchQuery] = useState('')
+  // Admin tahriri yoki o'chirishidan keyin qidiruv natijasi qayta olinadi.
+  const [contentVersion, setContentVersion] = useState(0)
   const [catalogOffset, setCatalogOffset] = useState(0)
   const [movies, setMovies] = useState([])
   const [catalogLoading, setCatalogLoading] = useState(false)
@@ -171,9 +175,6 @@ function App() {
         offset: String(catalogOffset),
       })
 
-      if (catalogQuery) {
-        params.set('q', catalogQuery)
-      }
       if (genre) params.set('genre', genre)
       if (decade) params.set('decade', String(decade))
       if (year) params.set('year', String(year))
@@ -220,9 +221,7 @@ function App() {
         ]
       })
 
-      // Qidiruv API offset'ni qo'llamaydi (bitta sahifa qaytaradi),
-      // shuning uchun qidiruvda "Yana" tugmasi bo'lmaydi.
-      setHasMore(!catalogQuery && result.items.length === 24)
+      setHasMore(result.items.length === 24)
     } catch (error) {
       if (!cancelled && error.name !== 'AbortError') {
         setCatalogError(error.message)
@@ -232,14 +231,14 @@ function App() {
         setCatalogLoading(false)
       }
     }
-  }, catalogQuery ? 300 : 0)
+  }, 0)
 
   return () => {
     cancelled = true
     window.clearTimeout(timer)
     controller.abort()
   }
-}, [state.kind, initData, catalogQuery, catalogOffset, catalogRetry, genre, decade, year, category])
+}, [state.kind, initData, catalogOffset, catalogRetry, genre, decade, year, category])
 
   // Yangi qo'shilgan 10 kino (xato bo'lsa bu qator shunchaki chiqmaydi).
   useEffect(() => {
@@ -527,45 +526,131 @@ function App() {
     ? `Obuna: ${shortRemaining(data.subscription.remaining_seconds)}`
     : undefined
 
-  // Seriallar bepul: obunasiz foydalanuvchi ham ko'radi.
-  if ((subscribed || state.kind === 'gate') && section === 'series' && initData) {
+  const isAdmin = Boolean(data?.user?.is_admin)
+  const inApp = (subscribed || state.kind === 'gate') && Boolean(initData)
+
+  function changeTab(next) {
+    setTab(next)
+    window.scrollTo(0, 0)
+  }
+  const bottomNav = inApp ? <BottomNav value={tab} onChange={changeTab} /> : null
+
+  const movieModal = selectedMovieId !== null && (
+      <MovieModal
+        selectedMovie={selectedMovie}
+        detailLoading={detailLoading}
+        detailError={detailError}
+        watching={watching}
+        watchNotice={watchNotice}
+        onClose={() => setSelectedMovieId(null)}
+        onWatch={handleWatch}
+        initData={initData}
+        isAdmin={Boolean(state.data?.user?.is_admin)}
+        onLaterChanged={() => setLaterVersion((value) => value + 1)}
+        onRated={() => setTasteVersion((value) => value + 1)}
+        onEdited={(ids, updated) => {
+          if (!updated) return
+          setContentVersion((value) => value + 1)
+          // Oyna, katalog va "Yangi" qatorida darhol yangilanadi.
+          const changed = new Set(ids)
+          const fields = {
+            title: updated.title,
+            release_year: updated.release_year,
+            genres: updated.genres,
+          }
+          const apply = (list) =>
+            list.map((m) => (changed.has(m.id) ? { ...m, ...fields } : m))
+          setSelectedMovie((current) =>
+            current ? { ...current, ...fields, description: updated.description } : current,
+          )
+          setMovies(apply)
+          setNewMovies(apply)
+          setRecommended(apply)
+          setWatchLater(apply)
+        }}
+        onPosterChanged={(ids, posterUrl) => {
+          // Yangi poster: oyna, katalog va "Yangi" qatorida darhol ko'rinadi.
+          setContentVersion((value) => value + 1)
+          const changed = new Set(ids)
+          const apply = (list) =>
+            list.map((m) => (changed.has(m.id) ? { ...m, poster_url: posterUrl } : m))
+          setSelectedMovie((current) =>
+            current ? { ...current, poster_url: posterUrl } : current,
+          )
+          setMovies(apply)
+          setNewMovies(apply)
+          setRecommended(apply)
+          setWatchLater(apply)
+        }}
+        onDeleted={(deletedId) => {
+          setSelectedMovieId(null)
+          setContentVersion((value) => value + 1)
+          // Variant o'chsa, katalogdagi kartochka boshqa variant bilan qolishi
+          // mumkin: ro'yxatni qayta yuklaymiz.
+          setMovies((current) => current.filter((m) => m.id !== deletedId))
+          setNewMovies((current) => current.filter((m) => m.id !== deletedId))
+          setCatalogRetry((value) => value + 1)
+        }}
+       />)
+
+  if (inApp && tab !== 'home') {
     return (
-      <main className="app-shell">
+      <main className="app-shell has-nav">
+        <Brand badge={badge} />
+        {tab === 'search' ? (
+          <SearchSection
+            initData={initData}
+            isAdmin={isAdmin}
+            query={searchQuery}
+            onQuery={setSearchQuery}
+            canSearchMovies={subscribed}
+            refreshKey={`${catalogRetry}:${contentVersion}`}
+            onOpenMovie={openMovie}
+            onDenied={loadMe}
+          />
+        ) : (
+          <ProfileSection
+            initData={initData}
+            user={data.user}
+            subscription={data.subscription}
+            subscribed={subscribed}
+            watchLater={watchLater}
+            onOpenMovie={openMovie}
+            request={request}
+            buttonDisabled={buttonDisabled}
+            buttonText={buttonText}
+            sending={sending}
+            notice={notice}
+            onRequest={handleRequest}
+          />
+        )}
+        {movieModal}
+        <Footer />
+        {bottomNav}
+      </main>
+    )
+  }
+
+  // Seriallar bepul: obunasiz foydalanuvchi ham ko'radi.
+  if (inApp && section === 'series') {
+    return (
+      <main className="app-shell has-nav">
         <Brand badge={badge} />
         <SectionTabs value={section} onChange={setSection} />
-        <SeriesSection initData={initData} isAdmin={Boolean(data?.user?.is_admin)} />
+        <SeriesSection initData={initData} isAdmin={isAdmin} />
         <Footer />
+        {bottomNav}
       </main>
     )
   }
 
   if (state.kind === 'active') {
     return (
-      <main className="app-shell">
+      <main className="app-shell has-nav">
         <Brand badge={badge} />
         <SectionTabs value={section} onChange={setSection} />
 
         <section className="catalog-section">
-  <form
-    className="catalog-search"
-    onSubmit={(event) => {
-      event.preventDefault()
-      setCatalogOffset(0)
-      setCatalogQuery(searchInput.trim())
-    }}
-  >
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-    <input
-      type="search"
-      aria-label="Kino qidirish"
-      value={searchInput}
-      onChange={(event) => {
-        setSearchInput(event.target.value)
-      }}
-      placeholder="Kino nomi, lotin yoki kirillda"
-      maxLength={100}/>
-    <button type="submit">Qidirish</button>
-  </form>
   <CategoryChips
     categories={facets.categories}
     value={category}
@@ -577,7 +662,7 @@ function App() {
       setCategory(value)
     }}
   />
-  {!catalogQuery && !genre && !decade && !year && !category && (
+  {!genre && !decade && !year && !category && (
     <>
       <HomeHero movie={newMovies[0]} onOpen={openMovie} />
       <TopTen initData={initData} refreshKey={catalogRetry} onOpen={openMovie} />
@@ -585,11 +670,6 @@ function App() {
         title="Eng yangilari"
         badge="YANGI"
         movies={newMovies.slice(1)}
-        onOpen={openMovie}
-      />
-      <MovieRow
-        title="Keyin ko‘raman"
-        movies={watchLater}
         onOpen={openMovie}
       />
       <MovieRow
@@ -612,13 +692,10 @@ function App() {
         {randomBusy ? 'Tanlanmoqda...' : 'Tasodifiy kino'}
       </button>
       {randomNotice && <p className="muted random-notice">{randomNotice}</p>}
-      <GenreAlerts initData={initData} />
     </>
   )}
   <h2 className="catalog-title">
-    {catalogQuery
-      ? `“${catalogQuery}” bo‘yicha`
-      : facets.categories?.find((c) => c.key === category)?.name || 'Barcha kinolar'}
+    {facets.categories?.find((c) => c.key === category)?.name || 'Barcha kinolar'}
   </h2>
   <CatalogFilters
     facets={facets}
@@ -649,66 +726,12 @@ function App() {
       </button>
     </div>
   )}
-    {selectedMovieId !== null && (
-      <MovieModal
-        selectedMovie={selectedMovie}
-        detailLoading={detailLoading}
-        detailError={detailError}
-        watching={watching}
-        watchNotice={watchNotice}
-        onClose={() => setSelectedMovieId(null)}
-        onWatch={handleWatch}
-        initData={initData}
-        isAdmin={Boolean(state.data?.user?.is_admin)}
-        onLaterChanged={() => setLaterVersion((value) => value + 1)}
-        onRated={() => setTasteVersion((value) => value + 1)}
-        onEdited={(ids, updated) => {
-          if (!updated) return
-          // Oyna, katalog va "Yangi" qatorida darhol yangilanadi.
-          const changed = new Set(ids)
-          const fields = {
-            title: updated.title,
-            release_year: updated.release_year,
-            genres: updated.genres,
-          }
-          const apply = (list) =>
-            list.map((m) => (changed.has(m.id) ? { ...m, ...fields } : m))
-          setSelectedMovie((current) =>
-            current ? { ...current, ...fields, description: updated.description } : current,
-          )
-          setMovies(apply)
-          setNewMovies(apply)
-          setRecommended(apply)
-          setWatchLater(apply)
-        }}
-        onPosterChanged={(ids, posterUrl) => {
-          // Yangi poster: oyna, katalog va "Yangi" qatorida darhol ko'rinadi.
-          const changed = new Set(ids)
-          const apply = (list) =>
-            list.map((m) => (changed.has(m.id) ? { ...m, poster_url: posterUrl } : m))
-          setSelectedMovie((current) =>
-            current ? { ...current, poster_url: posterUrl } : current,
-          )
-          setMovies(apply)
-          setNewMovies(apply)
-          setRecommended(apply)
-          setWatchLater(apply)
-        }}
-        onDeleted={(deletedId) => {
-          setSelectedMovieId(null)
-          // Variant o'chsa, katalogdagi kartochka boshqa variant bilan qolishi
-          // mumkin: ro'yxatni qayta yuklaymiz.
-          setMovies((current) => current.filter((m) => m.id !== deletedId))
-          setNewMovies((current) => current.filter((m) => m.id !== deletedId))
-          setCatalogRetry((value) => value + 1)
-        }}
-       />)}
     {!catalogLoading && movies.length === 0 && !catalogError && (
     <div className="empty-catalog">
       <span>🎞️</span>
       <h3>Kino topilmadi</h3>
       <p className="muted">
-        Boshqa nom bilan qidirib ko‘ring.
+        Boshqa bo‘lim yoki filtrni tanlang.
       </p>
     </div>
   )}
@@ -742,12 +765,15 @@ function App() {
       </p>
     )}
     </section>
+        {movieModal}
         <Footer />
+        {bottomNav}
  </main>
     )
   }
   return (
   <SubscriptionGate
+    nav={bottomNav}
     tabs={initData ? <SectionTabs value={section} onChange={setSection} /> : null}
     request={request}
     sending={sending}

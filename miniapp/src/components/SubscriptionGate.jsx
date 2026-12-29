@@ -4,6 +4,7 @@ import Brand from './Brand'
 import Footer from './Footer'
 
 function SubscriptionGate({
+  nav,
   tabs,
   request,
   sending,
@@ -13,7 +14,7 @@ function SubscriptionGate({
   onRequest,
 }) {
   return (
-    <main className="app-shell">
+    <main className={nav ? 'app-shell has-nav' : 'app-shell'}>
       <Brand />
       {tabs}
 
@@ -113,6 +114,7 @@ function SubscriptionGate({
       </section>
 
       <Footer />
+      {nav}
     </main>
   )
 }
