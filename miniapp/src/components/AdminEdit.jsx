@@ -9,8 +9,11 @@ const GENRES = [
 ]
 const MAX_GENRES = 6
 
-// Faqat admin: nom, tavsif, yil va janrlarni tahrirlash (hamma sifatlariga).
-function AdminEdit({ movie, initData, onSaved }) {
+const MOVIE_NOTE =
+  'Kanaldagi post matni o‘zgarmaydi: faqat bot va ilova ma’lumoti. Eski nom bilan qidirsa ham topiladi.'
+
+// Faqat admin: nom, tavsif, yil va janrlarni tahrirlash (kino yoki serial).
+function AdminEdit({ movie, initData, onSaved, send = editMovie, note = MOVIE_NOTE }) {
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState(movie.title || '')
   const [description, setDescription] = useState(movie.description || '')
@@ -56,7 +59,7 @@ function AdminEdit({ movie, initData, onSaved }) {
     setBusy(true)
     setNotice('')
     try {
-      const response = await editMovie(movie.id, initData, changes)
+      const response = await send(movie.id, initData, changes)
       const result = await response.json().catch(() => ({}))
       if (!response.ok) {
         const detail = Array.isArray(result.detail)
@@ -66,7 +69,7 @@ function AdminEdit({ movie, initData, onSaved }) {
       }
       setNotice('✅ Saqlandi.')
       setOpen(false)
-      onSaved(result.ids || [movie.id], result.movie)
+      onSaved(result.ids || [movie.id], result.movie || result.series)
     } catch (err) {
       setNotice(`❌ ${err.message}`)
     } finally {
@@ -126,10 +129,7 @@ function AdminEdit({ movie, initData, onSaved }) {
           ))}
         </div>
       </div>
-      <p className="muted">
-        Kanaldagi post matni o‘zgarmaydi: faqat bot va ilova ma’lumoti. Eski nom
-        bilan qidirsa ham topiladi.
-      </p>
+      <p className="muted">{note}</p>
       <div className="admin-edit-actions">
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Saqlanmoqda...' : '💾 Saqlash'}

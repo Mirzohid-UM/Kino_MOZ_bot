@@ -533,7 +533,7 @@ function App() {
       <main className="app-shell">
         <Brand badge={badge} />
         <SectionTabs value={section} onChange={setSection} />
-        <SeriesSection initData={initData} />
+        <SeriesSection initData={initData} isAdmin={Boolean(data?.user?.is_admin)} />
         <Footer />
       </main>
     )

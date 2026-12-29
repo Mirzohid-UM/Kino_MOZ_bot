@@ -17,7 +17,8 @@ async def plan_fixes(conn) -> dict:
     bad_aliases = []
     for r in await conn.fetch(
             """SELECT a.id, a.alias, s.name, s.name_norm FROM series_aliases a
-               JOIN series s ON s.id = a.series_id ORDER BY a.id"""):
+               JOIN series s ON s.id = a.series_id
+               WHERE NOT a.hidden ORDER BY a.id"""):
         if clean_alias(r["alias"], r["name_norm"]) is None:
             bad_aliases.append(dict(r))
     merges = [dict(r) for r in await conn.fetch(

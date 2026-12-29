@@ -368,25 +368,9 @@ POSTER_MAX_BYTES = 5 * 1024 * 1024
 _IMAGE_MAGIC = (b"\xff\xd8\xff", b"\x89PNG", b"RIFF")  # jpeg, png, webp
 
 
-@router.post("/api/movies/{movie_id}/poster")
-async def admin_set_poster(
-    movie_id: int,
-    request: Request,
-    user: dict = Depends(get_current_user),
-):
-    """Faqat admin: rasm (raw body) kino posteri bo'ladi, hamma sifatlariga.
-
-    Rasm adminning bot chatiga ovozsiz yuboriladi: Telegram file_id olinadi
-    va /api/posters/<id> orqali ko'rsatiladi.
-    """
+async def upload_poster_file_id(request: Request, user_id: int, title: str | None) -> str:
+    """So'rov tanasidagi rasmni adminning bot chatiga yuborib, file_id qaytaradi."""
     from aiogram.types import BufferedInputFile
-
-    user_id = int(user["id"])
-    if user_id not in ADMIN_IDS:
-        raise HTTPException(status_code=403, detail="Faqat admin uchun.")
-    movie = await get_movie_row(movie_id)
-    if not movie:
-        raise HTTPException(status_code=404, detail="Kino topilmadi.")
 
     data = await request.body()
     if not data or len(data) > POSTER_MAX_BYTES:
@@ -398,15 +382,36 @@ async def admin_set_poster(
         msg = await request.app.state.bot.send_photo(
             chat_id=user_id,
             photo=BufferedInputFile(data, filename="poster.jpg"),
-            caption=f"🖼 Poster yangilandi: {(movie['title'] or '')[:80]}",
+            caption=f"🖼 Poster yangilandi: {(title or '')[:80]}",
             disable_notification=True,
         )
     except TelegramAPIError as e:
-        logger.warning("poster upload failed movie=%s: %s", movie_id, e)
+        logger.warning("poster upload failed: %s", e)
         raise HTTPException(status_code=502,
                             detail="Rasm Telegram'ga yuklanmadi. Botga /start bosilganmi?") from e
+    return msg.photo[-1].file_id
 
-    ids = await set_manual_poster(movie_id, msg.photo[-1].file_id, user_id)
+
+@router.post("/api/movies/{movie_id}/poster")
+async def admin_set_poster(
+    movie_id: int,
+    request: Request,
+    user: dict = Depends(get_current_user),
+):
+    """Faqat admin: rasm (raw body) kino posteri bo'ladi, hamma sifatlariga.
+
+    Rasm adminning bot chatiga ovozsiz yuboriladi: Telegram file_id olinadi
+    va /api/posters/<id> orqali ko'rsatiladi.
+    """
+    user_id = int(user["id"])
+    if user_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Faqat admin uchun.")
+    movie = await get_movie_row(movie_id)
+    if not movie:
+        raise HTTPException(status_code=404, detail="Kino topilmadi.")
+
+    file_id = await upload_poster_file_id(request, user_id, movie["title"])
+    ids = await set_manual_poster(movie_id, file_id, user_id)
     for mid in ids:
         _POSTER_CACHE.pop(mid, None)
     meta = await get_catalog_movie(movie_id)
@@ -515,16 +520,20 @@ async def watch_later_remove(movie_id: int, user: dict = Depends(get_current_use
 
 # Admin qo'lda yuklagan poster (Telegram'dagi rasm). <img> sarlavha
 # yubora olmaydi, shuning uchun ochiq; bot tokeni tashqariga chiqmaydi.
-_POSTER_CACHE: dict[int, tuple[str, bytes]] = {}
+_POSTER_CACHE: dict[object, tuple[str, bytes]] = {}
 _POSTER_CACHE_MAX = 300
 
 
 @router.get("/api/posters/{movie_id}")
 async def manual_poster(movie_id: int, request: Request):
-    file_id = await poster_file_id(movie_id)
+    return await poster_response(request, movie_id, await poster_file_id(movie_id))
+
+
+async def poster_response(request: Request, key: object, file_id: str | None) -> Response:
+    """Telegram'dagi rasmni (keshlab) qaytaradi."""
     if not file_id:
         raise HTTPException(status_code=404, detail="Poster yo'q.")
-    cached = _POSTER_CACHE.get(movie_id)
+    cached = _POSTER_CACHE.get(key)
     if cached and cached[0] == file_id:
         data = cached[1]
     else:
@@ -533,12 +542,12 @@ async def manual_poster(movie_id: int, request: Request):
             f = await bot.get_file(file_id)
             buf = await bot.download_file(f.file_path)
         except TelegramAPIError as e:
-            logger.warning("poster download failed movie=%s: %s", movie_id, e)
+            logger.warning("poster download failed %s: %s", key, e)
             raise HTTPException(status_code=502, detail="Poster olinmadi.") from e
         data = buf.read()
         if len(_POSTER_CACHE) >= _POSTER_CACHE_MAX:
             _POSTER_CACHE.pop(next(iter(_POSTER_CACHE)))
-        _POSTER_CACHE[movie_id] = (file_id, data)
+        _POSTER_CACHE[key] = (file_id, data)
     return Response(content=data, media_type="image/jpeg",
                     headers={"Cache-Control": "public, max-age=604800"})
 

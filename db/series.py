@@ -191,19 +191,128 @@ async def merge_series(conn, src_id: int, dst_id: int) -> int:
             await conn.execute(
                 "UPDATE episodes SET series_id = $1, season_id = $2 WHERE season_id = $3",
                 dst_id, target, se["id"])
-        aliases = [(r["alias"], r["alias_norm"]) for r in await conn.fetch(
-            "SELECT alias, alias_norm FROM series_aliases WHERE series_id = $1", src_id)]
-        aliases.append((src["name"], src["name_norm"]))
-        for alias, norm in aliases:
+        aliases = [(r["alias"], r["alias_norm"], r["hidden"]) for r in await conn.fetch(
+            "SELECT alias, alias_norm, hidden FROM series_aliases WHERE series_id = $1",
+            src_id)]
+        aliases.append((src["name"], src["name_norm"], False))
+        for alias, norm, hidden in aliases:
             if norm != dst["name_norm"]:
                 await conn.execute(
                     """
-                    INSERT INTO series_aliases (series_id, alias, alias_norm)
-                    VALUES ($1, $2, $3) ON CONFLICT (series_id, alias_norm) DO NOTHING
+                    INSERT INTO series_aliases (series_id, alias, alias_norm, hidden)
+                    VALUES ($1, $2, $3, $4) ON CONFLICT (series_id, alias_norm) DO NOTHING
                     """,
-                    dst_id, alias, norm)
+                    dst_id, alias, norm, hidden)
         await conn.execute("DELETE FROM series WHERE id = $1", src_id)
     return int(moved or 0)
+
+
+# ------------------------------------------------------------------
+# Admin tahriri
+# ------------------------------------------------------------------
+class SeriesNameTaken(ValueError):
+    """Yangi nom boshqa serialning nomi yoki muqobil nomi."""
+
+
+_UNSET = object()
+
+
+async def update_series_info(
+    series_id: int,
+    *,
+    title=_UNSET,
+    description=_UNSET,
+    release_year=_UNSET,
+    genres=_UNSET,
+) -> bool:
+    """Admin tahriri: nom, tavsif, yil, janr. Berilmagan maydon o'zgarmaydi.
+
+    - title: eski nom yashirin muqobil nom bo'lib qoladi, shuning uchun eski
+      nom bilan kelgan yangi qismlar ham shu serialga tushadi;
+    - tavsif / yil / janr o'zgarsa meta_status = 'manual' (TMDB ustidan yozmaydi).
+    """
+    series_id = int(series_id)
+    now = int(time.time())
+    async with get_pool().acquire() as conn:
+        async with conn.transaction():
+            old = await conn.fetchrow(
+                "SELECT name, name_norm FROM series WHERE id = $1 FOR UPDATE",
+                series_id)
+            if not old:
+                return False
+
+            if title is not _UNSET:
+                name = (title or "").strip()[:150]
+                norm = normalize(name)
+                if not norm:
+                    raise ValueError("Nom bo'sh bo'lmasin.")
+                if norm != old["name_norm"]:
+                    other = await conn.fetchval(
+                        """
+                        SELECT name FROM series WHERE name_norm = $2 AND id <> $1
+                        UNION ALL
+                        SELECT s.name FROM series_aliases a
+                        JOIN series s ON s.id = a.series_id
+                        WHERE a.alias_norm = $2 AND a.series_id <> $1
+                        LIMIT 1
+                        """,
+                        series_id, norm)
+                    if other:
+                        raise SeriesNameTaken(f"Bu nom boshqa serialda bor: {other}")
+                    await conn.execute(
+                        "DELETE FROM series_aliases "
+                        "WHERE series_id = $1 AND alias_norm = $2",
+                        series_id, norm)
+                    await conn.execute(
+                        """
+                        INSERT INTO series_aliases (series_id, alias, alias_norm, hidden)
+                        VALUES ($1, $2, $3, TRUE)
+                        ON CONFLICT (series_id, alias_norm) DO UPDATE SET hidden = TRUE
+                        """,
+                        series_id, old["name"], old["name_norm"])
+                await conn.execute(
+                    "UPDATE series SET name = $2, name_norm = $3, updated_at = $4 "
+                    "WHERE id = $1",
+                    series_id, name, norm, now)
+
+            fields = {}
+            if description is not _UNSET:
+                fields["overview"] = (description or "").strip()[:2000] or None
+            if release_year is not _UNSET:
+                fields["first_year"] = int(release_year) if release_year else None
+            if genres is not _UNSET:
+                clean = []
+                for g in genres or []:
+                    g = str(g).strip()[:40]
+                    if g and g not in clean:
+                        clean.append(g)
+                fields["genres"] = clean[:6]
+            if fields:
+                sets = ", ".join(f"{col} = ${i}" for i, col in enumerate(fields, start=3))
+                await conn.execute(
+                    f"UPDATE series SET {sets}, meta_status = 'manual', "
+                    "meta_checked_at = $2, updated_at = $2 WHERE id = $1",
+                    series_id, now, *fields.values())
+    return True
+
+
+async def set_series_poster(series_id: int, file_id: str) -> str:
+    """Admin yuborgan rasm serial posteri bo'ladi. Yangi poster_url qaytadi."""
+    now = int(time.time())
+    url = f"/api/series-posters/{int(series_id)}?v={now}"
+    async with get_pool().acquire() as conn:
+        await conn.execute(
+            "UPDATE series SET poster_url = $2, poster_file_id = $3, "
+            "meta_status = 'manual', meta_checked_at = $4, updated_at = $4 "
+            "WHERE id = $1",
+            int(series_id), url, file_id, now)
+    return url
+
+
+async def series_poster_file_id(series_id: int) -> Optional[str]:
+    async with get_pool().acquire() as conn:
+        return await conn.fetchval(
+            "SELECT poster_file_id FROM series WHERE id = $1", int(series_id))
 
 
 # ------------------------------------------------------------------
@@ -347,7 +456,8 @@ async def get_series_detail(series_id: int) -> Optional[dict]:
         if not s:
             return None
         aliases = await conn.fetch(
-            "SELECT alias FROM series_aliases WHERE series_id = $1 ORDER BY id",
+            "SELECT alias FROM series_aliases "
+            "WHERE series_id = $1 AND NOT hidden ORDER BY id",
             int(series_id))
         # Bir qism ikki marta joylangan bo'lsa (ikki kanalda yoki qayta post),
         # bittasi ko'rsatiladi: seriallar kanalidagisi, keyin eng oxirgisi.
@@ -520,4 +630,6 @@ __all__ = [
     "upsert_episode", "delete_episode_by_post", "get_series", "list_seasons",
     "list_episodes", "get_episode", "search_series", "content_counts",
     "list_series", "series_cards", "get_series_detail", "merge_series",
+    "update_series_info", "set_series_poster", "series_poster_file_id",
+    "SeriesNameTaken",
 ]

@@ -1027,9 +1027,15 @@ async def migrate_series_tables(conn) -> None:
             ADD COLUMN IF NOT EXISTS first_year INTEGER,
             ADD COLUMN IF NOT EXISTS genres TEXT[],
             ADD COLUMN IF NOT EXISTS meta_status TEXT,
-            ADD COLUMN IF NOT EXISTS meta_checked_at BIGINT
+            ADD COLUMN IF NOT EXISTS meta_checked_at BIGINT,
+            ADD COLUMN IF NOT EXISTS poster_file_id TEXT
         """
     )
+    # Admin nomni o'zgartirsa eski nom shu yerda qoladi: qidiruv va yangi
+    # qismlar uchun kerak, lekin serial sahifasida ko'rsatilmaydi.
+    await conn.execute(
+        "ALTER TABLE series_aliases "
+        "ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE")
     has_trgm = await conn.fetchval(
         "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")
     if has_trgm:

@@ -9,17 +9,24 @@ import time
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
+from config import ADMIN_IDS
+from db.audit import auditj
 from db.series import (
+    SeriesNameTaken,
     delete_episode_by_post,
     get_episode,
     get_series_detail,
     list_series,
     search_series,
     series_cards,
+    series_poster_file_id,
+    set_series_poster,
+    update_series_info,
 )
 from db.users import is_user_banned
 from utils.copy import safe_copy_with_ttl
 from webapp.api.dependencies import get_current_user
+from webapp.api.routes import MovieEditIn, poster_response, upload_poster_file_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -63,6 +70,62 @@ async def series_detail(series_id: int, user_id: int = Depends(require_not_banne
     if not detail:
         raise HTTPException(status_code=404, detail="Serial topilmadi.")
     return detail
+
+
+def require_admin(user: dict) -> int:
+    user_id = int(user["id"])
+    if user_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Faqat admin uchun.")
+    return user_id
+
+
+@router.patch("/api/series/{series_id}")
+async def admin_edit_series(
+    series_id: int,
+    payload: MovieEditIn,
+    user: dict = Depends(get_current_user),
+):
+    """Faqat admin: serial nomi, tavsifi, yili, janrlari."""
+    user_id = require_admin(user)
+    changes = {k: getattr(payload, k) for k in payload.model_fields_set}
+    if "title" in changes and not (changes["title"] or "").strip():
+        raise HTTPException(status_code=422, detail="Nom bo'sh bo'lmasin.")
+    if any(len(g) > 40 for g in changes.get("genres") or []):
+        raise HTTPException(status_code=422, detail="Janr nomi juda uzun.")
+    try:
+        found = await update_series_info(series_id, **changes)
+    except SeriesNameTaken as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    if not found:
+        raise HTTPException(status_code=404, detail="Serial topilmadi.")
+    await auditj(actor_id=user_id, action="series_edit", target_id=series_id, meta=changes)
+    return {"ok": True, "series": await get_series_detail(series_id)}
+
+
+@router.post("/api/series/{series_id}/poster")
+async def admin_set_series_poster(
+    series_id: int,
+    request: Request,
+    user: dict = Depends(get_current_user),
+):
+    """Faqat admin: rasm (raw body) serial posteri bo'ladi."""
+    user_id = require_admin(user)
+    detail = await get_series_detail(series_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Serial topilmadi.")
+    file_id = await upload_poster_file_id(request, user_id, detail["name"])
+    url = await set_series_poster(series_id, file_id)
+    await auditj(actor_id=user_id, action="series_poster", target_id=series_id)
+    return {"ok": True, "poster_url": url}
+
+
+# <img> sarlavha yubora olmaydi, shuning uchun ochiq (kino posterlari kabi).
+@router.get("/api/series-posters/{series_id}")
+async def series_poster(series_id: int, request: Request):
+    return await poster_response(request, ("series", series_id),
+                                 await series_poster_file_id(series_id))
 
 
 def _cooldown(user_id: int) -> None:

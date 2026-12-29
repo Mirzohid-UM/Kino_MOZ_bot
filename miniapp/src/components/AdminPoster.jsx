@@ -30,8 +30,8 @@ function shrink(file) {
   })
 }
 
-// Faqat admin: kino posterini almashtirish (hamma sifatlariga qo'yiladi).
-function AdminPoster({ movieId, initData, onChanged }) {
+// Faqat admin: kino (hamma sifatlari) yoki serial posterini almashtirish.
+function AdminPoster({ movieId, initData, onChanged, upload = uploadPoster }) {
   const input = useRef(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -44,7 +44,7 @@ function AdminPoster({ movieId, initData, onChanged }) {
     setNotice('')
     try {
       const blob = await shrink(file)
-      const response = await uploadPoster(movieId, initData, blob)
+      const response = await upload(movieId, initData, blob)
       const result = await response.json().catch(() => ({}))
       if (!response.ok) {
         throw new Error(result.detail || 'Poster yuklanmadi.')

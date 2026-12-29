@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react'
-import { getSeries, getSeriesList, watchEpisode } from '../services/api'
+import {
+  editSeries,
+  getSeries,
+  getSeriesList,
+  uploadSeriesPoster,
+  watchEpisode,
+} from '../services/api'
+import AdminEdit from './AdminEdit'
+import AdminPoster from './AdminPoster'
 
 const PAGE = 24
+
+const SERIES_NOTE =
+  'Kanaldagi postlar o‘zgarmaydi. Eski nom bilan qidirsa ham topiladi va eski nomli yangi qismlar shu serialga qo‘shiladi.'
 
 // Posteri yo'q serial uchun nomdan doimiy rang (har serial o'z rangida).
 function tone(name) {
@@ -38,7 +49,7 @@ function SeriesCard({ item, onOpen }) {
   )
 }
 
-function SeriesPage({ initData, seriesId, onBack }) {
+function SeriesPage({ initData, seriesId, isAdmin, onChanged, onBack }) {
   const [result, setResult] = useState({ id: null, detail: null, error: '' })
   const [season, setSeason] = useState(null)
   const [sendingId, setSendingId] = useState(null)
@@ -80,6 +91,11 @@ function SeriesPage({ initData, seriesId, onBack }) {
     }
   }
 
+  function applyChanges(changes) {
+    setResult((prev) => ({ ...prev, detail: { ...prev.detail, ...changes } }))
+    onChanged(seriesId, changes)
+  }
+
   const loading = result.id !== seriesId
   const detail = loading ? null : result.detail
   const active = detail?.seasons.find((s) => s.number === season) || detail?.seasons[0]
@@ -118,6 +134,31 @@ function SeriesPage({ initData, seriesId, onBack }) {
             </div>
           </div>
           {detail.overview && <p className="series-overview">{detail.overview}</p>}
+
+          {isAdmin && (
+            <>
+              <AdminEdit
+                key={detail.id}
+                movie={{
+                  id: detail.id,
+                  title: detail.name,
+                  description: detail.overview,
+                  release_year: detail.year,
+                  genres: detail.genres,
+                }}
+                initData={initData}
+                send={editSeries}
+                note={SERIES_NOTE}
+                onSaved={(_ids, series) => applyChanges(series)}
+              />
+              <AdminPoster
+                movieId={detail.id}
+                initData={initData}
+                upload={uploadSeriesPoster}
+                onChanged={(_ids, posterUrl) => applyChanges({ poster_url: posterUrl })}
+              />
+            </>
+          )}
 
           {detail.seasons.length > 1 && (
             <nav className="category-chips season-tabs" aria-label="Fasllar">
@@ -162,7 +203,7 @@ function SeriesPage({ initData, seriesId, onBack }) {
   )
 }
 
-function SeriesSection({ initData }) {
+function SeriesSection({ initData, isAdmin }) {
   const [input, setInput] = useState('')
   const [query, setQuery] = useState('')
   const [offset, setOffset] = useState(0)
@@ -193,8 +234,33 @@ function SeriesSection({ initData }) {
     return () => controller.abort()
   }, [initData, query, offset])
 
+  // Tahrirdan keyin ro'yxatdagi kartochka ham yangilanadi.
+  function updateCard(id, changes) {
+    setPage((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              name: changes.name ?? item.name,
+              year: 'year' in changes ? changes.year : item.year,
+              poster_url: changes.poster_url ?? item.poster_url,
+            }
+          : item,
+      ),
+    }))
+  }
+
   if (openId) {
-    return <SeriesPage initData={initData} seriesId={openId} onBack={() => setOpenId(null)} />
+    return (
+      <SeriesPage
+        initData={initData}
+        seriesId={openId}
+        isAdmin={isAdmin}
+        onChanged={updateCard}
+        onBack={() => setOpenId(null)}
+      />
+    )
   }
 
   const loading = page.key !== key

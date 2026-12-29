@@ -136,6 +136,22 @@ export function getSeries(seriesId, initData) {
   return apiRequest(`/api/series/${seriesId}`, initData)
 }
 
+export function editSeries(seriesId, initData, changes) {
+  return apiRequest(`/api/series/${seriesId}`, initData, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
+}
+
+export function uploadSeriesPoster(seriesId, initData, blob) {
+  return apiRequest(`/api/series/${seriesId}/poster`, initData, {
+    method: 'POST',
+    headers: { 'Content-Type': blob.type || 'image/jpeg' },
+    body: blob,
+  })
+}
+
 export function watchEpisode(episodeId, initData) {
   return apiRequest(`/api/episodes/${episodeId}/watch`, initData, { method: 'POST' })
 }
