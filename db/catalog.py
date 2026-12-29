@@ -350,6 +350,47 @@ async def get_catalog_facets(category: str | None = None) -> dict:
     }
 
 
+# Yangi yil qatori: normalize qilingan nomdagi so'zlar (tartib = ko'rsatish tartibi).
+# Ro'yxat katalogdagi haqiqiy kinolardan olingan; yangi qo'shilganlari o'zi tushadi.
+WINTER_TITLES = (
+    "uyda yolgiz", "qorbobo", "klaus", "grinch", "muzdek yurak",
+    "rojdestvo", "yangi yil[a-z]*",
+)
+
+
+async def get_winter_movies(limit: int = 20) -> list[dict]:
+    """Qishki / Yangi yil kinolari, har bir nom bir marta (posterlisi ustun)."""
+    limit = max(1, min(int(limit), 30))
+    patterns = [f"(^| ){w}( |$)" for w in WINTER_TITLES]
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            f"""
+            SELECT id, title, poster_url, release_year, genres, duration_minutes
+            FROM (
+                SELECT DISTINCT ON (m.title_norm)
+                    m.id,
+                    m.title_norm,
+                    COALESCE(m.title_raw, m.title) AS title,
+                    md.poster_url,
+                    md.release_year,
+                    md.genres,
+                    md.duration_minutes,
+                    (SELECT min(p.n) FROM unnest($2::text[]) WITH ORDINALITY AS p(rx, n)
+                     WHERE m.title_norm ~ p.rx) AS rank
+                FROM movies m
+                LEFT JOIN {META_SQL} md ON md.movie_id = m.id
+                WHERE m.kind = 'film' AND m.title_norm ~ ANY($2::text[])
+                ORDER BY m.title_norm, (md.poster_url IS NULL), m.id DESC
+            ) found
+            ORDER BY rank, title_norm
+            LIMIT $1
+            """,
+            limit, patterns,
+        )
+    return [dict(r) for r in rows]
+
+
 async def get_new_movies(limit: int = 10) -> list[dict]:
     """Oxirgi qo'shilgan kinolar (har bir kino bir marta, sifatlaridan qat'i nazar)."""
     limit = max(1, min(int(limit), 20))

@@ -77,6 +77,10 @@ export function getNewMovies(initData) {
   return apiRequest('/api/catalog/new', initData)
 }
 
+export function getWinterMovies(initData) {
+  return apiRequest('/api/catalog/winter', initData)
+}
+
 export function getRecommended(initData) {
   return apiRequest('/api/catalog/recommended', initData)
 }

@@ -750,6 +750,10 @@ body {
   font-size: 13px;
 }
 
+.search-section {
+  margin-top: 44px;
+}
+
 .search-section .catalog-title {
   margin-top: 8px;
 }
@@ -809,4 +813,102 @@ body {
 
 .profile-subscription .primary-button {
   width: 100%;
+}
+
+/* Yangi yil bezagi (NewYearDecor). Hammasi pointer-events: none. */
+body.new-year .brand-header {
+  margin-top: 16px;
+}
+
+body.new-year .brand-name strong::after {
+  content: ' 🎄';
+}
+
+/* Pastki panel ustidagi zar */
+body.new-year .bottom-nav::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  height: 7px;
+  pointer-events: none;
+  background: repeating-linear-gradient(115deg,
+    #f6d365 0 3px, transparent 3px 5px,
+    #e9eef7 5px 6px, transparent 6px 9px,
+    #2fa36b 9px 11px, transparent 11px 13px,
+    #d9484a 13px 14px, transparent 14px 17px);
+}
+
+.garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 6px 0;
+  pointer-events: none;
+}
+
+.garland::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.garland i {
+  width: 7px;
+  height: 11px;
+  border-radius: 45% 45% 50% 50%;
+  background: var(--bulb);
+  box-shadow: 0 0 8px var(--bulb);
+  animation: garland-twinkle 2.4s ease-in-out infinite;
+}
+
+.garland i:nth-child(4n + 1) { --bulb: #f2b544; }
+.garland i:nth-child(4n + 2) { --bulb: #e5534b; animation-delay: 0.6s; }
+.garland i:nth-child(4n + 3) { --bulb: #3fbf7f; animation-delay: 1.2s; }
+.garland i:nth-child(4n + 4) { --bulb: #5aa9ff; animation-delay: 1.8s; }
+.garland i:nth-child(even) { margin-top: 4px; }
+
+@keyframes garland-twinkle {
+  50% { opacity: 0.35; }
+}
+
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snow span {
+  position: absolute;
+  top: -8px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.65;
+  animation: snow-fall linear infinite;
+}
+
+@keyframes snow-fall {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(18px, 52vh, 0); }
+  100% { transform: translate3d(-6px, 105vh, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+
+  .garland i {
+    animation: none;
+  }
 }

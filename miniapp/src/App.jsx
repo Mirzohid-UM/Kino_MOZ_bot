@@ -13,6 +13,7 @@ import {
   getFacets,
   getNewMovies,
   getRecommended,
+  getWinterMovies,
   getWatchLater,
   getRandom,
 } from './services/api'
@@ -31,11 +32,13 @@ import SeriesSection from './components/SeriesSection'
 import BottomNav from './components/BottomNav'
 import SearchSection from './components/SearchSection'
 import ProfileSection from './components/ProfileSection'
+import { isNewYearSeason } from './utils/season'
 // Botdagi "Izohlar" va "Yangi kino" tugmalari: ?movie=<id> shu kinoni ochadi.
 const LINKED_MOVIE = Number(
   new URLSearchParams(window.location.search).get('movie'),
 )
 const DEMO_PREVIEW = import.meta.env.VITE_DEMO_PREVIEW === 'true'
+const NEW_YEAR = isNewYearSeason()
 
 
 
@@ -65,6 +68,7 @@ function App() {
   const [section, setSection] = useState('films')
   const [facets, setFacets] = useState({ genres: [], decades: [], years: [] })
   const [newMovies, setNewMovies] = useState([])
+  const [winterMovies, setWinterMovies] = useState([])
   const [recommended, setRecommended] = useState([])
   const [recommendedBasis, setRecommendedBasis] = useState('genres')
   const [watchLater, setWatchLater] = useState([])
@@ -260,6 +264,21 @@ function App() {
     }
   }, [state.kind, initData, catalogRetry])
 
+  // Yangi yil mavsumida qishki kinolar qatori.
+  useEffect(() => {
+    if (!NEW_YEAR || state.kind !== 'active' || !initData) return
+    let cancelled = false
+    getWinterMovies(initData)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (!cancelled && result) setWinterMovies(result.items || [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [state.kind, initData, catalogRetry])
+
   // Tavsiyalar: tarix bo'lmasa bo'sh keladi va bo'lim chiqmaydi.
   useEffect(() => {
     if (state.kind !== 'active' || !initData) return
@@ -412,6 +431,7 @@ function App() {
       const goneId = variantId || selectedMovieId
       setMovies((current) => current.filter((m) => m.id !== goneId))
       setNewMovies((current) => current.filter((m) => m.id !== goneId))
+      setWinterMovies((current) => current.filter((m) => m.id !== goneId))
       setCatalogRetry((value) => value + 1)
       throw new Error(
         'Bu kino kanaldan o‘chib ketgan ekan, ro‘yxatdan olib tashlandi.'
@@ -570,6 +590,7 @@ function App() {
           )
           setMovies(apply)
           setNewMovies(apply)
+          setWinterMovies(apply)
           setRecommended(apply)
           setWatchLater(apply)
         }}
@@ -584,6 +605,7 @@ function App() {
           )
           setMovies(apply)
           setNewMovies(apply)
+          setWinterMovies(apply)
           setRecommended(apply)
           setWatchLater(apply)
         }}
@@ -594,6 +616,7 @@ function App() {
           // mumkin: ro'yxatni qayta yuklaymiz.
           setMovies((current) => current.filter((m) => m.id !== deletedId))
           setNewMovies((current) => current.filter((m) => m.id !== deletedId))
+          setWinterMovies((current) => current.filter((m) => m.id !== deletedId))
           setCatalogRetry((value) => value + 1)
         }}
        />)
@@ -669,6 +692,14 @@ function App() {
   />
   {!genre && !decade && !year && !category && (
     <>
+      {NEW_YEAR && (
+        <MovieRow
+          title="🎄 Yangi yil kinolari"
+          hint="Qishki kayfiyat"
+          movies={winterMovies}
+          onOpen={openMovie}
+        />
+      )}
       <HomeHero movie={newMovies[0]} onOpen={openMovie} />
       <TopTen initData={initData} refreshKey={catalogRetry} onOpen={openMovie} />
       <MovieRow

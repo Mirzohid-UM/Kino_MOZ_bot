@@ -61,7 +61,7 @@ from utils.copy import safe_copy_with_ttl
 from config import ADMIN_IDS
 from db.admin_delete import get_movie as get_movie_row
 from db.movie_meta import poster_file_id, set_manual_poster
-from db.catalog import CATEGORIES, get_new_movies
+from db.catalog import CATEGORIES, get_new_movies, get_winter_movies
 from db.recommend import random_films, recommend, record_watch, top_films
 from db.alerts import get_alert_settings, save_alert_settings
 from service.caption_meta import GENRES_UZ
@@ -422,6 +422,12 @@ async def admin_set_poster(
 async def catalog_new(user: dict = Depends(get_current_user)):
     await require_active_subscription(int(user["id"]))
     return {"items": await _with_ratings(await get_new_movies(10))}
+
+
+@router.get("/api/catalog/winter")
+async def catalog_winter(user: dict = Depends(get_current_user)):
+    await require_active_subscription(int(user["id"]))
+    return {"items": await _with_ratings(await get_winter_movies())}
 
 
 TOP_PERIODS = {"day": 86400, "week": 7 * 86400, "month": 30 * 86400}
