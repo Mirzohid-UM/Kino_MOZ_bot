@@ -6,6 +6,7 @@ import {
   uploadSeriesPoster,
   watchEpisode,
 } from '../services/api'
+import { useBackButton } from '../hooks/useBackButton'
 import AdminEdit from './AdminEdit'
 import AdminPoster from './AdminPoster'
 
@@ -61,6 +62,8 @@ export function SeriesPage({
   const [season, setSeason] = useState(null)
   const [sendingId, setSendingId] = useState(null)
   const [notice, setNotice] = useState('')
+
+  useBackButton(true, onBack)
 
   useEffect(() => {
     let cancelled = false

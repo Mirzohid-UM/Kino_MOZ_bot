@@ -3,6 +3,7 @@ import './App.css'
 import './theme.css'
 import { shortRemaining } from './utils/formatTime'
 import { useTelegram } from './hooks/useTelegram'
+import { useBackButton } from './hooks/useBackButton'
 import {
   getMe,
   getMovies,
@@ -80,6 +81,10 @@ function App() {
   const [randomNotice, setRandomNotice] = useState('')
 
   const { initData } = useTelegram()
+
+  // Telegram "←": avval ochiq kino oynasi yopiladi, keyin Bosh sahifaga qaytiladi.
+  useBackButton(tab !== 'home', () => setTab('home'))
+  useBackButton(selectedMovieId !== null, () => setSelectedMovieId(null))
 
   const loadMe = useCallback(async () => {
     if (!initData) {
