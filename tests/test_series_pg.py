@@ -255,6 +255,41 @@ class FixesTest(SeriesCase):
         self.assertEqual(sorted(r[2] for r in await self.episodes()), [1, 4])
 
 
+class AdminEditTest(SeriesCase):
+
+    async def test_rename_keeps_old_name_for_new_episodes(self):
+        import webapp.api.series_routes as sr
+
+        await self.channel("Jigarr 1", 1)
+        async with self.pool.acquire() as conn:
+            sid = await conn.fetchval("SELECT id FROM series")
+        payload = sr.MovieEditIn(title="Jigar", description="Tavsif",
+                                 release_year=2020, genres=["Drama"])
+        with patch.object(sr, "ADMIN_IDS", {1}):
+            res = await sr.admin_edit_series(sid, payload, user={"id": 1})
+        self.assertEqual(res["series"]["name"], "Jigar")
+        self.assertEqual(res["series"]["overview"], "Tavsif")
+        self.assertEqual(res["series"]["aliases"], [])      # eski nom ko'rinmaydi
+        await self.channel("Jigarr 2", 2)                    # eski nomli yangi qism
+        async with self.pool.acquire() as conn:
+            self.assertEqual(await conn.fetchval("SELECT COUNT(*) FROM series"), 1)
+            self.assertEqual(await conn.fetchval("SELECT meta_status FROM series"), "manual")
+
+    async def test_taken_name_and_non_admin_are_refused(self):
+        import webapp.api.series_routes as sr
+
+        await self.channel("Jigar 1", 1)
+        await self.channel("Yurak 1", 2)
+        async with self.pool.acquire() as conn:
+            sid = await conn.fetchval("SELECT id FROM series WHERE name = 'Jigar'")
+        with patch.object(sr, "ADMIN_IDS", {1}):
+            for payload, user, code in ((sr.MovieEditIn(title="Yurak"), 1, 409),
+                                        (sr.MovieEditIn(title="Boshqa"), 7, 403)):
+                with self.assertRaises(HTTPException) as ctx:
+                    await sr.admin_edit_series(sid, payload, user={"id": user})
+                self.assertEqual(ctx.exception.status_code, code)
+
+
 class FakeTmdb:
     """TMDB o'rniga: qidiruv natijalari, fasllar va tarjimalar qo'lda berilgan."""
 
