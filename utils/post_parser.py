@@ -150,7 +150,22 @@ _QUALITY = re.compile(
 )
 
 # title ichida "O'zbek tilida" / "Uzbek tilida" kabi metalar titlega qo‘shilib ketmasin
-_LANG_META = re.compile(r"\b(o['’]zbek|uzbek|rus|english|turk)\s+tilida\b.*$", re.I)
+_APOS = "'’‘ʻʼ`´"
+_LANG_META = re.compile(
+    rf"\b(?:uzbek\s+)?(o[{_APOS}]zbek|uzbek|rus|english|turk)\s+tilida\b.*$", re.I)
+
+# Saytlardan ko'chirilgan reklama dumi: "... seriali 2026 premyera serial ...
+# onlayn ko'rish". Faqat nomdan keyin kelsa kesiladi.
+_SEO_TAIL = re.compile(
+    r"\s+(?:(?:seriali?|kino(?:si)?|film|multfilm)\s+)?(?:19|20)\d{2}\s*[-–—]?\s*"
+    r"(?:yil\s+)?premi?y?era\b.*$"
+    rf"|\s+(?:onlayn|online)\s+ko[{_APOS}]?rish\b.*$",
+    re.I,
+)
+
+
+def strip_seo_tail(s: str) -> str:
+    return _SEO_TAIL.sub("", s or "")
 
 # "TV TARJIMA" / "TARJIMA" ham title meta, title oxiridan kesamiz
 _TARJIMA_META = re.compile(r"\b(tv\s*tarjima|tarjima)\b.*$", re.I)
@@ -196,6 +211,7 @@ def _clean_title_candidate(s: str) -> str:
     s = _strip_quotes(s)
 
     s = _TARJIMA_META.sub("", s)
+    s = strip_seo_tail(s)
     s = _LANG_META.sub("", s)
 
     # metalar kesilgach qolgan bo'sh qavslar: "Don 2 [] (" -> "Don 2"

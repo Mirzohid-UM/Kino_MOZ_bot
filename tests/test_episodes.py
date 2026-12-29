@@ -2,7 +2,8 @@
 
 import unittest
 
-from service.episodes import parse_episode_post, series_name
+from service.episodes import clean_series_name, parse_episode_post, series_name
+from utils.post_parser import parse_movie_post
 
 
 class ParseEpisodeTest(unittest.TestCase):
@@ -47,11 +48,23 @@ class ParseEpisodeTest(unittest.TestCase):
                   "#‼️Men 37 ga faqat shu apk dan tikaman"):
             self.assertIsNone(parse_episode_post(c), c)
 
+    def test_seo_tail_removed(self):
+        tail = "2026 premyera serial uzbek o‘zbek tilida onlayn ko‘rish"
+        self.check(f"Nomi: Garri potter seriali {tail} (1-qism)\nSifati : 1080 p",
+                   "Garri potter", 1, 1)
+        self.check("Garri potter 1- qism", "Garri potter", 1, 1)
+        self.check("Garri potter seriali (2-qism)", "Garri potter", 1, 2)
+        film = parse_movie_post(
+            "Nomi: Qotilning iqrori 2026 premyera kino uzbek o‘zbek tilida onlayn ko‘rish")
+        self.assertEqual(film.title, "Qotilning iqrori")
+
     def test_series_name(self):
         self.assertEqual(series_name("Jigar 3"), ("Jigar", 3))
         self.assertEqual(series_name("Jigar 3", 7), ("Jigar 3", 7))
         self.assertEqual(series_name("Jigar 3", 3), ("Jigar", 3))
         self.assertEqual(series_name("Wonder Man - S01E03 - X"), ("Wonder Man", None))
+        self.assertEqual(clean_series_name("Jigar 3"), "Jigar 3")
+        self.assertEqual(clean_series_name("Jigar seriali"), "Jigar")
 
 
 if __name__ == "__main__":

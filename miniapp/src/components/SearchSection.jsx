@@ -87,6 +87,10 @@ function SearchSection({
     }))
   }
 
+  function removeSeries(id) {
+    setResult((prev) => ({ ...prev, series: prev.series.filter((item) => item.id !== id) }))
+  }
+
   if (openSeries) {
     return (
       <SeriesPage
@@ -94,6 +98,7 @@ function SearchSection({
         seriesId={openSeries}
         isAdmin={isAdmin}
         onChanged={updateSeries}
+        onDeleted={removeSeries}
         onBack={() => setOpenSeries(null)}
         backLabel="← Qidiruv"
       />

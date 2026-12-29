@@ -144,6 +144,10 @@ export function editSeries(seriesId, initData, changes) {
   })
 }
 
+export function deleteSeries(seriesId, initData) {
+  return apiRequest(`/api/series/${seriesId}`, initData, { method: 'DELETE' })
+}
+
 export function uploadSeriesPoster(seriesId, initData, blob) {
   return apiRequest(`/api/series/${seriesId}/poster`, initData, {
     method: 'POST',

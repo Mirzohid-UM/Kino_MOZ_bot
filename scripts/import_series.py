@@ -20,7 +20,8 @@ from __future__ import annotations
 import collections
 
 KINO_ROWS_SQL = """
-SELECT id, channel_id, message_id, COALESCE(title_raw, title) AS title, season, episode
+SELECT id, channel_id, message_id, COALESCE(title_raw, title) AS title, season, episode,
+       quality, file_size, file_unique_id
 FROM movies
 WHERE kind = 'series'
 ORDER BY channel_id, message_id
@@ -131,7 +132,9 @@ async def apply_plan(conn, plan) -> int:
     async with conn.transaction():
         for source, row, info in plan:
             await upsert_episode(info, channel_id=row["channel_id"],
-                                 message_id=row["message_id"], source=source, conn=conn)
+                                 message_id=row["message_id"], source=source, conn=conn,
+                                 quality=row.get("quality"), file_size=row.get("file_size"),
+                                 file_unique_id=row.get("file_unique_id"))
     return len(plan)
 
 

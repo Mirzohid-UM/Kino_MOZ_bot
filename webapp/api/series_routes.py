@@ -14,6 +14,7 @@ from db.audit import auditj
 from db.series import (
     SeriesNameTaken,
     delete_episode_by_post,
+    delete_series,
     get_episode,
     get_series_detail,
     list_series,
@@ -102,6 +103,20 @@ async def admin_edit_series(
         raise HTTPException(status_code=404, detail="Serial topilmadi.")
     await auditj(actor_id=user_id, action="series_edit", target_id=series_id, meta=changes)
     return {"ok": True, "series": await get_series_detail(series_id)}
+
+
+@router.delete("/api/series/{series_id}")
+async def admin_delete_series(
+    series_id: int,
+    user: dict = Depends(get_current_user),
+):
+    """Faqat admin: serialni botdan o'chiradi. Kanaldagi postlar qoladi."""
+    user_id = require_admin(user)
+    gone = await delete_series(series_id)
+    if not gone:
+        raise HTTPException(status_code=404, detail="Serial topilmadi.")
+    await auditj(actor_id=user_id, action="series_delete", target_id=series_id, meta=gone)
+    return {"ok": True}
 
 
 @router.post("/api/series/{series_id}/poster")

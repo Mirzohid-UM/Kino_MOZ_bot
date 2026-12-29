@@ -1036,6 +1036,28 @@ async def migrate_series_tables(conn) -> None:
     await conn.execute(
         "ALTER TABLE series_aliases "
         "ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE")
+    # Bir qism bir necha sifatda joylanadi: sifat tugmalari uchun fayl ma'lumoti.
+    await conn.execute(
+        """
+        ALTER TABLE episodes
+            ADD COLUMN IF NOT EXISTS quality INTEGER,
+            ADD COLUMN IF NOT EXISTS file_size BIGINT,
+            ADD COLUMN IF NOT EXISTS file_unique_id TEXT
+        """
+    )
+    # Kino kanalidan ko'chgan qismlarniki movies jadvalida allaqachon bor.
+    await conn.execute(
+        """
+        UPDATE episodes e
+        SET quality = m.quality, file_size = m.file_size,
+            file_unique_id = m.file_unique_id
+        FROM movies m
+        WHERE m.channel_id = e.channel_id AND m.message_id = e.message_id
+          AND e.file_size IS NULL AND e.file_unique_id IS NULL AND e.quality IS NULL
+          AND (m.file_size IS NOT NULL OR m.file_unique_id IS NOT NULL
+               OR m.quality IS NOT NULL)
+        """
+    )
     has_trgm = await conn.fetchval(
         "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")
     if has_trgm:

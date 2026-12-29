@@ -677,6 +677,7 @@ body {
 }
 
 .episode-button:active,
+.episode-button[aria-pressed='true'],
 .episode-button[aria-busy='true'] {
   border-color: var(--accent);
   color: var(--accent);

@@ -87,6 +87,96 @@ class ChannelTest(SeriesCase):
         self.assertEqual(await self.episodes(), [])
 
 
+class QualityDeleteTest(SeriesCase):
+
+    async def _detail(self, sid):
+        import webapp.api.series_routes as sr
+
+        return await sr.series_detail(sid, user_id=7)
+
+    async def _ids(self):
+        async with self.pool.acquire() as conn:
+            return [r["id"] for r in await conn.fetch("SELECT id FROM series ORDER BY id")]
+
+    async def test_qualities_of_one_episode_become_variants(self):
+        await self.channel("Jigar 1-qism 480p", 1)
+        await self.channel("Jigar 1-qism 1080p", 2)
+        await self.channel("Jigar 1-qism 1080p", 3)          # qayta yuklangan
+        await self.channel("Jigar 2-qism", 4)
+        [sid] = await self._ids()
+        detail = await self._detail(sid)
+        self.assertEqual(detail["episodes"], 2)
+        first, second = detail["seasons"][0]["episodes"]
+        self.assertEqual([v["label"].split()[0] for v in first["variants"]],
+                         ["1080p", "480p"])
+        self.assertEqual(first["id"], first["variants"][0]["id"])
+        self.assertEqual(second["variants"], [])
+
+    async def test_split_series_is_merged_by_name_cleanup(self):
+        from db.series import clean_series_names
+
+        await self.channel("Garri potter 1- qism", 1)
+        async with self.pool.acquire() as conn:
+            # eski parser yaratgan ikkinchi serial
+            junk = "Garri potter seriali 2026 premyera serial onlayn ko'rish"
+            sid = await conn.fetchval(
+                "INSERT INTO series (name, name_norm, created_at, updated_at) "
+                "VALUES ($1, lower($1), 0, 0) RETURNING id", junk)
+            se = await conn.fetchval(
+                "INSERT INTO seasons (series_id, number) VALUES ($1, 1) RETURNING id", sid)
+            await conn.execute(
+                "INSERT INTO episodes (series_id, season_id, episode, title_raw, channel_id,"
+                " message_id, source, created_at, updated_at, quality, file_size,"
+                " file_unique_id) VALUES ($1,$2,1,'x',$3,2,'channel',0,0,1080,5,'z')",
+                sid, se, SERIAL)
+        self.assertEqual(await clean_series_names(), [(junk, "Garri potter")])
+        self.assertEqual(await clean_series_names(), [])
+        [sid] = await self._ids()
+        detail = await self._detail(sid)
+        self.assertEqual(detail["name"], "Garri potter")
+        self.assertEqual(detail["aliases"], [])
+        self.assertEqual(len(detail["seasons"][0]["episodes"][0]["variants"]), 2)
+
+    async def test_admin_deletes_series(self):
+        import webapp.api.series_routes as sr
+
+        await self.channel("Jigar 1", 1)
+        await self.channel("Jigar 2", 2)
+        await self.channel("Yurak 1", 3)
+        jigar, yurak = await self._ids()
+        with patch.object(sr, "ADMIN_IDS", {1}):
+            with self.assertRaises(HTTPException) as ctx:
+                await sr.admin_delete_series(jigar, user={"id": 7})
+            self.assertEqual(ctx.exception.status_code, 403)
+            await sr.admin_delete_series(jigar, user={"id": 1})
+            with self.assertRaises(HTTPException) as ctx:
+                await sr.admin_delete_series(jigar, user={"id": 1})
+            self.assertEqual(ctx.exception.status_code, 404)
+        self.assertEqual(await self._ids(), [yurak])
+        self.assertEqual([e[0] for e in await self.episodes()], ["Yurak"])
+
+    async def test_sifat_reads_file_info_and_removes_copy(self):
+        import handlers.admin_quality as aq
+
+        await self.channel("Jigar 1", 1)
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE episodes SET quality=NULL, file_size=NULL, file_unique_id=NULL")
+        copy = SimpleNamespace(
+            message_id=99, caption=None, document=None,
+            video=SimpleNamespace(width=1920, height=1080, file_size=7,
+                                  file_unique_id="q"))
+        bot = SimpleNamespace(forward_message=AsyncMock(return_value=copy),
+                              delete_message=AsyncMock())
+        with patch.object(aq, "PAUSE_SEC", 0):
+            todo = await aq.episodes_without_file_info()
+            self.assertEqual(await aq.fill_episode_files(bot, 1, todo), (1, 0))
+        bot.delete_message.assert_awaited_once_with(chat_id=1, message_id=99)
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT quality, file_size FROM episodes")
+        self.assertEqual(tuple(row), (1080, 7))
+
+
 class ApiTest(SeriesCase):
 
     async def asyncSetUp(self):

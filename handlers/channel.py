@@ -86,8 +86,11 @@ async def _save_series_episode(message: types.Message, *, edited: bool,
             logger.info("Edited series post has no title, kept as is (channel=%s msg=%s)",
                         message.chat.id, message.message_id)
         return None
+    file = _file_info(message)
     episode_id = await upsert_episode(
-        info, channel_id=message.chat.id, message_id=message.message_id, source=source)
+        info, channel_id=message.chat.id, message_id=message.message_id, source=source,
+        quality=_post_quality(message), file_size=file.get("file_size"),
+        file_unique_id=file.get("file_unique_id"))
     from service import series_meta
     series_meta.schedule_for_episode(episode_id)
     logger.info("%s episode id=%s: %r s=%s e=%s (channel=%s msg=%s)",

@@ -9,8 +9,10 @@ from typing import Optional
 from rapidfuzz import fuzz
 
 from db.core import get_pool
+from db.feedback import dedupe_variants
 from db.utils import normalize
-from service.episodes import EpisodeInfo
+from service.episodes import EpisodeInfo, clean_series_name
+from service.quality import variant_label
 
 logger = logging.getLogger(__name__)
 
@@ -28,17 +30,69 @@ async def upsert_episode(
     message_id: int,
     source: str = "channel",
     conn=None,
+    quality: int | None = None,
+    file_size: int | None = None,
+    file_unique_id: str | None = None,
 ) -> int:
     """Postni qism sifatida saqlaydi (yangi yoki tahrirlangan). Qism id sini qaytaradi.
 
     Post tahrirlanib boshqa serial/faslga o'tsa, bo'sh qolgan eski fasl
     va serial o'chiriladi (qismlar emas: ular kanal postlari).
     """
+    file = (quality, file_size, file_unique_id)
     if conn is None:
         async with get_pool().acquire() as c:
             async with c.transaction():
-                return await _upsert(c, info, channel_id, message_id, source)
-    return await _upsert(conn, info, channel_id, message_id, source)
+                episode_id = await _upsert(c, info, channel_id, message_id, source)
+                await _set_file(c, episode_id, *file)
+                return episode_id
+    episode_id = await _upsert(conn, info, channel_id, message_id, source)
+    await _set_file(conn, episode_id, *file)
+    return episode_id
+
+
+async def _set_file(conn, episode_id: int, quality, file_size, file_unique_id) -> None:
+    """Fayl ma'lumoti: berilmagan qiymat eskisini o'chirmaydi."""
+    if quality is None and file_size is None and file_unique_id is None:
+        return
+    await conn.execute(
+        """
+        UPDATE episodes SET quality = COALESCE($2, quality),
+               file_size = COALESCE($3, file_size),
+               file_unique_id = COALESCE($4, file_unique_id)
+        WHERE id = $1
+        """,
+        int(episode_id), quality, file_size, file_unique_id)
+
+
+async def episodes_without_file_info() -> list[dict]:
+    """Sifati ham, hajmi ham noma'lum qismlar (eski postlar)."""
+    async with get_pool().acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT id, channel_id, message_id FROM episodes "
+            "WHERE quality IS NULL AND file_size IS NULL ORDER BY series_id, id")
+    return [dict(r) for r in rows]
+
+
+async def set_episode_file(episode_id: int, *, quality, file_size, file_unique_id) -> None:
+    async with get_pool().acquire() as conn:
+        await _set_file(conn, episode_id, quality, file_size, file_unique_id)
+
+
+async def delete_series(series_id: int) -> Optional[dict]:
+    """Serialni bot bazasidan o'chiradi (fasl, qism, muqobil nomlar bilan).
+    Kanaldagi postlarga tegilmaydi. Qaytaradi: {name, episodes} yoki None."""
+    series_id = int(series_id)
+    async with get_pool().acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow(
+                "SELECT name FROM series WHERE id = $1 FOR UPDATE", series_id)
+            if not row:
+                return None
+            posts = await conn.fetchval(
+                "SELECT COUNT(*) FROM episodes WHERE series_id = $1", series_id)
+            await conn.execute("DELETE FROM series WHERE id = $1", series_id)
+    return {"name": row["name"], "episodes": int(posts)}
 
 
 async def _upsert(conn, info: EpisodeInfo, channel_id, message_id, source) -> int:
@@ -205,6 +259,55 @@ async def merge_series(conn, src_id: int, dst_id: int) -> int:
                     dst_id, alias, norm, hidden)
         await conn.execute("DELETE FROM series WHERE id = $1", src_id)
     return int(moved or 0)
+
+
+async def clean_series_names() -> list[tuple[str, str]]:
+    """Nomiga reklama so'zlari qo'shilib qolgan seriallar: toza nomli serial
+    bo'lsa unga birlashtiriladi, bo'lmasa nomi tozalanadi. Eski nom yashirin
+    muqobil nom bo'lib qoladi. Qaytaradi: [(eski nom, yangi nom)]."""
+    changed: list[tuple[str, str]] = []
+    async with get_pool().acquire() as conn:
+        rows = await conn.fetch("SELECT id, name, name_norm FROM series ORDER BY id")
+        for r in rows:
+            name = clean_series_name(r["name"])
+            norm = normalize(name)
+            if not norm or norm == r["name_norm"]:
+                continue
+            async with conn.transaction():
+                if not await conn.fetchval("SELECT 1 FROM series WHERE id = $1", r["id"]):
+                    continue
+                target = await conn.fetchrow(
+                    """
+                    SELECT s.id, s.name FROM series s WHERE s.name_norm = $2 AND s.id <> $1
+                    UNION ALL
+                    SELECT s.id, s.name FROM series_aliases a
+                    JOIN series s ON s.id = a.series_id
+                    WHERE a.alias_norm = $2 AND a.series_id <> $1
+                    LIMIT 1
+                    """,
+                    r["id"], norm)
+                if target:
+                    await merge_series(conn, r["id"], target["id"])
+                    name = target["name"]
+                    sid = target["id"]
+                else:
+                    sid = r["id"]
+                    await conn.execute(
+                        "DELETE FROM series_aliases WHERE series_id = $1 AND alias_norm = $2",
+                        sid, norm)
+                    await conn.execute(
+                        "UPDATE series SET name = $2, name_norm = $3, updated_at = $4 "
+                        "WHERE id = $1",
+                        sid, name, norm, int(time.time()))
+                await conn.execute(
+                    """
+                    INSERT INTO series_aliases (series_id, alias, alias_norm, hidden)
+                    VALUES ($1, $2, $3, TRUE)
+                    ON CONFLICT (series_id, alias_norm) DO UPDATE SET hidden = TRUE
+                    """,
+                    sid, r["name"], r["name_norm"])
+            changed.append((r["name"], name))
+    return changed
 
 
 # ------------------------------------------------------------------
@@ -459,34 +562,42 @@ async def get_series_detail(series_id: int) -> Optional[dict]:
             "SELECT alias FROM series_aliases "
             "WHERE series_id = $1 AND NOT hidden ORDER BY id",
             int(series_id))
-        # Bir qism ikki marta joylangan bo'lsa (ikki kanalda yoki qayta post),
-        # bittasi ko'rsatiladi: seriallar kanalidagisi, keyin eng oxirgisi.
         rows = await conn.fetch(
             """
-            SELECT id, episode, season FROM (
-                SELECT e.id, e.episode, e.message_id, se.number AS season,
-                       ROW_NUMBER() OVER (
-                           PARTITION BY se.number, COALESCE(e.episode, -e.id)
-                           ORDER BY (e.source = 'channel') DESC, e.message_id DESC
-                       ) AS pick
-                FROM episodes e
-                JOIN seasons se ON se.id = e.season_id
-                WHERE e.series_id = $1
-            ) x
-            WHERE pick = 1
-            ORDER BY season, episode NULLS LAST, message_id
+            SELECT e.id, e.episode, se.number AS season, e.quality, e.file_size,
+                   e.file_unique_id, e.created_at
+            FROM episodes e
+            JOIN seasons se ON se.id = e.season_id
+            WHERE e.series_id = $1
+            ORDER BY se.number, e.episode NULLS LAST, e.message_id
             """,
             int(series_id),
         )
     if not rows:
         return None
-    seasons: dict[int, list] = {}
+
+    # Bitta qism = (fasl, qism raqami); raqamsiz post - alohida qism.
+    groups: dict[tuple, list] = {}
     for r in rows:
-        eps = seasons.setdefault(int(r["season"]), [])
-        # Raqamsiz qism: fasldagi tartib raqami ko'rsatiladi
-        eps.append({"id": int(r["id"]),
-                    "episode": r["episode"],
-                    "label": r["episode"] if r["episode"] is not None else len(eps) + 1})
+        key = (int(r["season"]),
+               r["episode"] if r["episode"] is not None else -r["id"])
+        groups.setdefault(key, []).append(r)
+
+    seasons: dict[int, list] = {}
+    total = 0
+    for (season, _), posts in groups.items():
+        # Har xil fayllar - sifat variantlari; bir faylning takrori bittaga yig'iladi.
+        variants = dedupe_variants(posts)
+        number = posts[0]["episode"]
+        eps = seasons.setdefault(season, [])
+        eps.append({
+            "id": int(variants[0]["id"]),
+            "episode": number,
+            # Raqamsiz qism: fasldagi tartib raqami ko'rsatiladi
+            "label": number if number is not None else len(eps) + 1,
+            "variants": _variant_list(variants),
+        })
+        total += 1
     return {
         "id": int(s["id"]),
         "name": s["name"],
@@ -495,9 +606,20 @@ async def get_series_detail(series_id: int) -> Optional[dict]:
         "overview": s["overview"],
         "year": s["first_year"],
         "genres": list(s["genres"] or []),
-        "episodes": len(rows),
+        "episodes": total,
         "seasons": [{"number": n, "episodes": eps} for n, eps in seasons.items()],
     }
+
+
+def _variant_list(variants: list[dict]) -> list[dict]:
+    """Sifat tugmalari: [{id, label}]; tanlov bo'lmasa bo'sh."""
+    # Bir xil yozuvli tugmalar ma'nosiz: har biridan eng yangisi qoladi.
+    by_label: dict[str, int] = {}
+    for v in variants:
+        by_label.setdefault(variant_label(v["quality"], v["file_size"]), int(v["id"]))
+    if len(by_label) < 2:
+        return []
+    return [{"id": i, "label": label} for label, i in by_label.items()]
 
 
 # ------------------------------------------------------------------
@@ -631,5 +753,6 @@ __all__ = [
     "list_episodes", "get_episode", "search_series", "content_counts",
     "list_series", "series_cards", "get_series_detail", "merge_series",
     "update_series_info", "set_series_poster", "series_poster_file_id",
-    "SeriesNameTaken",
+    "SeriesNameTaken", "delete_series", "episodes_without_file_info",
+    "set_episode_file", "clean_series_names",
 ]

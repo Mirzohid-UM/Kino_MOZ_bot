@@ -9,6 +9,7 @@ import {
 import { useBackButton } from '../hooks/useBackButton'
 import AdminEdit from './AdminEdit'
 import AdminPoster from './AdminPoster'
+import AdminSeriesDelete from './AdminSeriesDelete'
 
 const PAGE = 24
 
@@ -55,6 +56,7 @@ export function SeriesPage({
   seriesId,
   isAdmin,
   onChanged,
+  onDeleted,
   onBack,
   backLabel = '← Seriallar',
 }) {
@@ -62,6 +64,8 @@ export function SeriesPage({
   const [season, setSeason] = useState(null)
   const [sendingId, setSendingId] = useState(null)
   const [notice, setNotice] = useState('')
+  // Bir necha sifatli qism bosilganda sifat tugmalari chiqadi.
+  const [picking, setPicking] = useState(null)
 
   useBackButton(true, onBack)
 
@@ -85,12 +89,22 @@ export function SeriesPage({
     }
   }, [seriesId, initData])
 
-  async function handleWatch(episode) {
+  function handleEpisode(episode) {
+    if (episode.variants?.length > 1) {
+      setNotice('')
+      setPicking(episode)
+      return
+    }
+    setPicking(null)
+    void handleWatch(episode.id)
+  }
+
+  async function handleWatch(id) {
     if (sendingId) return
-    setSendingId(episode.id)
+    setSendingId(id)
     setNotice('')
     try {
-      const response = await watchEpisode(episode.id, initData)
+      const response = await watchEpisode(id, initData)
       const body = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(body.detail || 'Qismni yuborishda xatolik.')
       setNotice(body.message)
@@ -167,6 +181,16 @@ export function SeriesPage({
                 upload={uploadSeriesPoster}
                 onChanged={(_ids, posterUrl) => applyChanges({ poster_url: posterUrl })}
               />
+              <AdminSeriesDelete
+                key={`delete-${detail.id}`}
+                seriesId={detail.id}
+                name={detail.name}
+                initData={initData}
+                onDeleted={(id) => {
+                  onDeleted(id)
+                  onBack()
+                }}
+              />
             </>
           )}
 
@@ -178,7 +202,10 @@ export function SeriesPage({
                   type="button"
                   aria-pressed={active?.number === s.number}
                   className={active?.number === s.number ? 'active' : ''}
-                  onClick={() => setSeason(s.number)}
+                  onClick={() => {
+                    setSeason(s.number)
+                    setPicking(null)
+                  }}
                 >
                   {s.number}-fasl
                 </button>
@@ -197,12 +224,29 @@ export function SeriesPage({
                 className="episode-button"
                 disabled={Boolean(sendingId)}
                 aria-busy={sendingId === e.id}
-                onClick={() => handleWatch(e)}
+                aria-pressed={picking?.id === e.id}
+                onClick={() => handleEpisode(e)}
               >
                 {sendingId === e.id ? '…' : `${e.label}-qism`}
               </button>
             ))}
           </div>
+          {picking && (
+            <div className="quality-picker" role="group" aria-label="Sifat">
+              <span className="muted">🎞 {picking.label}-qism, sifat:</span>
+              {picking.variants.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  className="quality-btn"
+                  disabled={Boolean(sendingId)}
+                  onClick={() => handleWatch(v.id)}
+                >
+                  {sendingId === v.id ? '…' : v.label}
+                </button>
+              ))}
+            </div>
+          )}
           {notice && <p className="series-notice">{notice}</p>}
           <p className="muted series-hint">
             Qism bot orqali shaxsiy chatingizga yuboriladi.
@@ -258,6 +302,15 @@ function SeriesSection({ initData, isAdmin }) {
     }))
   }
 
+  // O'chirilgan serial ro'yxatdan ham ketadi.
+  function removeCard(id) {
+    setPage((prev) => ({
+      ...prev,
+      items: prev.items.filter((item) => item.id !== id),
+      total: Math.max(0, prev.total - 1),
+    }))
+  }
+
   if (openId) {
     return (
       <SeriesPage
@@ -265,6 +318,7 @@ function SeriesSection({ initData, isAdmin }) {
         seriesId={openId}
         isAdmin={isAdmin}
         onChanged={updateCard}
+        onDeleted={removeCard}
         onBack={() => setOpenId(null)}
       />
     )

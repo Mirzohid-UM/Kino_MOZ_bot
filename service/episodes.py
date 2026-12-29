@@ -14,7 +14,7 @@ from typing import Optional
 
 from db.utils import normalize
 from service.kinds import KIND_JUNK, detect_kind
-from utils.post_parser import parse_movie_post
+from utils.post_parser import parse_movie_post, strip_seo_tail
 
 DEFAULT_SEASON = 1
 
@@ -28,6 +28,8 @@ _MARKERS = re.compile(
 )
 _TRAILING_NUM = re.compile(r"(?:^|\s)(\d{1,3})\s*$")
 _EDGE_JUNK = " -–—|:;.,_/📂📁🎬🎥🎞"
+# "Garri potter seriali" va "Garri potter" bitta serial
+_SERIES_SUFFIX = re.compile(r"\s+(?:seriali?|сериал)$", re.I)
 # Muqobil nom emas: "Nomi:" yorlig'i, bo'sh qavs/qo'shtirnoq, "Final" kabi so'zlar
 _ALIAS_LABEL = re.compile(r"^\s*(?:nomi|name|название)\s*:\s*", re.I)
 _ALIAS_WRAP = re.compile(r"[\"«»“”„()\[\]]+")
@@ -72,8 +74,9 @@ def series_name(title: str, episode: Optional[int] = None) -> tuple[str, Optiona
     m = _SXXEYY.search(t)
     if m and t[: m.start()].strip(_EDGE_JUNK):
         t = t[: m.start()]
-    t = _MARKERS.sub(" ", t)
+    t = _MARKERS.sub(" ", strip_seo_tail(t))
     t = re.sub(r"\s+", " ", t).strip(_EDGE_JUNK + " ")
+    t = _SERIES_SUFFIX.sub("", t)
 
     m = _TRAILING_NUM.search(t)
     if m and t[: m.start()].strip(_EDGE_JUNK):
@@ -82,8 +85,16 @@ def series_name(title: str, episode: Optional[int] = None) -> tuple[str, Optiona
         if episode is None or n == episode:
             episode = n
             t = t[: m.start()].strip(_EDGE_JUNK + " ")
+            t = _SERIES_SUFFIX.sub("", t)
 
     return t, episode
+
+
+def clean_series_name(name: str) -> str:
+    """Saqlangan nomdan faqat reklama dumi va "seriali" so'zini kesadi
+    (raqamlarga tegmaydi)."""
+    t = strip_seo_tail((name or "").strip()).strip(_EDGE_JUNK + " ")
+    return _SERIES_SUFFIX.sub("", t)
 
 
 def parse_episode_post(caption: str | None) -> Optional[EpisodeInfo]:
