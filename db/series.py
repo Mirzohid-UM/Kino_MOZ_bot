@@ -33,13 +33,14 @@ async def upsert_episode(
     quality: int | None = None,
     file_size: int | None = None,
     file_unique_id: str | None = None,
+    duration: int | None = None,
 ) -> int:
     """Postni qism sifatida saqlaydi (yangi yoki tahrirlangan). Qism id sini qaytaradi.
 
     Post tahrirlanib boshqa serial/faslga o'tsa, bo'sh qolgan eski fasl
     va serial o'chiriladi (qismlar emas: ular kanal postlari).
     """
-    file = (quality, file_size, file_unique_id)
+    file = (quality, file_size, file_unique_id, duration)
     if conn is None:
         async with get_pool().acquire() as c:
             async with c.transaction():
@@ -51,18 +52,20 @@ async def upsert_episode(
     return episode_id
 
 
-async def _set_file(conn, episode_id: int, quality, file_size, file_unique_id) -> None:
+async def _set_file(conn, episode_id: int, quality, file_size, file_unique_id,
+                    duration=None) -> None:
     """Fayl ma'lumoti: berilmagan qiymat eskisini o'chirmaydi."""
-    if quality is None and file_size is None and file_unique_id is None:
+    if quality is None and file_size is None and file_unique_id is None and duration is None:
         return
     await conn.execute(
         """
         UPDATE episodes SET quality = COALESCE($2, quality),
                file_size = COALESCE($3, file_size),
-               file_unique_id = COALESCE($4, file_unique_id)
+               file_unique_id = COALESCE($4, file_unique_id),
+               duration = COALESCE($5, duration)
         WHERE id = $1
         """,
-        int(episode_id), quality, file_size, file_unique_id)
+        int(episode_id), quality, file_size, file_unique_id, duration)
 
 
 async def episodes_without_file_info() -> list[dict]:
@@ -74,9 +77,10 @@ async def episodes_without_file_info() -> list[dict]:
     return [dict(r) for r in rows]
 
 
-async def set_episode_file(episode_id: int, *, quality, file_size, file_unique_id) -> None:
+async def set_episode_file(episode_id: int, *, quality, file_size, file_unique_id,
+                           duration=None) -> None:
     async with get_pool().acquire() as conn:
-        await _set_file(conn, episode_id, quality, file_size, file_unique_id)
+        await _set_file(conn, episode_id, quality, file_size, file_unique_id, duration)
 
 
 async def delete_series(series_id: int) -> Optional[dict]:

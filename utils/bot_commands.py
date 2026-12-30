@@ -30,6 +30,8 @@ ADMIN_COMMANDS = USER_COMMANDS + [
     BotCommand(command="poster", description="Kinoga poster qo'yish: /poster nomi"),
     BotCommand(command="pending", description="Tasdiq kutayotgan posterlarni ko'rish"),
     BotCommand(command="comments", description="Tasdiq kutayotgan fikrlar"),
+    BotCommand(command="kinodel", description="Takror kinolarni tekshirib o'chirish"),
+    BotCommand(command="serialdel", description="Takror serial qismlarini o'chirish"),
     BotCommand(command="sifat", description="Serial nomlari va sifatlarini tartiblash"),
     BotCommand(command="subs", description="Faol obunachilar"),
     BotCommand(command="grant", description="Obuna berish: /grant ID kun"),

@@ -56,7 +56,7 @@ async def _file_of(bot, chat_id: int, episode: dict) -> dict | None:
     if not quality and copy.video is not None:
         quality = quality_from_size(copy.video.width, copy.video.height)
     return {"quality": quality, "file_size": f.file_size,
-            "file_unique_id": f.file_unique_id}
+            "file_unique_id": f.file_unique_id, "duration": getattr(f, "duration", None)}
 
 
 async def fill_episode_files(bot, chat_id: int, episodes: list[dict]) -> tuple[int, int]:

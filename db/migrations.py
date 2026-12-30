@@ -1042,7 +1042,16 @@ async def migrate_series_tables(conn) -> None:
         ALTER TABLE episodes
             ADD COLUMN IF NOT EXISTS quality INTEGER,
             ADD COLUMN IF NOT EXISTS file_size BIGINT,
-            ADD COLUMN IF NOT EXISTS file_unique_id TEXT
+            ADD COLUMN IF NOT EXISTS file_unique_id TEXT,
+            ADD COLUMN IF NOT EXISTS duration INTEGER
+        """
+    )
+    await conn.execute(
+        """
+        UPDATE episodes e SET duration = m.duration
+        FROM movies m
+        WHERE m.channel_id = e.channel_id AND m.message_id = e.message_id
+          AND e.duration IS NULL AND m.duration IS NOT NULL
         """
     )
     # Kino kanalidan ko'chgan qismlarniki movies jadvalida allaqachon bor.
